@@ -1,0 +1,24 @@
+suite: notes
+templates: [NOTES.txt]
+values: [../ci/default-values.yaml]
+release:
+  name: kmcp
+  namespace: tools
+tests:
+  - it: prints the in-cluster URL and the claude mcp add command for the public URL
+    asserts:
+      - matchRegexRaw:
+          pattern: "http://kmcp-keycloak-mcp\\.tools\\.svc:8080/mcp"
+      - matchRegexRaw:
+          pattern: "claude mcp add --transport http --client-id keycloak-mcp --callback-port 33418 \\\\\\n\\s+keycloak https://mcp\\.example\\.com/mcp"
+      - notMatchRegexRaw:
+          pattern: WARNING
+
+  - it: warns when publicUrl is empty
+    set:
+      publicUrl: ""
+    asserts:
+      - matchRegexRaw:
+          pattern: "WARNING: publicUrl is empty"
+      - matchRegexRaw:
+          pattern: "keycloak <public URL>"

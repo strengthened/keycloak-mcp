@@ -1,0 +1,52 @@
+suite: networkpolicy
+templates: [networkpolicy.yaml]
+values: [../ci/all-on-values.yaml]
+release:
+  name: kmcp
+tests:
+  - it: allows http from the listed peers, management for probes, and the given egress
+    asserts:
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: keycloak-mcp
+            app.kubernetes.io/instance: kmcp
+      - equal: {path: spec.policyTypes, value: [Ingress, Egress]}
+      - equal:
+          path: spec.ingress
+          value:
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: ingress-nginx
+              ports:
+                - port: http
+                  protocol: TCP
+            - ports:
+                - port: management
+                  protocol: TCP
+      - equal:
+          path: spec.egress
+          value:
+            - ports:
+                - port: 53
+                  protocol: UDP
+            - ports:
+                - port: 443
+                  protocol: TCP
+
+  - it: allows http from everywhere and leaves egress open when no peers or rules are given
+    set:
+      networkPolicy.ingressFrom: []
+      networkPolicy.egress: []
+    asserts:
+      - equal: {path: spec.policyTypes, value: [Ingress]}
+      - equal:
+          path: "spec.ingress[0]"
+          value:
+            ports:
+              - port: http
+                protocol: TCP
+      - notExists: {path: spec.egress}

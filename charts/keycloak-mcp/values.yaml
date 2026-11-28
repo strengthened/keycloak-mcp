@@ -80,6 +80,66 @@ service:
   type: ClusterIP
   # -- Service port; it targets the container port http (8080). The management port 9000 is never exposed.
   port: 8080
+  # -- None or ClientIP. The server keeps MCP sessions in memory, so with more than one pod use ClientIP or the
+  # proxy's sticky sessions
+  sessionAffinity: None
+
+# Ingress to the Service port http
+ingress:
+  # -- Renders an Ingress
+  enabled: false
+  # -- IngressClass name; empty means the cluster default
+  className: ""
+  # -- Ingress annotations
+  annotations: {}
+  # -- Hosts, e.g. [{host: mcp.example.com}]; paths default to [{path: /, pathType: Prefix}]
+  hosts: []
+  # -- TLS, e.g. [{secretName: mcp-tls, hosts: [mcp.example.com]}]
+  tls: []
+
+# Gateway API HTTPRoute (gateway.networking.k8s.io/v1) to the Service port
+httpRoute:
+  # -- Renders an HTTPRoute
+  enabled: false
+  # -- HTTPRoute annotations
+  annotations: {}
+  # -- Gateways to attach to, e.g. [{name: gateway, namespace: gateway-system, sectionName: https}]
+  parentRefs: []
+  # -- Hostnames, e.g. [mcp.example.com]
+  hostnames: []
+  # -- Request matches of the single rule
+  matches:
+    - path:
+        type: PathPrefix
+        value: /
+
+# PodDisruptionBudget; with replicaCount 1 it blocks voluntary evictions such as node drains
+podDisruptionBudget:
+  # -- Renders a PodDisruptionBudget
+  enabled: false
+  # -- Pods that must stay available
+  minAvailable: 1
+
+# NetworkPolicy for the pods
+networkPolicy:
+  # -- Renders a NetworkPolicy
+  enabled: false
+  # -- Peers allowed to reach port http, e.g. the ingress controller's namespace; empty allows every source.
+  # Port management (health, no auth) stays open to every source, so the kubelet can probe it.
+  ingressFrom: []
+  # -- Egress rules; empty leaves egress open. When set, allow DNS and Keycloak.
+  egress: []
+
+# HorizontalPodAutoscaler on CPU; needs session affinity like any replicaCount above 1
+autoscaling:
+  # -- Renders an HPA, which then owns the replica count
+  enabled: false
+  # -- Fewest pods
+  minReplicas: 2
+  # -- Most pods
+  maxReplicas: 4
+  # -- Target average CPU utilization in percent of the request
+  targetCPUUtilizationPercentage: 80
 
 # ServiceAccount the pods run as
 serviceAccount:

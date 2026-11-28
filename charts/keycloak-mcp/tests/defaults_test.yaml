@@ -1,0 +1,8 @@
+suite: optional resources off by default
+templates: [ingress.yaml, httproute.yaml, pdb.yaml, networkpolicy.yaml, hpa.yaml]
+values: [../ci/default-values.yaml]
+tests:
+  - it: renders none of them
+    asserts:
+      - hasDocuments:
+          count: 0

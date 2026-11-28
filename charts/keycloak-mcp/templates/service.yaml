@@ -6,6 +6,7 @@ metadata:
     {{- include "keycloak-mcp.labels" . | nindent 4 }}
 spec:
   type: {{ .Values.service.type }}
+  sessionAffinity: {{ .Values.service.sessionAffinity }}
   ports:
     # Only the MCP port: the management port 9000 serves health without auth and stays inside the pod network
     - name: http

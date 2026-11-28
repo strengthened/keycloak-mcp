@@ -30,3 +30,23 @@ tests:
       - equal: {path: spec.type, value: NodePort}
       - equal: {path: "spec.ports[0].port", value: 80}
       - equal: {path: "spec.ports[0].targetPort", value: http}
+
+  - it: sets session affinity from values
+    set:
+      service.sessionAffinity: ClientIP
+    asserts:
+      - equal: {path: spec.sessionAffinity, value: ClientIP}
+
+  - it: never exposes the management port, with every option on
+    values: [../ci/all-on-values.yaml]
+    asserts:
+      - notContains:
+          path: spec.ports
+          any: true
+          content:
+            port: 9000
+      - notContains:
+          path: spec.ports
+          any: true
+          content:
+            targetPort: management

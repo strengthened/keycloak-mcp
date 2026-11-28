@@ -1,0 +1,40 @@
+# Every optional resource on, with the chart-created Secret
+keycloakUrl: https://keycloak.example.com
+publicUrl: https://mcp.example.com/mcp
+exchangeClientSecret:
+  value: not-a-real-secret
+replicaCount: 2
+service:
+  sessionAffinity: ClientIP
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: mcp.example.com
+  tls:
+    - secretName: mcp-tls
+      hosts: [mcp.example.com]
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: gateway
+      namespace: gateway-system
+      sectionName: https
+  hostnames: [mcp.example.com]
+podDisruptionBudget:
+  enabled: true
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  egress:
+    - ports:
+        - port: 53
+          protocol: UDP
+    - ports:
+        - port: 443
+          protocol: TCP
+autoscaling:
+  enabled: true

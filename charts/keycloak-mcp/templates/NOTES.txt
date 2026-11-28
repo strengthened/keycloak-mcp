@@ -1,0 +1,20 @@
+keycloak-mcp {{ .Chart.AppVersion }} is installed as {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+In the cluster, the MCP endpoint is
+  http://{{ include "keycloak-mcp.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}/mcp
+
+{{- if .Values.publicUrl }}
+
+Clients reach it at {{ .Values.publicUrl }}
+{{- else }}
+
+WARNING: publicUrl is empty. Clients find the sign-in metadata through MCP_PUBLIC_URL; set publicUrl to the
+MCP endpoint as clients reach it, e.g. https://mcp.example.com/mcp, unless the proxy serves https on the server root.
+{{- end }}
+
+The pod turns ready once it reaches the issuer realm. Check it with
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+Each user adds the server to Claude Code and signs in with /mcp:
+  claude mcp add --transport http --client-id keycloak-mcp --callback-port 33418 \
+    keycloak {{ .Values.publicUrl | default "<public URL>" }}
