@@ -30,8 +30,17 @@ both, start the server with `-Dquarkus.management.port=9002` or `QUARKUS_MANAGEM
 
 ## Local Keycloak
 
-The [quick start](../README.md#quick-start) starts the compose Keycloak on <http://localhost:8080> with admin
-`admin/admin` and the realm `acme`. The sections below connect Claude Code to it. For a real Keycloak, see
+You need Java 25 (`.sdkmanrc` pins it) and Docker. Start a local Keycloak with a seeded realm, then build the server:
+
+```bash
+docker compose -f docker/compose.yaml up -d
+./mvnw package -DskipTests
+```
+
+The compose Keycloak (`quay.io/keycloak/keycloak:26.8.2`) listens on <http://localhost:8080> with admin
+`admin/admin` and imports the realm `acme` as sample target data: users `jdoe`, `asmith` and `bwhite`; groups
+`/finance`, `/finance/payables` and `/engineering`; realm roles `viewer` and `editor`; clients `acme-web` and
+`reports-service`. The sections below connect Claude Code to it. For a real Keycloak, see
 [Connect Claude Code](connect.md).
 
 The HTTP setups sign users in to `master`. Realm import cannot add objects to `master`, so add them once with the seed
