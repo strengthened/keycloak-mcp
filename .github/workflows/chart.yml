@@ -1,0 +1,61 @@
+name: Chart
+
+# Checks the Helm chart on changes to it; on a chart-v<version> tag, also publishes it to GHCR as an OCI chart.
+# Path filters don't apply to tag pushes, so every chart-v* tag runs.
+on:
+  pull_request:
+    paths: ['charts/**', '.github/workflows/chart.yml']
+  push:
+    branches: ['**']
+    tags: ['chart-v*']
+    paths: ['charts/**', '.github/workflows/chart.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+          checksum-policy: required
+      # helm lint and template, helm-unittest and kubeconform, with the images pinned in the script
+      - run: charts/check.sh
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/chart-v')
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+          checksum-policy: required
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$GITHUB_TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+      - name: Check the tag against Chart.yaml and the registry
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: echo "version=$(charts/publish-check.sh "$TAG")" >> "$GITHUB_OUTPUT"
+      - name: Package and push
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          helm package charts/keycloak-mcp --destination dist
+          helm push "dist/keycloak-mcp-$VERSION.tgz" oci://ghcr.io/strengthened/charts
