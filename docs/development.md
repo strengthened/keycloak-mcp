@@ -374,6 +374,15 @@ those paths. It runs on `pull_request_target`, so it reads its configuration fro
 requests from forks too; it never checks out the pull request's code. A change to `.github/labeler.yml` takes effect
 only once it is merged.
 
+[`.github/workflows/zizmor.yml`](../.github/workflows/zizmor.yml) audits the workflows and the Dependabot configuration
+with [zizmor](https://docs.zizmor.sh) on pull requests that change `.github/workflows/` or `.github/dependabot.yml`, and
+on demand. A finding fails the job and shows as an annotation on the pull request; nothing goes to code scanning. Run
+the same audit locally, without the online audits, before you push a change to those files:
+
+```bash
+docker run --rm -v "$PWD:/repo:ro" ghcr.io/zizmorcore/zizmor:latest --offline /repo
+```
+
 [`.github/dependabot.yml`](../.github/dependabot.yml) has Dependabot check on the first day of each month for newer
 GitHub Actions, base images in `src/main/docker/` and Maven dependencies. It opens one pull request per ecosystem,
 labelled `dependencies`, and a separate one for each Maven major version. It skips releases younger than 7 days. Its commits carry no `Signed-off-by` line,
