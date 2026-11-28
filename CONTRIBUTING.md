@@ -9,6 +9,9 @@ Every commit must carry a `Signed-off-by` line. With it, you certify that you wr
 right to submit it under the project's licence, as stated in the Developer Certificate of Origin below. Pull requests
 with unsigned commits are not merged.
 
+Commits by Dependabot are exempt: a bot can't certify the DCO, and its pull requests only bump the versions of
+published dependencies.
+
 Sign off a commit with `-s`:
 
 ```shell
