@@ -44,7 +44,8 @@ The compose Keycloak (`quay.io/keycloak/keycloak:26.8.2`) listens on <http://loc
 [Connect Claude Code](connect.md).
 
 The HTTP setups sign users in to `master`. Realm import cannot add objects to `master`, so add them once with the seed
-script, which needs `curl` and `jq`:
+script, which needs `curl`, `jq` and the realm `acme`. It stops with an error when `acme` is missing (before changing
+anything) or when the import fails:
 
 ```bash
 docker/seed-master.sh

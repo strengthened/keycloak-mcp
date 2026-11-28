@@ -26,6 +26,13 @@ if [ -z "$token" ]; then
     exit 1
 fi
 
+# mcp-viewer gets roles of the client acme-realm, which exists only with the realm acme; check before any write
+status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$url/admin/realms/acme")
+if [ "$status" != 200 ]; then
+    echo "seed-master.sh: realm acme not found at $url ($status); compose imports docker/realms/acme.json" >&2
+    exit 1
+fi
+
 # Partial import skips client scopes, and clients can only reference scopes that exist, so scopes go first
 jq -c '.clientScopes[]' "$fixture" | while read -r scope; do
     status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $token" \
@@ -37,6 +44,10 @@ jq -c '.clientScopes[]' "$fixture" | while read -r scope; do
     esac
 done
 
-jq '. + {ifResourceExists: "SKIP"}' "$fixture" | curl -sf -X POST -H "Authorization: Bearer $token" \
-    -H 'Content-Type: application/json' -d @- "$url/admin/realms/master/partialImport" |
-    jq -r '"roles, clients, users: \(.added) added, \(.skipped) skipped"'
+# A pipeline reports only its last command's status, so the import's answer goes through a variable
+result=$(jq '. + {ifResourceExists: "SKIP"}' "$fixture" | curl -sf -X POST -H "Authorization: Bearer $token" \
+    -H 'Content-Type: application/json' -d @- "$url/admin/realms/master/partialImport") || {
+    echo "seed-master.sh: partial import into master failed; the Keycloak log has the cause" >&2
+    exit 1
+}
+printf '%s' "$result" | jq -r '"roles, clients, users: \(.added) added, \(.skipped) skipped"'
