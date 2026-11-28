@@ -367,6 +367,13 @@ those paths. It runs on `pull_request_target`, so it reads its configuration fro
 requests from forks too; it never checks out the pull request's code. A change to `.github/labeler.yml` takes effect
 only once it is merged.
 
+[`.github/dependabot.yml`](../.github/dependabot.yml) has Dependabot check on the first day of each month for newer
+GitHub Actions, base images in `src/main/docker/` and Maven dependencies. It opens one pull request per ecosystem,
+labelled `dependencies`, and a separate one for each Maven major version. Its commits carry no `Signed-off-by` line,
+which [CONTRIBUTING.md](../CONTRIBUTING.md#developer-certificate-of-origin) allows. Dependabot doesn't update the
+images pinned in `charts/check.sh` and `docker/trivy-scan.sh`, the Helm version in `chart.yml` or
+`docker/compose.yaml`: bump those by hand.
+
 ## Releases
 
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) runs when a tag `v*` is pushed. It stops unless the
