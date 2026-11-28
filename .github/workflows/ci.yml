@@ -7,8 +7,49 @@ on:
 permissions:
   contents: read
 
+# One run per pull request: a newer push cancels the older run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # Sets code=true when the pull request changes the server's sources, build files, image files or this workflow, and
+  # always on a manual run. The build jobs skip otherwise; a skipped job reports success, so they still pass as
+  # required checks.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      # The pull request's test merge commit and its first parent, the base branch
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo code=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only HEAD^1 HEAD -- src docker pom.xml .mvn 'mvnw*' .sdkmanrc .dockerignore \
+            .trivyignore .github/workflows/ci.yml)
+          if [ -n "$changed" ]; then
+            printf 'Code changes:\n%s\n' "$changed"
+            echo code=true >> "$GITHUB_OUTPUT"
+          else
+            echo 'No code changes: the build jobs are skipped.'
+            echo code=false >> "$GITHUB_OUTPUT"
+          fi
+
   jvm:
+    name: JVM build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,6 +64,9 @@ jobs:
       - run: ./mvnw -B verify
 
   native:
+    name: Native build (${{ matrix.runner }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
