@@ -31,7 +31,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+          # No Maven cache: a release builds from fresh downloads, never from a cache saved by an earlier run
       - id: version
         name: Check the tag against the pom version
         env:
@@ -76,7 +76,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+          # No Maven cache: a release builds from fresh downloads, never from a cache saved by an earlier run
       # One run gives target/quarkus-app and the native binary, then runs the ITs against the binary
       - name: Build the jar and the native binary
         run: |
