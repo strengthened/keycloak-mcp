@@ -15,8 +15,7 @@ makes no Keycloak call, and they change only with a new release.
 `security-audit` restates the auditors and monitors of kcwarden release v0.19.0, plus two event expiry checks added on
 kcwarden's main branch after it, in this project's own words; it contains no kcwarden code. Every check reads its
 setting through a read tool. When a call fails, for example because the signed-in user or the server's admin identity
-lacks a permission, the skill
-lists the check under "checks that could not run" with the error.
+lacks a permission, the skill lists the check under "checks that could not run" with the error.
 
 In Claude Code, skills from a server show up as slash commands named `/<server>:<skill>`, and the model may also load
 one on its own when a request matches the skill's description:

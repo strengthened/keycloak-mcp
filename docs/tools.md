@@ -83,8 +83,8 @@ assigned.
 ## Client scope mappers
 
 Protocol mappers decide which claims a scope puts into tokens. They are addressed by name within their scope, on
-OpenID Connect scopes only, built-in scopes included. Before a write, the mapper type id and every supplied config key
-are checked against the types the server reports; an unknown one is refused with the valid keys, and a new mapper
+OpenID Connect scopes only, built-in scopes included. Before a write, the tools check the mapper type id and every
+supplied config key against the types the server reports, and refuse an unknown one with the valid keys. A new mapper
 must have every key its type marks required. Updates change only the supplied keys.
 
 | Tool | Example prompt |
@@ -124,8 +124,8 @@ supply `clientSecret` again.
 Identity provider mappers decide what Keycloak copies from an external sign-in into the local user: attributes, roles,
 groups, the username, or session notes. They are addressed by name within their provider. Which mapper types a
 provider can use depends on its type, so `listIdentityProviderMapperTypes` takes the provider's alias. Before a write,
-the mapper type id is checked against those types and every supplied config key against the type; an unknown one is
-refused with the valid ones. Keycloak itself stores a mapper of any type. Updates change only the supplied keys.
+the tools check the mapper type id against those types and every supplied config key against the type, and refuse an
+unknown one with the valid ones. Keycloak itself stores a mapper of any type. Updates change only the supplied keys.
 
 The sync mode decides on which sign-ins a mapper applies. It is the `syncMode` parameter, not a config key:
 
@@ -214,7 +214,7 @@ refuse a move past the first or last action.
 ## Sessions
 
 A session is a user's sign-in. A `REGULAR` session lasts while the user or app keeps using it; an `OFFLINE` session
-stands behind an offline token, survives the regular session and has its own id. Sessions are addressed by the id the
+belongs to an offline token, survives the regular session and has its own id. Sessions are addressed by the id the
 list tools show, users by id, clients by `clientId`.
 
 `deleteSession` ends one session without asking; the user can sign in again. Set `offline=true` for an offline session:

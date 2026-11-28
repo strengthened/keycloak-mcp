@@ -212,7 +212,7 @@ builds tag them with a `-distroless` suffix; the [release workflow](#releases) p
 ```
 
 Without `-Ddistroless` the builds above give the local images `0.1.0-SNAPSHOT` (UBI9 Java runtime) and
-`0.1.0-SNAPSHOT-native` (UBI9 micro), as before; releases don't publish those two.
+`0.1.0-SNAPSHOT-native` (UBI9 micro); releases don't publish those two.
 
 Run them with `--read-only`. The Java image selects stdio with `-e QUARKUS_PROFILE=stdio`, because arguments after
 its name reach the application, not Java:
