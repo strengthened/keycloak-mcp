@@ -66,11 +66,12 @@ extraEnvFrom: []
 # ClientIP or configure sticky sessions in the proxy, or clients lose their session.
 replicaCount: 1
 
-# -- Container resources
+# -- Container resources. Measured for the native image: about 12 MiB idle and 68 MiB during a sweep of 130 tool
+# calls. The JVM image (tag "<appVersion>") needs more memory.
 resources:
   requests:
     cpu: 100m
-    memory: 128Mi
+    memory: 96Mi
   limits:
     memory: 256Mi
 

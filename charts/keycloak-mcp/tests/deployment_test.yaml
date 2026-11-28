@@ -179,6 +179,14 @@ tests:
           path: spec.template.spec.containers[0].startupProbe.httpGet
           value: {path: /q/health/started, port: management}
 
+  - it: requests memory above the measured peak and limits it
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {memory: 256Mi}
+
   - it: takes probe timings from values
     set:
       readinessProbe.periodSeconds: 7
