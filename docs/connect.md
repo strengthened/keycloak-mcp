@@ -21,7 +21,7 @@ images and, for running without Docker, the JVM application and native binaries.
 ### Container images
 
 Both images are built for `linux/amd64` and `linux/arm64`; Docker pulls the one for your CPU. `<version>` is a
-release, for example `0.1.0`:
+release, for example `0.2.0`:
 
 | Image | Contents |
 |---|---|
