@@ -141,6 +141,17 @@ In dev mode Keycloak takes the issuer from the request's `Host` header, so the h
 sign-in doesn't work in this local setup: the browser can't open `host.docker.internal`, and the tokens it would get
 carry the `localhost` issuer.
 
+```mermaid
+flowchart LR
+    browser["Browser"] -- "localhost:8080" --> kc[("Compose Keycloak")]
+    helper["mcp-token.sh<br/>Host: host.docker.internal:8080"] -- "localhost:8080" --> kc
+    kc -. "issuer localhost:8080" .-> browser
+    kc -. "issuer host.docker.internal:8080" .-> helper
+    helper -- "token" --> server["keycloak-mcp container<br/>port 8081"]
+    browser -. "token rejected" .-> server
+    server -- "host.docker.internal:8080" --> kc
+```
+
 ```bash
 claude mcp add-json keycloak \
   "{\"type\":\"http\",\"url\":\"http://localhost:8081/mcp\",\"headersHelper\":\"MCP_ISSUER_HOST=host.docker.internal:8080 $PWD/docker/mcp-token.sh\"}"
@@ -402,6 +413,15 @@ the native binary and both distroless images, scans the images with `TRIVY_IMAGE
 `<version>`, `<version>-native` and, for versions without a pre-release part, `latest`; writes `SHA256SUMS`; and
 creates a draft GitHub Release with the assets and the `CHANGELOG.md` section of the version as its notes. A
 pre-release such as `0.2.0-rc.1` uses the section of `0.2.0` and doesn't move `latest`.
+
+```mermaid
+flowchart LR
+    tag["Tag v*"] --> check{"Tag matches<br/>pom version?"}
+    check -- no --> halt["Stop"]
+    check -- yes --> verify["./mvnw -B verify"]
+    verify --> build["Per CPU, amd64 and arm64:<br/>jar, native binary, distroless images,<br/>Trivy scan, push by digest"]
+    build --> publish["Multi-arch tags, SHA256SUMS,<br/>draft GitHub Release"]
+```
 
 To cut a release, with `0.2.0` as the example:
 

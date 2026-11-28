@@ -10,6 +10,19 @@ Pick one of two setups:
 | [stdio](#stdio) | On your machine; Claude Code starts it for each session | Only the server, with its [admin identity](#admin-identity) |
 | [Shared HTTP server](#shared-http-server) | Once, for example at `https://mcp.example.com/mcp` | Each user through the browser; the server calls Keycloak as that user |
 
+```mermaid
+flowchart LR
+    subgraph stdio
+        CC1["Claude Code"] -- "stdin and stdout" --> S1["keycloak-mcp<br/>one per session"]
+    end
+    subgraph http["Shared HTTP server"]
+        U1["Claude Code<br/>user A"] -- "HTTPS + user A's token" --> S2["keycloak-mcp<br/>one for everyone"]
+        U2["Claude Code<br/>user B"] -- "HTTPS + user B's token" --> S2
+    end
+    S1 -- "as the admin identity" --> KC[("Keycloak<br/>Admin REST API")]
+    S2 -- "as user A or user B" --> KC
+```
+
 With stdio the tools act with the permissions of the admin identity, whoever asks. With the shared HTTP server each
 user acts with their own Keycloak admin roles. Read [Before you use it](risks.md) first.
 
@@ -117,6 +130,32 @@ add `--scope user` to make the server available in every project.
 One server serves many users. Each user signs in through the browser, and the server accepts only tokens that carry
 a role you choose. For every request it exchanges the user's token at the issuer realm for one the Admin REST API
 accepts (standard token exchange), so Keycloak sees the user and checks the user's own admin roles.
+
+```mermaid
+sequenceDiagram
+    participant CC as Claude Code
+    participant MCP as keycloak-mcp
+    participant IR as Issuer realm
+    participant API as Admin REST API
+
+    CC->>MCP: POST /mcp without a token
+    MCP-->>CC: 401 with the OAuth metadata URL
+    CC->>IR: Browser sign-in through keycloak-mcp, scope mcp:tools
+    IR-->>CC: Token with audience keycloak-mcp-server
+    CC->>MCP: POST /mcp with the token
+    alt token without mcp-admin
+        MCP-->>CC: 403 insufficient_scope
+    else token with mcp-admin
+        MCP->>IR: Token exchange as keycloak-mcp-server, scope kc-admin-api
+        IR-->>MCP: Token for the same user
+        MCP->>API: Tool call as the user
+        API-->>MCP: Result, or 403 outside the user's admin roles
+        MCP-->>CC: MCP response
+    end
+```
+
+The sections below set up each part: [Issuer realm](#issuer-realm) the clients, scope and role, and
+[Sign in from Claude Code](#sign-in-from-claude-code) the client side.
 
 ### Issuer realm
 

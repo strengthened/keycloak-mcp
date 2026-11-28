@@ -124,7 +124,23 @@ addresses). Keep the port off the public proxy.
 
 The tools marked † below ask you to confirm before they change anything, and so do `updateIdentityProvider` when it
 disables an enabled provider, `updateRequiredAction` when it disables an enabled action or turns on a default
-action, and `updateEventSettings` when it stops recording events:
+action, and `updateEventSettings` when it stops recording events.
+
+```mermaid
+flowchart TD
+    call["Tool call that needs a confirmation"] --> mode{"MCP_CONFIRM_MODE"}
+    mode -- elicit --> support{"Client supports<br/>form elicitation?"}
+    support -- no --> err["Error naming MCP_CONFIRM_MODE=flag"]
+    support -- yes --> dialog["Dialog with action, target,<br/>realm and consequence"]
+    dialog --> answer{"Accepted with<br/>the box ticked?"}
+    answer -- yes --> run["Tool runs"]
+    answer -- "no, cancelled or timed out" --> fail["Call fails"]
+    mode -- flag --> flag{"confirm=true?"}
+    flag -- yes --> run
+    flag -- no --> fail
+    err & fail --> same[("Keycloak unchanged")]
+```
+
 
 | Variable | Default | Meaning |
 |---|---|---|
