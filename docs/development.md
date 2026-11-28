@@ -249,7 +249,7 @@ Check the connection with `claude mcp list`, or with `/mcp` inside a session.
 package has less than 80% line coverage, naming each class:
 
 ```text
-[WARNING] Rule violated for class io.github.filippobuletto.keycloakmcp.tools.JsonListEncoder: lines covered ratio is 0.60, but expected minimum is 0.80
+[WARNING] Rule violated for class io.github.strengthened.keycloakmcp.tools.JsonListEncoder: lines covered ratio is 0.60, but expected minimum is 0.80
 ```
 
 The report is in `target/jacoco-report/` (`index.html`, `jacoco.xml`, `jacoco.csv`). `./mvnw test` and runs with

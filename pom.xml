@@ -159,7 +159,7 @@
                         <configuration>
                             <dataFile>${project.build.directory}/jacoco-quarkus.exec</dataFile>
                             <excludes>
-                                <exclude>io/github/filippobuletto/keycloakmcp/model/**</exclude>
+                                <exclude>io/github/strengthened/keycloakmcp/model/**</exclude>
                             </excludes>
                             <rules>
                                 <rule>
