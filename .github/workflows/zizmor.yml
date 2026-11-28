@@ -1,0 +1,31 @@
+name: zizmor
+
+# Audits the workflows and the Dependabot configuration with zizmor on pull requests that change them, and on demand.
+# Results stay in the job instead of going to code scanning, so a finding fails the job and shows as an annotation.
+on:
+  pull_request:
+    paths: ['.github/workflows/**', '.github/dependabot.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+# One run per pull request: a newer push cancels the older run.
+concurrency:
+  group: zizmor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The online audits use the job's token, which reads public data only. The zizmor version is the newest the
+      # pinned action knows, so it moves with the action's Dependabot updates.
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+          annotations: true
