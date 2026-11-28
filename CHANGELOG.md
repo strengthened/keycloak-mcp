@@ -4,15 +4,25 @@ All notable changes to keycloak-mcp are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - 2026-11-27
+## [Unreleased]
 
-First release.
+### Changed
+
+- The repository moved to the `strengthened` organization: <https://github.com/strengthened/keycloak-mcp>. Images are
+  published as `ghcr.io/strengthened/keycloak-mcp`, and the Maven groupId and Java package are now
+  `io.github.strengthened`.
+
+## [0.1.0] - 2026-11-27 [YANKED]
+
+Withdrawn on 2026-11-28. This release served as a release candidate: its GitHub Release and its images under
+`ghcr.io/filippobuletto/keycloak-mcp` were deleted when the repository moved to the `strengthened` organization.
+0.2.0 is the first release.
 
 ### Added
 
 - 92 tools for the Keycloak Admin REST API in these families: realms, users, clients, client secrets, client scopes,
   client scope mappers, identity providers, identity provider mappers, authentication flows, required actions,
-  sessions, events, roles and groups. See [Tools](https://github.com/filippobuletto/keycloak-mcp/blob/main/docs/tools.md).
+  sessions, events, roles and groups. See [Tools](https://github.com/strengthened/keycloak-mcp/blob/v0.1.0/docs/tools.md).
 - Write tools refuse the `master` realm. Destructive tools and realm-level changes ask for confirmation through an MCP
   elicitation, or, with `MCP_CONFIRM_MODE=flag` for clients without elicitation, need a `confirm=true` argument.
 - Client secret tools, present only with `MCP_CLIENT_SECRETS_ENABLED=true`.
@@ -29,4 +39,5 @@ First release.
 - Release assets: the JVM application `keycloak-mcp-0.1.0.zip` (Java 25), the native binaries
   `keycloak-mcp-0.1.0-linux-amd64` and `keycloak-mcp-0.1.0-linux-arm64`, and `SHA256SUMS`.
 
-[0.1.0]: https://github.com/filippobuletto/keycloak-mcp/releases/tag/v0.1.0
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/strengthened/keycloak-mcp/tree/v0.1.0
