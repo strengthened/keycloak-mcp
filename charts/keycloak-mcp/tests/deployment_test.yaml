@@ -1,0 +1,235 @@
+suite: deployment
+templates: [deployment.yaml]
+values: [../ci/default-values.yaml]
+release:
+  name: kmcp
+tests:
+  - it: fails without keycloakUrl
+    set:
+      keycloakUrl: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: keycloakUrl is required, e.g. https://keycloak.example.com
+
+  - it: fails when neither secret source is set
+    set:
+      exchangeClientSecret.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: set exactly one of exchangeClientSecret.existingSecret and exchangeClientSecret.value
+
+  - it: fails when both secret sources are set
+    set:
+      exchangeClientSecret.value: s3cret
+    asserts:
+      - failedTemplate:
+          errorMessage: set exactly one of exchangeClientSecret.existingSecret and exchangeClientSecret.value
+
+  - it: reads the exchange secret from the existing Secret
+    set:
+      exchangeClientSecret.key: secret
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_OIDC_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: keycloak-mcp-exchange
+                key: secret
+
+  - it: reads the exchange secret from the chart Secret
+    set:
+      exchangeClientSecret.existingSecret: ""
+      exchangeClientSecret.value: s3cret
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_OIDC_CLIENT_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: kmcp-keycloak-mcp
+                key: client-secret
+
+  - it: sets the pod to the restricted profile
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.enableServiceLinks
+          value: false
+      - notExists:
+          path: spec.template.spec.volumes
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts
+
+  - it: maps the required and set values to env vars
+    set:
+      oidc.url: https://idp.example.com/realms/ops
+      oidc.audience: mcp-aud
+      oidc.clientId: mcp-exchange
+      oidc.role: ops-admin
+      oidc.scope: "mcp:ops"
+      corsOrigins: https://app.example.com
+      confirmMode: flag
+      clientSecretsEnabled: true
+    asserts:
+      - isSubset:
+          path: spec.template.spec.containers[0]
+          content:
+            env:
+              - name: KEYCLOAK_URL
+                value: https://keycloak.example.com
+              - name: MCP_PUBLIC_URL
+                value: https://mcp.example.com/mcp
+              - name: MCP_OIDC_URL
+                value: https://idp.example.com/realms/ops
+              - name: MCP_OIDC_AUDIENCE
+                value: mcp-aud
+              - name: MCP_OIDC_CLIENT_ID
+                value: mcp-exchange
+              - name: MCP_OIDC_ROLE
+                value: ops-admin
+              - name: MCP_OIDC_SCOPE
+                value: "mcp:ops"
+              - name: MCP_OIDC_CLIENT_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: keycloak-mcp-exchange
+                    key: client-secret
+              - name: MCP_CORS_ORIGINS
+                value: https://app.example.com
+              - name: MCP_CONFIRM_MODE
+                value: flag
+              - name: MCP_CLIENT_SECRETS_ENABLED
+                value: "true"
+
+  - it: renders no env var for unset optional values
+    set:
+      publicUrl: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: KEYCLOAK_URL
+              value: https://keycloak.example.com
+            - name: MCP_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-mcp-exchange
+                  key: client-secret
+            - name: MCP_CLIENT_SECRETS_ENABLED
+              value: "false"
+
+  - it: appends extraEnv and extraEnvFrom
+    set:
+      extraEnv:
+        - name: QUARKUS_LOG_LEVEL
+          value: DEBUG
+      extraEnvFrom:
+        - configMapRef:
+            name: extra
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QUARKUS_LOG_LEVEL
+            value: DEBUG
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: extra
+
+  - it: opens the http and management ports and probes management
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: management
+              containerPort: 9000
+              protocol: TCP
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet
+          value: {path: /q/health/live, port: management}
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value: {path: /q/health/ready, port: management}
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.httpGet
+          value: {path: /q/health/started, port: management}
+
+  - it: takes probe timings from values
+    set:
+      readinessProbe.periodSeconds: 7
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.periodSeconds
+          value: 7
+
+  - it: defaults the image tag to the native image of appVersion
+    chart:
+      appVersion: 9.8.7
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/strengthened/keycloak-mcp:9.8.7-native
+
+  - it: prefers the digest over the tag
+    set:
+      image.tag: 1.0.0
+      image.digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/strengthened/keycloak-mcp@sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+  - it: selects pods by name and instance only
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: keycloak-mcp
+            app.kubernetes.io/instance: kmcp
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: kmcp-keycloak-mcp
+
+  - it: passes scheduling and pod metadata through
+    set:
+      nodeSelector: {disk: ssd}
+      tolerations: [{key: k, operator: Exists}]
+      affinity: {podAntiAffinity: {}}
+      topologySpreadConstraints: [{maxSkew: 1, topologyKey: zone, whenUnsatisfiable: ScheduleAnyway}]
+      podAnnotations: {a: b}
+      podLabels: {team: ops}
+    asserts:
+      - equal: {path: spec.template.spec.nodeSelector, value: {disk: ssd}}
+      - equal: {path: spec.template.spec.tolerations, value: [{key: k, operator: Exists}]}
+      - equal: {path: spec.template.spec.affinity, value: {podAntiAffinity: {}}}
+      - equal: {path: "spec.template.spec.topologySpreadConstraints[0].topologyKey", value: zone}
+      - equal: {path: spec.template.metadata.annotations.a, value: b}
+      - equal: {path: spec.template.metadata.labels.team, value: ops}

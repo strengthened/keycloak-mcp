@@ -1,0 +1,24 @@
+suite: values schema
+templates: [deployment.yaml]
+values: [../ci/default-values.yaml]
+tests:
+  - it: rejects an unknown top-level value
+    set:
+      keycloakURL: https://typo.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: keycloakURL
+
+  - it: rejects a confirm mode the server does not know
+    set:
+      confirmMode: ask
+    asserts:
+      - failedTemplate:
+          errorPattern: confirmMode
+
+  - it: rejects a keycloakUrl without a scheme
+    set:
+      keycloakUrl: keycloak.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: keycloakUrl

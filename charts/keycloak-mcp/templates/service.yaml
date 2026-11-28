@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "keycloak-mcp.fullname" . }}
+  labels:
+    {{- include "keycloak-mcp.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    # Only the MCP port: the management port 9000 serves health without auth and stays inside the pod network
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "keycloak-mcp.selectorLabels" . | nindent 4 }}

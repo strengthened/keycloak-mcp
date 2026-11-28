@@ -1,0 +1,137 @@
+# Default values for the keycloak-mcp chart. The shared HTTP server is described in docs/connect.md.
+# Required: keycloakUrl, and one of exchangeClientSecret.existingSecret or exchangeClientSecret.value.
+
+# Container image of the server
+image:
+  # -- Container image without tag
+  repository: ghcr.io/strengthened/keycloak-mcp
+  # -- Image tag; empty means "<appVersion>-native", the native distroless image
+  tag: ""
+  # -- Image digest (sha256:...); when set it wins over the tag
+  digest: ""
+  # -- Image pull policy
+  pullPolicy: IfNotPresent
+
+# -- Pull secrets for a private registry or mirror, e.g. [{name: regcred}]
+imagePullSecrets: []
+# -- Replaces the chart name in resource names
+nameOverride: ""
+# -- Replaces the full resource name (release name + chart name)
+fullnameOverride: ""
+
+# -- Keycloak base URL as the server reaches it, e.g. https://keycloak.example.com (KEYCLOAK_URL). Required.
+keycloakUrl: ""
+# -- The MCP endpoint as clients reach it, e.g. https://mcp.example.com/mcp (MCP_PUBLIC_URL). Clients find the
+# sign-in metadata through it; leave it empty only behind a proxy that already serves https on the server root.
+publicUrl: ""
+
+# Sign-in settings; empty values keep the server defaults listed in docs/configuration.md
+oidc:
+  # -- Issuer realm URL (MCP_OIDC_URL); empty means "<keycloakUrl>/realms/master"
+  url: ""
+  # -- Audience the access token must carry (MCP_OIDC_AUDIENCE); empty means keycloak-mcp-server
+  audience: ""
+  # -- Client that exchanges the user's token for an Admin API token (MCP_OIDC_CLIENT_ID); empty means keycloak-mcp-server
+  clientId: ""
+  # -- Realm role a user needs to call /mcp (MCP_OIDC_ROLE); empty means mcp-admin
+  role: ""
+  # -- Client scope MCP clients request at sign-in (MCP_OIDC_SCOPE); empty means mcp:tools
+  scope: ""
+
+# Secret of the exchange client (MCP_OIDC_CLIENT_SECRET). Set exactly one of existingSecret and value.
+exchangeClientSecret:
+  # -- Name of an existing Secret in the release namespace that holds the client secret. Preferred: create it with
+  # an operator such as External Secrets or Sealed Secrets, so the value never passes through Helm.
+  existingSecret: ""
+  # -- Key in that Secret, and the key of the chart-created Secret
+  key: client-secret
+  # -- The client secret itself; the chart then creates the Secret. For trials only: Helm stores the value in the
+  # release Secret, where `helm get values` shows it to anyone who can read Secrets in the namespace, and the value
+  # often ends up in values files and shell history.
+  value: ""
+
+# -- Browser origins allowed to call /mcp, comma-separated (MCP_CORS_ORIGINS); empty means same-origin only
+corsOrigins: ""
+# -- How destructive tools confirm (MCP_CONFIRM_MODE): elicit asks the user, flag trusts confirm=true; empty means elicit
+confirmMode: ""
+# -- Enables the client secret tools, which return live credentials (MCP_CLIENT_SECRETS_ENABLED)
+clientSecretsEnabled: false
+
+# -- Extra environment variables for the container, e.g. [{name: QUARKUS_LOG_LEVEL, value: DEBUG}]
+extraEnv: []
+# -- Extra envFrom sources for the container, e.g. [{configMapRef: {name: keycloak-mcp-extra}}]
+extraEnvFrom: []
+
+# -- Number of pods. The server keeps MCP sessions in memory: with more than one, set service.sessionAffinity to
+# ClientIP or configure sticky sessions in the proxy, or clients lose their session.
+replicaCount: 1
+
+# -- Container resources
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+# Service in front of the pods
+service:
+  # -- Service type
+  type: ClusterIP
+  # -- Service port; it targets the container port http (8080). The management port 9000 is never exposed.
+  port: 8080
+
+# ServiceAccount the pods run as
+serviceAccount:
+  # -- Creates a ServiceAccount for the pod; the server does not call the Kubernetes API
+  create: true
+  # -- ServiceAccount name; empty means the full resource name
+  name: ""
+  # -- ServiceAccount annotations
+  annotations: {}
+
+# -- Pod annotations
+podAnnotations: {}
+# -- Pod labels
+podLabels: {}
+
+# -- Pod security context; the defaults meet the Pod Security "restricted" profile
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Container security context; the defaults meet the Pod Security "restricted" profile
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# Probes call the health endpoints on the management port 9000; set their timings here
+# -- Liveness probe timings (/q/health/live)
+livenessProbe:
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+# -- Readiness probe timings (/q/health/ready); not ready while the issuer realm is unreachable
+readinessProbe:
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+# -- Startup probe timings (/q/health/started); the defaults allow 60 seconds
+startupProbe:
+  periodSeconds: 2
+  timeoutSeconds: 3
+  failureThreshold: 30
+
+# -- Node selector
+nodeSelector: {}
+# -- Tolerations
+tolerations: []
+# -- Affinity
+affinity: {}
+# -- Topology spread constraints
+topologySpreadConstraints: []

@@ -1,0 +1,5 @@
+# Minimal install: the required values and an existing Secret for the exchange client
+keycloakUrl: https://keycloak.example.com
+publicUrl: https://mcp.example.com/mcp
+exchangeClientSecret:
+  existingSecret: keycloak-mcp-exchange

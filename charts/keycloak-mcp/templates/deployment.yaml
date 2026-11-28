@@ -1,0 +1,116 @@
+{{- $keycloakUrl := required "keycloakUrl is required, e.g. https://keycloak.example.com" .Values.keycloakUrl }}
+{{- $secretName := include "keycloak-mcp.secretName" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "keycloak-mcp.fullname" . }}
+  labels:
+    {{- include "keycloak-mcp.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "keycloak-mcp.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "keycloak-mcp.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "keycloak-mcp.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      # Service links would put <SERVICE>_PORT variables into the environment, which Quarkus reads as config
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: {{ include "keycloak-mcp.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: management
+              containerPort: 9000
+              protocol: TCP
+          env:
+            - name: KEYCLOAK_URL
+              value: {{ $keycloakUrl | quote }}
+            {{- with .Values.publicUrl }}
+            - name: MCP_PUBLIC_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- range $pair := list (list "url" "MCP_OIDC_URL") (list "audience" "MCP_OIDC_AUDIENCE") (list "clientId" "MCP_OIDC_CLIENT_ID") (list "role" "MCP_OIDC_ROLE") (list "scope" "MCP_OIDC_SCOPE") }}
+            {{- with index $.Values.oidc (first $pair) }}
+            - name: {{ last $pair }}
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            - name: MCP_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: {{ .Values.exchangeClientSecret.key }}
+            {{- with .Values.corsOrigins }}
+            - name: MCP_CORS_ORIGINS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.confirmMode }}
+            - name: MCP_CONFIRM_MODE
+              value: {{ . | quote }}
+            {{- end }}
+            - name: MCP_CLIENT_SECRETS_ENABLED
+              value: {{ .Values.clientSecretsEnabled | quote }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: management
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: management
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /q/health/started
+              port: management
+            {{- toYaml .Values.startupProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
