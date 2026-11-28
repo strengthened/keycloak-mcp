@@ -1,12 +1,15 @@
 # Monthly version updates for the pinned actions, the base images and the Maven dependencies, one pull request per
 # ecosystem. Not covered: the images pinned in charts/check.sh and docker/trivy-scan.sh, the Helm version in
-# chart.yml, and docker/compose.yaml.
+# chart.yml, and docker/compose.yaml. A release is taken only once it is 7 days old, so that a compromised or broken
+# release has time to be pulled first.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
       include: scope
@@ -19,6 +22,8 @@ updates:
     directory: /src/main/docker
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: build
       include: scope
@@ -32,6 +37,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: build
       include: scope
