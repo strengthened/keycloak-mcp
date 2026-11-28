@@ -62,6 +62,14 @@ jobs:
           cache: maven
       # Unit tests, ITs on the jar, the coverage gate and the formatter check
       - run: ./mvnw -B verify
+      # The jars of the packaged app, and the repository's secrets and misconfigurations, with the release scan's rules
+      - name: Scan with Trivy
+        env:
+          TRIVY_APP: target/quarkus-app
+        run: docker/trivy-scan.sh
+      - name: Show the scan verdicts
+        if: failure()
+        run: cat target/trivy/*.verdict.txt || true
 
   native:
     name: Native build (${{ matrix.runner }})
