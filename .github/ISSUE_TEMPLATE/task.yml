@@ -1,0 +1,36 @@
+name: Task
+description: A planned piece of implementation work, such as a refactoring, a build or CI change, or one step of a feature.
+labels: ["task"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What the task changes, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why the task is needed. Link related issues and pull requests.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Done when
+      placeholder: |
+        - [ ] `./mvnw verify` passes
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/strengthened/keycloak-mcp/security/advisories/new
+    about: Report vulnerabilities privately, not in a public issue.
+  - name: Documentation
+    url: https://github.com/strengthened/keycloak-mcp/tree/main/docs
+    about: Setup, configuration, tools and risks.

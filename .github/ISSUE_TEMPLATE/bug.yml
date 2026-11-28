@@ -1,0 +1,97 @@
+name: Bug report
+description: Something in keycloak-mcp does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste tokens, client secrets, passwords or personal data from your Keycloak. Replace them with
+        placeholders before you submit.
+
+        To report a security vulnerability, do not open a public issue. Use
+        [private vulnerability reporting](https://github.com/strengthened/keycloak-mcp/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: keycloak-mcp version
+      description: The release or image tag, for example `0.3.0` or `0.3.0-native`.
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How you run it
+      options:
+        - Jar
+        - JVM container image
+        - Native container image
+        - Helm chart
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options:
+        - stdio
+        - Streamable HTTP
+    validations:
+      required: true
+  - type: input
+    id: keycloak
+    attributes:
+      label: Keycloak version
+      placeholder: "26.4.0"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client and version
+      placeholder: "Claude Code 2.1.0"
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Name the tool, resource, prompt or skill involved, and the arguments it received if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from a fresh realm where you can.
+      placeholder: |
+        1. Create realm `demo`
+        2. Ask the client to ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: The environment variables or chart values you set, with secrets removed.
+      render: shell
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Server log lines around the failure, with secrets removed.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I removed tokens, secrets and personal data from this report.
+          required: true
+        - label: I searched the existing issues for this problem.
+          required: true

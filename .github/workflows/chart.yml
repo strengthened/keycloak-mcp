@@ -1,14 +1,12 @@
 name: Chart
 
-# Checks the Helm chart on changes to it; on a chart-v<version> tag, also publishes it to GHCR as an OCI chart.
-# Path filters don't apply to tag pushes, so every chart-v* tag runs.
+# Checks the Helm chart in pull requests that change it; on a chart-v<version> tag, checks it again and publishes it
+# to GHCR as an OCI chart.
 on:
   pull_request:
     paths: ['charts/**', '.github/workflows/chart.yml']
   push:
-    branches: ['**']
     tags: ['chart-v*']
-    paths: ['charts/**', '.github/workflows/chart.yml']
   workflow_dispatch:
 
 permissions:
