@@ -47,3 +47,7 @@ updates:
       maven:
         patterns: ['*']
         update-types: [minor, patch]
+    # Quarkus stays on an LTS stream: only patches within the current LTS minor. Moving to the next LTS is done by hand.
+    ignore:
+      - dependency-name: 'io.quarkus.platform:*'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
