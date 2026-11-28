@@ -1,0 +1,28 @@
+name: markdownlint
+
+# Lints the Markdown files with markdownlint-cli2 on pull requests that change them, and on demand.
+# .markdownlint-cli2.yaml holds the rules and the paths it skips.
+on:
+  pull_request:
+    paths: ['**/*.md', '.markdownlint-cli2.yaml', '.github/workflows/markdownlint.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+# One run per pull request: a newer push cancels the older run.
+concurrency:
+  group: markdownlint-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  markdownlint:
+    name: markdownlint
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        with:
+          globs: '**/*.md'

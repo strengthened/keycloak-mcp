@@ -1,0 +1,20 @@
+# markdownlint-cli2 settings, used by .github/workflows/markdownlint.yml and by a local run from the repository root.
+gitignore: true
+ignores:
+  # The skills the server serves as MCP resources; they keep the layout of the skill format.
+  - src/**
+config:
+  default: true
+  MD013:
+    line_length: 120
+    tables: false
+    code_blocks: false
+  # CHANGELOG.md repeats Added, Changed and Fixed under each version.
+  MD024:
+    siblings_only: true
+  # README.md centers its header in a div and breaks the badge rows with br, so its first line is not a heading.
+  MD033:
+    allowed_elements: [div, br]
+  MD041: false
+  # Tables use compact separator rows such as |---|---|.
+  MD060: false
