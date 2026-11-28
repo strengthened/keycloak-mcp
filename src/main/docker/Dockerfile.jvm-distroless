@@ -6,10 +6,10 @@
 #   ./mvnw package -DskipTests -Ddistroless -Dquarkus.container-image.build=true
 #
 # Run over HTTP (the default):
-#   docker run -i --rm --read-only -p 8080:8080 -e KEYCLOAK_URL=... ghcr.io/filippobuletto/keycloak-mcp:<version>-distroless
+#   docker run -i --rm --read-only -p 8080:8080 -e KEYCLOAK_URL=... ghcr.io/strengthened/keycloak-mcp:<version>-distroless
 #
 # Run over stdio:
-#   docker run -i --rm --read-only -e QUARKUS_PROFILE=stdio -e KEYCLOAK_URL=... ghcr.io/filippobuletto/keycloak-mcp:<version>-distroless
+#   docker run -i --rm --read-only -e QUARKUS_PROFILE=stdio -e KEYCLOAK_URL=... ghcr.io/strengthened/keycloak-mcp:<version>-distroless
 ####
 FROM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3 AS jre
 RUN jlink \
@@ -21,7 +21,7 @@ FROM quay.io/quarkus/quarkus-distroless-image:2.0@sha256:83440820e28d18f03afd07d
 LABEL org.opencontainers.image.title="keycloak-mcp" \
       org.opencontainers.image.description="MCP server for the Keycloak Admin API (JVM, distroless)" \
       org.opencontainers.image.licenses="EUPL-1.2" \
-      org.opencontainers.image.source="https://github.com/filippobuletto/keycloak-mcp"
+      org.opencontainers.image.source="https://github.com/strengthened/keycloak-mcp"
 
 COPY --from=jre /jre /jre
 COPY target/quarkus-app/lib/ /deployments/lib/

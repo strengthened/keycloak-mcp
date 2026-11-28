@@ -116,7 +116,7 @@ Build the image and run it against the compose Keycloak:
 docker run --rm -p 8081:8080 --add-host=host.docker.internal:host-gateway \
   -e KEYCLOAK_URL=http://host.docker.internal:8080 \
   -e MCP_OIDC_CLIENT_SECRET=keycloak-mcp-server-secret \
-  ghcr.io/filippobuletto/keycloak-mcp:0.1.0-SNAPSHOT
+  ghcr.io/strengthened/keycloak-mcp:0.1.0-SNAPSHOT
 ```
 
 Docker Desktop defines `host.docker.internal` on its own; Docker engines on Linux, including Lima on macOS, need the
@@ -142,7 +142,7 @@ a second. It runs inside a builder container, so it needs Docker but no local Gr
 ```
 
 This produces `target/keycloak-mcp-0.1.0-SNAPSHOT-runner` for the Docker host's CPU (Linux aarch64 on Apple silicon)
-and the image `ghcr.io/filippobuletto/keycloak-mcp:0.1.0-SNAPSHOT-native`. Leave out
+and the image `ghcr.io/strengthened/keycloak-mcp:0.1.0-SNAPSHOT-native`. Leave out
 `-Dquarkus.container-image.build=true` to build only the binary. The JVM image keeps its own tag.
 
 The image runs the HTTP transport by default, as the JVM image does, with the same environment variables. Arguments
@@ -153,7 +153,7 @@ stdio server, on macOS too:
 claude mcp add keycloak -- docker run -i --rm --add-host=host.docker.internal:host-gateway \
   -e KEYCLOAK_URL=http://host.docker.internal:8080 \
   -e KEYCLOAK_USERNAME=admin -e KEYCLOAK_PASSWORD=admin \
-  ghcr.io/filippobuletto/keycloak-mcp:0.1.0-SNAPSHOT-native -Dquarkus.profile=stdio
+  ghcr.io/strengthened/keycloak-mcp:0.1.0-SNAPSHOT-native -Dquarkus.profile=stdio
 ```
 
 For HTTP, run the image as in [HTTP from the container image](#http-from-the-container-image), with the `-native`
@@ -179,10 +179,10 @@ builds tag them with a `-distroless` suffix; the [release workflow](#releases) p
 `<version>-native`:
 
 ```bash
-# ghcr.io/filippobuletto/keycloak-mcp:0.1.0-SNAPSHOT-distroless
+# ghcr.io/strengthened/keycloak-mcp:0.1.0-SNAPSHOT-distroless
 ./mvnw package -DskipTests -Ddistroless -Dquarkus.container-image.build=true
 
-# ghcr.io/filippobuletto/keycloak-mcp:0.1.0-SNAPSHOT-native-distroless
+# ghcr.io/strengthened/keycloak-mcp:0.1.0-SNAPSHOT-native-distroless
 ./mvnw package -DskipTests -Dnative -Ddistroless -Dquarkus.container-image.build=true
 ```
 
@@ -197,7 +197,7 @@ claude mcp add keycloak -- docker run -i --rm --read-only --add-host=host.docker
   -e QUARKUS_PROFILE=stdio \
   -e KEYCLOAK_URL=http://host.docker.internal:8080 \
   -e KEYCLOAK_USERNAME=admin -e KEYCLOAK_PASSWORD=admin \
-  ghcr.io/filippobuletto/keycloak-mcp:0.1.0-SNAPSHOT-distroless
+  ghcr.io/strengthened/keycloak-mcp:0.1.0-SNAPSHOT-distroless
 ```
 
 The `jlink` module list in `Dockerfile.jvm-distroless` comes from
@@ -276,7 +276,7 @@ each with its reason. The first run downloads the Trivy database into the Docker
 repository scan. The release workflow uses it on the images it builds:
 
 ```bash
-TRIVY_IMAGES="ghcr.io/filippobuletto/keycloak-mcp:0.1.0-SNAPSHOT-distroless other/image:1.2" docker/trivy-scan.sh
+TRIVY_IMAGES="ghcr.io/strengthened/keycloak-mcp:0.1.0-SNAPSHOT-distroless other/image:1.2" docker/trivy-scan.sh
 ```
 
 Each report is named after its reference, with `/`, `:` and `@` turned into `_`.
@@ -339,7 +339,7 @@ To cut a release, with `0.2.0` as the example:
    git push origin main v0.2.0
    ```
 
-4. Review the draft on the [releases page](https://github.com/filippobuletto/keycloak-mcp/releases) and publish it.
+4. Review the draft on the [releases page](https://github.com/strengthened/keycloak-mcp/releases) and publish it.
 5. Set the next development version:
 
    ```bash

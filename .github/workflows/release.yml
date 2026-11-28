@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/filippobuletto/keycloak-mcp
+  IMAGE: ghcr.io/strengthened/keycloak-mcp
 
 jobs:
   check:

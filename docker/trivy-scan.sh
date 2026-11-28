@@ -15,7 +15,7 @@
 set -eu
 
 trivy_image="aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb"
-repo="ghcr.io/filippobuletto/keycloak-mcp"
+repo="ghcr.io/strengthened/keycloak-mcp"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$root/target/trivy"
 

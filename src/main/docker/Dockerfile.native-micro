@@ -10,7 +10,7 @@
 #
 # Then run the container with the HTTP transport using:
 #
-# docker run -i --rm -p 8080:8080 -e KEYCLOAK_URL=... ghcr.io/filippobuletto/keycloak-mcp:<version>-native
+# docker run -i --rm -p 8080:8080 -e KEYCLOAK_URL=... ghcr.io/strengthened/keycloak-mcp:<version>-native
 #
 # Arguments given to `docker run` are appended to the binary; for the stdio transport add:
 #

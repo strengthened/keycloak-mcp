@@ -15,7 +15,7 @@ user acts with their own Keycloak admin roles. Read [Before you use it](risks.md
 
 ## Get the server
 
-Each release on the [releases page](https://github.com/filippobuletto/keycloak-mcp/releases) publishes two container
+Each release on the [releases page](https://github.com/strengthened/keycloak-mcp/releases) publishes two container
 images and, for running without Docker, the JVM application and native binaries.
 
 ### Container images
@@ -25,9 +25,9 @@ release, for example `0.1.0`:
 
 | Image | Contents |
 |---|---|
-| `ghcr.io/filippobuletto/keycloak-mcp:<version>` | The server on a Java runtime reduced to the modules it uses |
-| `ghcr.io/filippobuletto/keycloak-mcp:<version>-native` | The native build: same server and settings, starts in a few hundredths of a second |
-| `ghcr.io/filippobuletto/keycloak-mcp:latest` | The native image of the latest release, not of pre-releases |
+| `ghcr.io/strengthened/keycloak-mcp:<version>` | The server on a Java runtime reduced to the modules it uses |
+| `ghcr.io/strengthened/keycloak-mcp:<version>-native` | The native build: same server and settings, starts in a few hundredths of a second |
+| `ghcr.io/strengthened/keycloak-mcp:latest` | The native image of the latest release, not of pre-releases |
 
 Both images:
 
@@ -105,7 +105,7 @@ claude mcp add keycloak \
   -e KEYCLOAK_CLIENT_SECRET=<secret> \
   -- docker run -i --rm --read-only \
   -e KEYCLOAK_URL -e KEYCLOAK_GRANT_TYPE -e KEYCLOAK_CLIENT_ID -e KEYCLOAK_CLIENT_SECRET \
-  ghcr.io/filippobuletto/keycloak-mcp:<version>-native -Dquarkus.profile=stdio
+  ghcr.io/strengthened/keycloak-mcp:<version>-native -Dquarkus.profile=stdio
 ```
 
 `docker run -e NAME` without a value passes the variable from the environment Claude Code gives the command, so the
@@ -156,7 +156,7 @@ docker run -d --name keycloak-mcp --read-only -p 127.0.0.1:8080:8080 \
   -e KEYCLOAK_URL=https://keycloak.example.com \
   -e MCP_OIDC_CLIENT_SECRET \
   -e MCP_PUBLIC_URL=https://mcp.example.com/mcp \
-  ghcr.io/filippobuletto/keycloak-mcp:<version>-native
+  ghcr.io/strengthened/keycloak-mcp:<version>-native
 ```
 
 The HTTP server needs no admin identity, so the `KEYCLOAK_GRANT_TYPE`, `KEYCLOAK_USERNAME`, `KEYCLOAK_PASSWORD` and

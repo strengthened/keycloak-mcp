@@ -21,9 +21,9 @@ MCP elicitation), and every write tool refuses the `master` realm. Tools that re
 
 ## Install
 
-Each release publishes the container images `ghcr.io/filippobuletto/keycloak-mcp:<version>` (Java runtime) and
+Each release publishes the container images `ghcr.io/strengthened/keycloak-mcp:<version>` (Java runtime) and
 `:<version>-native` (native build, also `latest`) for `linux/amd64` and `linux/arm64`, and on the
-[releases page](https://github.com/filippobuletto/keycloak-mcp/releases) the JVM application for Java 25 and native
+[releases page](https://github.com/strengthened/keycloak-mcp/releases) the JVM application for Java 25 and native
 Linux binaries. [Connect Claude Code](docs/connect.md) shows how to run them against your Keycloak. The rest of this
 page builds the server from source.
 

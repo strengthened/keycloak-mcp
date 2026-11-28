@@ -7,11 +7,11 @@
 #
 # Then, build the image with:
 #
-# docker build -f src/main/docker/Dockerfile.jvm -t ghcr.io/filippobuletto/keycloak-mcp .
+# docker build -f src/main/docker/Dockerfile.jvm -t ghcr.io/strengthened/keycloak-mcp .
 #
 # Then run the container using:
 #
-# docker run -i --rm -p 8080:8080 ghcr.io/filippobuletto/keycloak-mcp
+# docker run -i --rm -p 8080:8080 ghcr.io/strengthened/keycloak-mcp
 #
 # If you want to include the debug port into your docker image
 # you will have to expose the debug port (default 5005 being the default) like this :  EXPOSE 8080 5005.
@@ -20,7 +20,7 @@
 #
 # Then run the container using :
 #
-# docker run -i --rm -p 8080:8080 ghcr.io/filippobuletto/keycloak-mcp
+# docker run -i --rm -p 8080:8080 ghcr.io/strengthened/keycloak-mcp
 #
 # This image uses the `run-java.sh` script to run the application.
 # This scripts computes the command line to execute your Java application, and
