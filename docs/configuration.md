@@ -141,7 +141,6 @@ flowchart TD
     err & fail --> same[("Keycloak unchanged")]
 ```
 
-
 | Variable | Default | Meaning |
 |---|---|---|
 | `MCP_CONFIRM_MODE` | `elicit` | `elicit`: the server sends a confirmation dialog through the MCP client. `flag`: the call needs `confirm=true`, which the client sets |

@@ -369,11 +369,11 @@ in `pom.xml`, check that the `quarkus-mcp-server` version supports it, and follo
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pull requests, and on demand from the Actions tab:
 `./mvnw -B verify` on `ubuntu-24.04` followed by a Trivy scan of the packaged application and the repository (see
 [Vulnerability scan](#vulnerability-scan)), and the native build with its integration tests on `ubuntu-24.04` and
-`ubuntu-24.04-arm`. It uploads nothing, and the scan downloads the Trivy databases on every run. On a pull request, a first job compares the test merge commit with the base
-branch and runs the builds only when the pull request changes `src/`, `docker/`, `pom.xml`, the Maven wrapper,
-`.sdkmanrc`, `.dockerignore`, `.trivyignore` or the workflow itself; otherwise the build jobs show as skipped, which
-counts as success for required checks. A run from the Actions tab always runs the builds. A newer push to a pull
-request cancels the run for the older one.
+`ubuntu-24.04-arm`. It uploads nothing, and the scan downloads the Trivy databases on every run. On a pull request, a
+first job compares the test merge commit with the base branch and runs the builds only when the pull request changes
+`src/`, `docker/`, `pom.xml`, the Maven wrapper, `.sdkmanrc`, `.dockerignore`, `.trivyignore` or the workflow itself;
+otherwise the build jobs show as skipped, which counts as success for required checks. A run from the Actions tab
+always runs the builds. A newer push to a pull request cancels the run for the older one.
 
 [`.github/workflows/chart.yml`](../.github/workflows/chart.yml) runs `charts/check.sh` on pull requests that change
 `charts/` or the workflow, and on chart tags (see [Chart releases](#chart-releases)).
@@ -394,12 +394,22 @@ the same audit locally, without the online audits, before you push a change to t
 docker run --rm -v "$PWD:/repo:ro" ghcr.io/zizmorcore/zizmor:latest --offline /repo
 ```
 
+[`.github/workflows/markdownlint.yml`](../.github/workflows/markdownlint.yml) lints the Markdown files with
+[markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) on pull requests that change them, and on demand.
+[`.markdownlint-cli2.yaml`](../.markdownlint-cli2.yaml) sets the rules: lines up to 120 characters outside tables and
+code blocks, and the HTML of the README header. It skips the files Git ignores and the skills in `src/`. A finding
+fails the job and shows as an annotation. Run the same check locally with the CLI version the action bundles:
+
+```bash
+docker run --rm -v "$PWD:/workdir:ro" davidanson/markdownlint-cli2:v0.24.2 "**/*.md"
+```
+
 [`.github/dependabot.yml`](../.github/dependabot.yml) has Dependabot check on the first day of each month for newer
 GitHub Actions, base images in `src/main/docker/` and Maven dependencies. It opens one pull request per ecosystem,
-labelled `dependencies`, and a separate one for each Maven major version. It skips releases younger than 7 days. Its commits carry no `Signed-off-by` line,
-which [CONTRIBUTING.md](../CONTRIBUTING.md#developer-certificate-of-origin) allows. Dependabot doesn't update the
-images pinned in `charts/check.sh` and `docker/trivy-scan.sh`, the Helm version in `chart.yml` or
-`docker/compose.yaml`: bump those by hand.
+labelled `dependencies`, and a separate one for each Maven major version. It skips releases younger than 7 days. Its
+commits carry no `Signed-off-by` line, which [CONTRIBUTING.md](../CONTRIBUTING.md#developer-certificate-of-origin)
+allows. Dependabot doesn't update the images pinned in `charts/check.sh` and `docker/trivy-scan.sh`, the Helm version
+in `chart.yml` or `docker/compose.yaml`: bump those by hand.
 
 Dependabot proposes only patch releases of the Quarkus platform, so that the server stays on its LTS stream (see
 [Quarkus version](#quarkus-version)). Close any of its pull requests that move Quarkus to another minor or major.

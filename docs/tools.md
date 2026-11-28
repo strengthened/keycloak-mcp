@@ -32,7 +32,7 @@ changes these settings.
 | `getUser` | "Show the attributes of user jdoe in realm acme." |
 | `getUserGroups` | "Which groups is asmith in, in realm acme?" |
 | `getUserRoles` | "Which roles does jdoe have in realm acme?" |
-| `createUser` | "Create user cgreen in realm acme with email cgreen@corp.com." |
+| `createUser` | "Create user cgreen in realm acme with email `cgreen@corp.com`." |
 | `updateUser` | "Disable user bwhite in realm acme." |
 | `resetPassword` | "Give jdoe in realm acme a temporary password." |
 | `deleteUser`† | "Delete user cgreen from realm acme." |
@@ -45,7 +45,7 @@ changes these settings.
 | `getClient` | "Show the redirect URIs of client acme-web in realm acme." "Does acme-web allow the implicit flow or full scope?" |
 | `getServiceAccount` | "Which roles and groups does the service account of reports-service have in realm acme?" |
 | `createClient` | "Create a confidential client billing-api in realm acme with service accounts enabled." |
-| `updateClient` | "Add https://app.acme.test/* to the redirect URIs of acme-web in realm acme." |
+| `updateClient` | "Add `https://app.acme.test/*` to the redirect URIs of acme-web in realm acme." |
 | `deleteClient`† | "Delete the client billing-api from realm acme." |
 
 ## Client secrets
@@ -113,7 +113,7 @@ supply `clientSecret` again.
 | `listIdentityProviders` | "Which identity providers does acme have, and which are disabled?" |
 | `getIdentityProvider` | "Why do users who sign in through corporate-oidc skip the review profile page in acme?" |
 | `createIdentityProvider` | "Add a Google sign-in to acme with client id X and secret Y." |
-| `updateIdentityProvider` | "Point corporate-oidc in acme at the authorization URL https://idp.corp/v2/auth." |
+| `updateIdentityProvider` | "Point corporate-oidc in acme at the authorization URL `https://idp.corp/v2/auth`." |
 | `updateIdentityProvider`† (disable) | "Turn off the github provider in realm acme." |
 | `deleteIdentityProvider`† | "Remove the old-saml provider from realm acme." |
 
