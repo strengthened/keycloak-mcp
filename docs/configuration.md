@@ -105,6 +105,21 @@ The scope only makes the sign-in request valid; access still needs the `MCP_OIDC
 `MCP_OIDC_SCOPE` client scope in the issuer realm, and a public client for Claude Code with redirect URI
 `http://localhost:33418/callback` and an audience mapper for `MCP_OIDC_AUDIENCE`.
 
+## Health
+
+The HTTP server (the `http` and default production profiles) serves health endpoints on a separate management port,
+for health checkers such as the kubelet. They answer without a token. Port 8080 doesn't serve them, and the `stdio`
+profile opens no management port.
+
+| Path on port 9000 | Answer |
+|---|---|
+| `/q/health/live` | `200` with `"status": "UP"` while the server runs |
+| `/q/health/ready` | `200` with `"status": "UP"`; `503` with `"status": "DOWN"` while the issuer realm is unreachable (check `OIDC Provider Health Check`) |
+| `/q/health/started` | `200` once startup has finished |
+
+`QUARKUS_MANAGEMENT_PORT` changes the port, and `QUARKUS_MANAGEMENT_HOST` the address it listens on (default all
+addresses). Keep the port off the public proxy.
+
 ## Confirmations
 
 The tools marked † below ask you to confirm before they change anything, and so do `updateIdentityProvider` when it

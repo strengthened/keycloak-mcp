@@ -39,5 +39,10 @@ The risks to know about:
   covers only the settings its checks read, some of which this server cannot show yet. A report without findings is not
   a complete security review.
 
+- **A secret given to the Helm chart as a value is stored by Helm.** With `exchangeClientSecret.value`, the
+  [chart](../charts/keycloak-mcp/README.md) puts the exchange client's secret in Helm's release Secret, where
+  `helm get values` shows it to anyone who can read Secrets in the namespace, and the value often lands in values files
+  and shell history. `exchangeClientSecret.existingSecret` keeps it out of Helm.
+
 On a real server, export the realm or back up the database before a session of changes, and keep the HTTP transport
 behind TLS.

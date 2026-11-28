@@ -165,6 +165,27 @@ The HTTP server needs no admin identity, so the `KEYCLOAK_GRANT_TYPE`, `KEYCLOAK
 `MCP_PUBLIC_URL` is the URL clients use; the server reports it in its [OAuth metadata](configuration.md#oauth-sign-in),
 and Claude Code checks that it matches the URL it connected to.
 
+From 0.3.0 the server also listens on port 9000, the management port, with the health endpoints `/q/health/live`,
+`/q/health/ready` and `/q/health/started`. They answer without a token, so keep port 9000 away from the proxy and
+publish it only where a health checker needs it. Readiness is down while the issuer realm is unreachable. See
+[Health](configuration.md#health).
+
+### On Kubernetes
+
+The Helm chart `oci://ghcr.io/strengthened/charts/keycloak-mcp` runs the same server with the Pod Security
+"restricted" profile and probes on port 9000. With the exchange client's secret in the Secret `keycloak-mcp-exchange`:
+
+```bash
+helm install keycloak-mcp oci://ghcr.io/strengthened/charts/keycloak-mcp --version <chart version> \
+  -n keycloak-mcp \
+  --set keycloakUrl=https://keycloak.example.com \
+  --set publicUrl=https://mcp.example.com/mcp \
+  --set exchangeClientSecret.existingSecret=keycloak-mcp-exchange
+```
+
+The [chart README](../charts/keycloak-mcp/README.md) covers the secret options, Ingress and Gateway API routes,
+several replicas and upgrades; `helm show readme oci://ghcr.io/strengthened/charts/keycloak-mcp` prints it.
+
 ### Sign in from Claude Code
 
 Each user adds the server with the public client of the issuer realm and the callback port of its redirect URI:

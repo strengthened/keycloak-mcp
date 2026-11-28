@@ -24,6 +24,10 @@ In dev and test mode, Dev Services starts its own Keycloak and imports both real
 not needed. Stop the compose Keycloak before `./mvnw quarkus:dev`, or start dev mode with
 `-Dquarkus.http.port=8081`, because both use port 8080 by default.
 
+The server's management interface, with the [health endpoints](configuration.md#health), listens on port 9000 in dev
+mode and when the jar or an image runs, and on 9001 in tests. The optional SonarQube below also uses 9000; to run
+both, start the server with `-Dquarkus.management.port=9002` or `QUARKUS_MANAGEMENT_PORT=9002`.
+
 ## Local Keycloak
 
 The [quick start](../README.md#quick-start) starts the compose Keycloak on <http://localhost:8080> with admin
@@ -306,11 +310,30 @@ The results are at <http://127.0.0.1:9000/dashboard?id=keycloak-mcp>. The server
 `sonarqube_data`, `sonarqube_extensions` and `sonarqube_logs`; `docker compose -f docker/compose.yaml --profile sonar
 down` keeps them, and adding `-v` deletes them.
 
+### Helm chart
+
+[`charts/check.sh`](../charts/check.sh) checks the chart in `charts/keycloak-mcp` without a cluster. It needs Helm 4
+and Docker:
+
+```bash
+charts/check.sh
+```
+
+For every values file in `charts/keycloak-mcp/ci/` (`default-values.yaml` with the required values,
+`all-on-values.yaml` with every optional resource on), it runs `helm lint --strict` and renders the chart into
+`target/chart-check/`. Then it runs the helm-unittest suites in `charts/keycloak-mcp/tests/` from the
+`helmunittest/helm-unittest` image, and kubeconform `-strict` on both renders against the oldest and the newest
+supported Kubernetes minor, with the Gateway API schemas from the CRDs-catalog. The images, the Kubernetes versions
+and the catalog commit are pinned at the top of the script. No Helm plugin is installed.
+
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push and pull request: `./mvnw -B verify` on
 `ubuntu-24.04`, and the native build with its integration tests on `ubuntu-24.04` and `ubuntu-24.04-arm`. It uploads
 nothing.
+
+[`.github/workflows/chart.yml`](../.github/workflows/chart.yml) runs `charts/check.sh` on pushes and pull requests
+that change `charts/` or the workflow, and on chart tags (see [Chart releases](#chart-releases)).
 
 ## Releases
 
@@ -350,3 +373,34 @@ To cut a release, with `0.2.0` as the example:
 GHCR creates the package `keycloak-mcp` as private on the first push. To let anyone pull the images, set its
 visibility to public once under the package's settings on GitHub. GitHub doesn't let a public package become private
 again.
+
+### Chart releases
+
+The chart has its own version in `charts/keycloak-mcp/Chart.yaml`, released independently of the server. Its
+`appVersion` names the server release whose image it deploys, so release the server first when the chart needs a new
+image. A tag `chart-v<version>` starts the `publish` job of
+[`.github/workflows/chart.yml`](../.github/workflows/chart.yml): after `charts/check.sh`, it runs
+[`charts/publish-check.sh`](../charts/publish-check.sh), which stops unless the tag is `chart-v` plus the
+`Chart.yaml` version and when that version already exists on GHCR, since a push would overwrite it. Then it packages
+the chart and pushes it to `oci://ghcr.io/strengthened/charts` with the workflow token.
+
+To release chart `0.1.0` for server `0.3.0`:
+
+1. Set `version: 0.1.0` and `appVersion: "0.3.0"` in `Chart.yaml`, and commit.
+2. Push the commit and the tag, and wait for the workflow:
+
+   ```bash
+   git tag chart-v0.1.0
+   git push origin main chart-v0.1.0
+   ```
+
+3. Check the published chart:
+
+   ```bash
+   helm show chart oci://ghcr.io/strengthened/charts/keycloak-mcp --version 0.1.0
+   ```
+
+GHCR creates the package `charts/keycloak-mcp` on the first push, linked to the repository through the
+`org.opencontainers.image.source` annotation that `helm push` takes from `sources` in `Chart.yaml`. Run the check
+in step 3 without `helm registry login`; if GHCR answers `denied`, set the package's visibility to public under its
+settings.

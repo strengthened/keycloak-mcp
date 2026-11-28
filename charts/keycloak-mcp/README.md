@@ -1,0 +1,96 @@
+# keycloak-mcp Helm chart
+
+Deploys the keycloak-mcp [shared HTTP server](https://github.com/strengthened/keycloak-mcp/blob/main/docs/connect.md#shared-http-server)
+on Kubernetes: one server for many users, each of whom signs in through the browser, while the server calls the
+Keycloak Admin API as that user. Read
+[Before you use it](https://github.com/strengthened/keycloak-mcp/blob/main/docs/risks.md) first.
+
+The chart has its own version. Its `appVersion` names the server release whose image it deploys, by default
+`ghcr.io/strengthened/keycloak-mcp:<appVersion>-native`. It needs server 0.3.0 or later, the first release with the
+health endpoints its probes call. It was tested with Helm 4.
+
+## Install
+
+The issuer realm needs the clients, scope and role listed in
+[Issuer realm](https://github.com/strengthened/keycloak-mcp/blob/main/docs/connect.md#issuer-realm). Put the secret of
+the exchange client `keycloak-mcp-server` in a Secret, then install:
+
+```bash
+kubectl create namespace keycloak-mcp
+kubectl create secret generic keycloak-mcp-exchange -n keycloak-mcp \
+  --from-literal=client-secret='<secret of keycloak-mcp-server>'
+helm install keycloak-mcp oci://ghcr.io/strengthened/charts/keycloak-mcp --version <chart version> \
+  -n keycloak-mcp \
+  --set keycloakUrl=https://keycloak.example.com \
+  --set publicUrl=https://mcp.example.com/mcp \
+  --set exchangeClientSecret.existingSecret=keycloak-mcp-exchange
+```
+
+The pod turns ready once it reaches the issuer realm. The install notes print the in-cluster URL and the
+`claude mcp add` command for the public URL. `helm show values oci://ghcr.io/strengthened/charts/keycloak-mcp` lists
+every value with its comment.
+
+## Required values
+
+| Value | Meaning |
+|---|---|
+| `keycloakUrl` | Keycloak base URL as the server reaches it (`KEYCLOAK_URL`) |
+| `exchangeClientSecret.existingSecret` or `exchangeClientSecret.value` | The exchange client's secret; exactly one of the two |
+| `publicUrl` | The MCP endpoint as clients reach it (`MCP_PUBLIC_URL`); the install notes warn when it is empty |
+
+`oidc.url`, `oidc.audience`, `oidc.clientId`, `oidc.role` and `oidc.scope` set the `MCP_OIDC_*` variables of
+[HTTP authentication](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md#http-authentication);
+when empty, the server defaults apply. `corsOrigins`, `confirmMode` and `clientSecretsEnabled` set
+`MCP_CORS_ORIGINS`, `MCP_CONFIRM_MODE` and `MCP_CLIENT_SECRETS_ENABLED`. `extraEnv` and `extraEnvFrom` add anything
+else. Rendering fails when `keycloakUrl` is empty or when neither or both secret options are set.
+
+## The exchange client secret
+
+- `exchangeClientSecret.existingSecret` names a Secret in the release namespace; `exchangeClientSecret.key` (default
+  `client-secret`) is its key. Create it with an operator such as External Secrets or Sealed Secrets, or by hand, so
+  that the value never passes through Helm.
+- `exchangeClientSecret.value` makes the chart create the Secret. Use it only for trials: Helm stores the value in its
+  release Secret, `helm get values` shows it to anyone who can read Secrets in the namespace, and the value often ends
+  up in values files and shell history.
+
+The server reads the secret at startup. After changing it, restart the pods with
+`kubectl rollout restart deployment/<release>-keycloak-mcp -n <namespace>`.
+
+## Exposure
+
+The Service exposes port `http` (8080) only. Route to it in one of these ways:
+
+- `ingress.enabled=true` with `ingress.hosts` (and `ingress.tls`, `ingress.className`, `ingress.annotations`);
+- `httpRoute.enabled=true` with `httpRoute.parentRefs` naming a Gateway, and `httpRoute.hostnames`; it renders a
+  `gateway.networking.k8s.io/v1` HTTPRoute;
+- your own proxy or route to the Service.
+
+Clients need https, and the URL they use must equal `publicUrl`. The management port 9000 serves
+`/q/health/live`, `/q/health/ready` and `/q/health/started` without a token for the kubelet's probes; no Service,
+Ingress or HTTPRoute of the chart reaches it.
+
+`networkPolicy.enabled=true` limits port `http` to the peers in `networkPolicy.ingressFrom` (every source when empty)
+and leaves port 9000 open for the probes. With `networkPolicy.egress` set it also limits egress; the rules must then
+allow DNS and Keycloak.
+
+## Pod settings
+
+The pod meets the Pod Security "restricted" profile: user and group 65532, `runAsNonRoot`, the `RuntimeDefault`
+seccomp profile, no privilege escalation, all capabilities dropped, a read-only root filesystem, no volumes and no
+ServiceAccount token. `podSecurityContext` and `securityContext` hold these settings.
+
+The default resources come from a run of the native image: about 12 MiB of memory idle and 68 MiB during 130 tool
+calls; the request is 96Mi and the limit 256Mi. The JVM image (`image.tag=<appVersion>`) needs more memory.
+
+## Several replicas
+
+The server keeps MCP sessions in memory, so each client must keep reaching the same pod. With `replicaCount` above 1
+or `autoscaling.enabled=true`, set `service.sessionAffinity=ClientIP` or configure sticky sessions in the proxy, or
+clients lose their session. `podDisruptionBudget.enabled=true` keeps `minAvailable` pods during voluntary evictions;
+with one replica it blocks node drains.
+
+## Upgrades
+
+`helm upgrade` with a newer chart version deploys the image of its `appVersion` unless `image.tag` or `image.digest`
+is set. Pin `image.digest` to deploy an exact image. The pod selector uses only the `app.kubernetes.io/name` and
+`app.kubernetes.io/instance` labels, so upgrades don't need to recreate the Deployment.

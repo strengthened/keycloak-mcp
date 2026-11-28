@@ -4,6 +4,16 @@ All notable changes to keycloak-mcp are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Health endpoints for the HTTP server on the management port 9000: `/q/health/live`, `/q/health/ready` (down while
+  the issuer realm is unreachable) and `/q/health/started`, without a token. Port 8080 doesn't serve them, and the
+  stdio server opens no management port. The images expose port 9000.
+- A Helm chart for the shared HTTP server in `charts/keycloak-mcp`, versioned on its own and published to
+  `oci://ghcr.io/strengthened/charts/keycloak-mcp` on `chart-v<version>` tags.
+
 ## [0.2.0] - 2026-11-28
 
 First release. It has the features of the withdrawn 0.1.0, published from the repository's new home in the
@@ -62,5 +72,6 @@ Withdrawn on 2026-11-28. This release served as a release candidate: its GitHub 
 - Release assets: the JVM application `keycloak-mcp-0.1.0.zip` (Java 25), the native binaries
   `keycloak-mcp-0.1.0-linux-amd64` and `keycloak-mcp-0.1.0-linux-arm64`, and `SHA256SUMS`.
 
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/strengthened/keycloak-mcp/tree/v0.1.0
