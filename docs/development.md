@@ -337,9 +337,9 @@ and the catalog commit are pinned at the top of the script. No Helm plugin is in
 
 ## Continuous integration
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push and pull request: `./mvnw -B verify` on
-`ubuntu-24.04`, and the native build with its integration tests on `ubuntu-24.04` and `ubuntu-24.04-arm`. It uploads
-nothing.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every branch push and pull request, but not on tag
+pushes: `./mvnw -B verify` on `ubuntu-24.04`, and the native build with its integration tests on `ubuntu-24.04` and
+`ubuntu-24.04-arm`. It uploads nothing.
 
 [`.github/workflows/chart.yml`](../.github/workflows/chart.yml) runs `charts/check.sh` on pushes and pull requests
 that change `charts/` or the workflow, and on chart tags (see [Chart releases](#chart-releases)).
