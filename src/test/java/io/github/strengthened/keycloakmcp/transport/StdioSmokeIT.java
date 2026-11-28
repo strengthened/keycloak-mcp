@@ -2,16 +2,12 @@ package io.github.strengthened.keycloakmcp.transport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Writer;
-import java.net.ConnectException;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -155,10 +151,6 @@ class StdioSmokeIT {
 
     @Test
     void stdioListensOnNoManagementPort() throws Exception {
-        int management;
-        try (ServerSocket socket = new ServerSocket(0)) {
-            management = socket.getLocalPort();
-        }
         Path stderr = Files.createTempFile(Path.of("target"), "stdio-management", ".err");
         ProcessBuilder builder = new ProcessBuilder(AppLauncher.command("-Dquarkus.profile=stdio"))
                 .redirectError(stderr.toFile());
@@ -166,7 +158,8 @@ class StdioSmokeIT {
                 "KEYCLOAK_URL", keycloakUrl,
                 "KEYCLOAK_USERNAME", "admin",
                 "KEYCLOAK_PASSWORD", "admin",
-                "QUARKUS_MANAGEMENT_PORT", String.valueOf(management)));
+                // A port the server picks itself: an enabled interface would bind it and name it in the started line
+                "QUARKUS_MANAGEMENT_PORT", "0"));
         Process process = builder.start();
         List<String> stdout = new ArrayList<>();
         try (Writer stdin = process.outputWriter(StandardCharsets.UTF_8);
@@ -183,9 +176,8 @@ class StdioSmokeIT {
                 Thread.sleep(200);
             }
 
-            // 0.0.0.0 binds IPv4 only, and localhost may resolve to ::1
-            assertThrows(ConnectException.class, () -> new Socket("127.0.0.1", management).close(),
-                    Files.readString(stderr));
+            String log = Files.readString(stderr);
+            assertFalse(log.contains("Management interface listening"), log);
         } finally {
             process.destroy();
             process.waitFor(10, TimeUnit.SECONDS);

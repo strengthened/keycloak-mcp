@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -17,6 +16,8 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ class HttpStartupIT {
 
     static final String STARTED = "started in";
     static final Duration TIMEOUT = Duration.ofSeconds(60);
+    static final Pattern MANAGEMENT = Pattern.compile("Management interface listening on http://[^:]+:(\\d+)");
 
     @ConfigProperty(name = "keycloak.url")
     String keycloakUrl;
@@ -54,13 +56,15 @@ class HttpStartupIT {
 
     @Test
     void readinessIsDownWhileTheIssuerIsUnreachable() throws Exception {
-        int management = freePort();
         Path output = Files.createTempFile(Path.of("target"), "http-startup", ".log");
         // Nothing listens on port 1: the OIDC tenant cannot reach its provider
-        Process process = start(Map.of("KEYCLOAK_URL", "http://localhost:1",
-                "QUARKUS_MANAGEMENT_PORT", String.valueOf(management)), output, "-Dquarkus.profile=prod");
+        Process process = start(Map.of("KEYCLOAK_URL", "http://localhost:1"), output, "-Dquarkus.profile=prod");
         try {
             awaitStarted(process, output);
+            String log = Files.readString(output);
+            Matcher listening = MANAGEMENT.matcher(log);
+            assertTrue(listening.find(), log);
+            int management = Integer.parseInt(listening.group(1));
             HttpClient http = HttpClient.newHttpClient();
             HttpResponse<String> ready = http.send(HttpRequest.newBuilder(
                     URI.create("http://localhost:" + management + "/q/health/ready")).build(),
@@ -169,12 +173,6 @@ class HttpStartupIT {
         }
     }
 
-    static int freePort() throws Exception {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
-        }
-    }
-
     Process start(Map<String, String> env, Path output) throws Exception {
         return start(env, output, "-Dquarkus.profile=http");
     }
@@ -189,8 +187,8 @@ class HttpStartupIT {
                 "KEYCLOAK_URL", keycloakUrl,
                 "MCP_OIDC_CLIENT_SECRET", "keycloak-mcp-server-secret",
                 "QUARKUS_HTTP_PORT", "0",
-                // Keeps the launched server off port 9000 on the build host
-                "QUARKUS_MANAGEMENT_PORT", String.valueOf(freePort())));
+                // A port the server picks itself keeps it off port 9000 on the build host, with no race for the port
+                "QUARKUS_MANAGEMENT_PORT", "0"));
         all.putAll(env);
         builder.environment().putAll(all);
         return builder.start();
