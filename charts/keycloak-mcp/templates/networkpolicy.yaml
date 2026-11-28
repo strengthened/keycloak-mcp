@@ -14,6 +14,7 @@ spec:
     {{- if .Values.networkPolicy.egress }}
     - Egress
     {{- end }}
+  # No rule for the management port: traffic from the pod's node, the kubelet's probes included, is always allowed
   ingress:
     - {{- with .Values.networkPolicy.ingressFrom }}
       from:
@@ -21,10 +22,6 @@ spec:
       {{- end }}
       ports:
         - port: http
-          protocol: TCP
-    # Health for the kubelet, whose source address no peer selector matches
-    - ports:
-        - port: management
           protocol: TCP
   {{- with .Values.networkPolicy.egress }}
   egress:

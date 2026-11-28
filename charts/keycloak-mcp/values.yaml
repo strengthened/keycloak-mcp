@@ -62,8 +62,8 @@ extraEnv: []
 # -- Extra envFrom sources for the container, e.g. [{configMapRef: {name: keycloak-mcp-extra}}]
 extraEnvFrom: []
 
-# -- Number of pods. The server keeps MCP sessions in memory: with more than one, set service.sessionAffinity to
-# ClientIP or configure sticky sessions in the proxy, or clients lose their session.
+# -- Number of pods. The server keeps MCP sessions in memory, so with more than one, every request of a session must
+# reach the same pod, or clients lose their session; see "Several replicas" in the chart README.
 replicaCount: 1
 
 # -- Container resources. Measured for the native image: about 12 MiB idle and 68 MiB during a sweep of 130 tool
@@ -81,8 +81,8 @@ service:
   type: ClusterIP
   # -- Service port; it targets the container port http (8080). The management port 9000 is never exposed.
   port: 8080
-  # -- None or ClientIP. The server keeps MCP sessions in memory, so with more than one pod use ClientIP or the
-  # proxy's sticky sessions
+  # -- None or ClientIP. ClientIP pins clients that reach the Service directly; Ingress controllers and Gateways
+  # usually send requests straight to the pods, so behind them it has no effect
   sessionAffinity: None
 
 # Ingress to the Service port http
@@ -126,12 +126,13 @@ networkPolicy:
   # -- Renders a NetworkPolicy
   enabled: false
   # -- Peers allowed to reach port http, e.g. the ingress controller's namespace; empty allows every source.
-  # Port management (health, no auth) stays open to every source, so the kubelet can probe it.
+  # The policy allows nothing to port management (health, no auth); the kubelet's probes come from the pod's node,
+  # which NetworkPolicy always allows.
   ingressFrom: []
   # -- Egress rules; empty leaves egress open. When set, allow DNS and Keycloak.
   egress: []
 
-# HorizontalPodAutoscaler on CPU; needs session affinity like any replicaCount above 1
+# HorizontalPodAutoscaler on CPU; like any replicaCount above 1, it needs sessions pinned to pods
 autoscaling:
   # -- Renders an HPA, which then owns the replica count
   enabled: false
@@ -156,7 +157,8 @@ podAnnotations: {}
 # -- Pod labels
 podLabels: {}
 
-# -- Pod security context; the defaults meet the Pod Security "restricted" profile
+# -- Pod security context; the defaults meet the Pod Security "restricted" profile, and values.schema.json rejects
+# overrides that break it (root, runAsNonRoot false, an unconfined seccomp profile, a missing context)
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 65532
@@ -164,7 +166,9 @@ podSecurityContext:
   seccompProfile:
     type: RuntimeDefault
 
-# -- Container security context; the defaults meet the Pod Security "restricted" profile
+# -- Container security context; the defaults meet the Pod Security "restricted" profile, and values.schema.json
+# rejects overrides that break it (privileged, privilege escalation, added capabilities other than
+# NET_BIND_SERVICE, a drop list without ALL)
 securityContext:
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true

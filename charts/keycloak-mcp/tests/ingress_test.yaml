@@ -46,3 +46,12 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: ingress.hosts needs at least one host
+
+  - it: defaults the pathType of a given path to Prefix
+    set:
+      ingress.hosts:
+        - host: mcp.example.com
+          paths:
+            - path: /mcp
+    asserts:
+      - equal: {path: "spec.rules[0].http.paths[0].pathType", value: Prefix}

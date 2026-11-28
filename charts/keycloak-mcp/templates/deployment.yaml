@@ -1,5 +1,10 @@
 {{- $keycloakUrl := required "keycloakUrl is required, e.g. https://keycloak.example.com" .Values.keycloakUrl }}
 {{- $secretName := include "keycloak-mcp.secretName" . }}
+{{- range $key := list "app.kubernetes.io/name" "app.kubernetes.io/instance" "app.kubernetes.io/version" "app.kubernetes.io/managed-by" "helm.sh/chart" }}
+{{- if hasKey $.Values.podLabels $key }}
+{{- fail (printf "podLabels must not set %s, which the chart sets" $key) }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

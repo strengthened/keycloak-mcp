@@ -22,3 +22,96 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: keycloakUrl
+
+  - it: rejects a privileged container
+    set:
+      securityContext.privileged: true
+    asserts:
+      - failedTemplate:
+          errorPattern: securityContext/privileged
+
+  - it: rejects added capabilities
+    set:
+      securityContext.capabilities.add: [NET_ADMIN]
+    asserts:
+      - failedTemplate:
+          errorPattern: securityContext/capabilities/add
+
+  - it: rejects a drop list without ALL
+    set:
+      securityContext.capabilities.drop: [NET_RAW]
+    asserts:
+      - failedTemplate:
+          errorPattern: securityContext/capabilities/drop
+
+  - it: rejects privilege escalation
+    set:
+      securityContext.allowPrivilegeEscalation: true
+    asserts:
+      - failedTemplate:
+          errorPattern: securityContext/allowPrivilegeEscalation
+
+  - it: rejects the root user
+    set:
+      podSecurityContext.runAsUser: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: podSecurityContext/runAsUser
+
+  - it: rejects runAsNonRoot false
+    set:
+      podSecurityContext.runAsNonRoot: false
+    asserts:
+      - failedTemplate:
+          errorPattern: podSecurityContext/runAsNonRoot
+
+  - it: rejects an unconfined seccomp profile
+    set:
+      podSecurityContext.seccompProfile.type: Unconfined
+    asserts:
+      - failedTemplate:
+          errorPattern: podSecurityContext/seccompProfile/type
+
+  - it: rejects removing the security contexts
+    set:
+      securityContext: null
+      podSecurityContext: null
+    asserts:
+      - failedTemplate:
+          errorPattern: missing propert(y|ies)
+
+  - it: rejects removing a probe
+    set:
+      livenessProbe: null
+    asserts:
+      - failedTemplate:
+          errorPattern: missing propert(y|ies)
+
+  - it: rejects successThreshold on the liveness probe
+    set:
+      livenessProbe.successThreshold: 5
+    asserts:
+      - failedTemplate:
+          errorPattern: livenessProbe
+
+
+  - it: rejects a Secret key that is not a valid key
+    set:
+      exchangeClientSecret.key: bad key/x
+    asserts:
+      - failedTemplate:
+          errorPattern: exchangeClientSecret/key
+
+  - it: rejects a minAvailable that is neither a number nor a percentage
+    set:
+      podDisruptionBudget.minAvailable: banana
+    asserts:
+      - failedTemplate:
+          errorPattern: podDisruptionBudget/minAvailable
+
+  - it: rejects a nameOverride that is not a DNS label
+    set:
+      nameOverride: Bad_Name
+    asserts:
+      - failedTemplate:
+          errorPattern: nameOverride

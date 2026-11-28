@@ -70,24 +70,32 @@ Clients need https, and the URL they use must equal `publicUrl`. The management 
 Ingress or HTTPRoute of the chart reaches it.
 
 `networkPolicy.enabled=true` limits port `http` to the peers in `networkPolicy.ingressFrom` (every source when empty)
-and leaves port 9000 open for the probes. With `networkPolicy.egress` set it also limits egress; the rules must then
-allow DNS and Keycloak.
+and allows nothing to port 9000; the kubelet's probes still pass, since NetworkPolicy always allows traffic from the
+pod's node. With `networkPolicy.egress` set it also limits egress; the rules must then allow DNS and Keycloak.
 
 ## Pod settings
 
 The pod meets the Pod Security "restricted" profile: user and group 65532, `runAsNonRoot`, the `RuntimeDefault`
 seccomp profile, no privilege escalation, all capabilities dropped, a read-only root filesystem, no volumes and no
-ServiceAccount token. `podSecurityContext` and `securityContext` hold these settings.
+ServiceAccount token. `podSecurityContext` and `securityContext` hold these settings. `values.schema.json` rejects
+overrides that break the profile: user 0, `runAsNonRoot: false`, an `Unconfined` seccomp profile, `privileged`,
+privilege escalation, added capabilities other than `NET_BIND_SERVICE`, a `drop` list without `ALL`, or a removed
+context. `podLabels` must not set the chart's own labels.
 
 The default resources come from a run of the native image: about 12 MiB of memory idle and 68 MiB during 130 tool
 calls; the request is 96Mi and the limit 256Mi. The JVM image (`image.tag=<appVersion>`) needs more memory.
 
 ## Several replicas
 
-The server keeps MCP sessions in memory, so each client must keep reaching the same pod. With `replicaCount` above 1
-or `autoscaling.enabled=true`, set `service.sessionAffinity=ClientIP` or configure sticky sessions in the proxy, or
-clients lose their session. `podDisruptionBudget.enabled=true` keeps `minAvailable` pods during voluntary evictions;
-with one replica it blocks node drains.
+The server keeps MCP sessions in memory, so every request of a session must reach the pod that created it, or the
+client loses its session. With `replicaCount` above 1 or `autoscaling.enabled=true`:
+
+- Clients that reach the Service directly stay on one pod with `service.sessionAffinity=ClientIP`.
+- Ingress controllers and Gateways usually send requests straight to the pods, so the Service's affinity has no effect
+  behind them. Configure session affinity in the proxy, for example a cookie, and check that your MCP clients keep it.
+
+If you can't pin sessions, keep one replica. `podDisruptionBudget.enabled=true` keeps `minAvailable` pods during
+voluntary evictions; with one replica it blocks node drains.
 
 ## Upgrades
 

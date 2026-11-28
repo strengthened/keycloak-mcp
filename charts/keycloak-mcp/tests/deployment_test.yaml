@@ -226,6 +226,14 @@ tests:
           path: spec.template.spec.serviceAccountName
           value: kmcp-keycloak-mcp
 
+  - it: fails when podLabels set a label the chart sets
+    set:
+      podLabels:
+        app.kubernetes.io/name: other
+    asserts:
+      - failedTemplate:
+          errorMessage: podLabels must not set app.kubernetes.io/name, which the chart sets
+
   - it: passes scheduling and pod metadata through
     set:
       nodeSelector: {disk: ssd}

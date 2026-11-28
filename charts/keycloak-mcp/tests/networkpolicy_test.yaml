@@ -4,7 +4,7 @@ values: [../ci/all-on-values.yaml]
 release:
   name: kmcp
 tests:
-  - it: allows http from the listed peers, management for probes, and the given egress
+  - it: allows http from the listed peers and the given egress, and nothing to management
     asserts:
       - isKind:
           of: NetworkPolicy
@@ -23,9 +23,6 @@ tests:
                       kubernetes.io/metadata.name: ingress-nginx
               ports:
                 - port: http
-                  protocol: TCP
-            - ports:
-                - port: management
                   protocol: TCP
       - equal:
           path: spec.egress

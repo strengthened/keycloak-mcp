@@ -26,3 +26,12 @@ tests:
     template: deployment.yaml
     asserts:
       - notExists: {path: spec.replicas}
+
+  - it: fails when minReplicas exceeds maxReplicas
+    template: hpa.yaml
+    set:
+      autoscaling.minReplicas: 5
+      autoscaling.maxReplicas: 2
+    asserts:
+      - failedTemplate:
+          errorMessage: autoscaling.minReplicas (5) must not exceed autoscaling.maxReplicas (2)
