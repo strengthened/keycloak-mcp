@@ -340,7 +340,11 @@ and the catalog commit are pinned at the top of the script. No Helm plugin is in
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pull requests, and on demand from the Actions tab:
 `./mvnw -B verify` on `ubuntu-24.04`, and the native build with its integration tests on `ubuntu-24.04` and
-`ubuntu-24.04-arm`. It uploads nothing.
+`ubuntu-24.04-arm`. It uploads nothing. On a pull request, a first job compares the test merge commit with the base
+branch and runs the builds only when the pull request changes `src/`, `docker/`, `pom.xml`, the Maven wrapper,
+`.sdkmanrc`, `.dockerignore`, `.trivyignore` or the workflow itself; otherwise the build jobs show as skipped, which
+counts as success for required checks. A run from the Actions tab always runs the builds. A newer push to a pull
+request cancels the run for the older one.
 
 [`.github/workflows/chart.yml`](../.github/workflows/chart.yml) runs `charts/check.sh` on pull requests that change
 `charts/` or the workflow, and on chart tags (see [Chart releases](#chart-releases)).
