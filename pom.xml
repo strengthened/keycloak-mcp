@@ -5,7 +5,7 @@
 
     <groupId>io.github.strengthened</groupId>
     <artifactId>keycloak-mcp</artifactId>
-    <version>0.3.0-SNAPSHOT</version>
+    <version>0.3.0</version>
     <name>keycloak-mcp</name>
     <description>MCP server exposing the Keycloak Admin REST API as tools</description>
 
