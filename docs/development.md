@@ -345,6 +345,13 @@ and the catalog commit are pinned at the top of the script. No Helm plugin is in
 [`.github/workflows/chart.yml`](../.github/workflows/chart.yml) runs `charts/check.sh` on pull requests that change
 `charts/` or the workflow, and on chart tags (see [Chart releases](#chart-releases)).
 
+[`.github/workflows/labeler.yml`](../.github/workflows/labeler.yml) labels each pull request from the paths it
+changes, as set in [`.github/labeler.yml`](../.github/labeler.yml): `area: chart` for `charts/`, and `area: server`
+for the server's sources, build files and image files. It removes a label when the pull request no longer changes
+those paths. It runs on `pull_request_target`, so it reads its configuration from the base branch and labels pull
+requests from forks too; it never checks out the pull request's code. A change to `.github/labeler.yml` takes effect
+only once it is merged.
+
 ## Releases
 
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) runs when a tag `v*` is pushed. It stops unless the

@@ -1,0 +1,21 @@
+name: Labeler
+
+# Adds the area labels in .github/labeler.yml to pull requests from the paths they change, and removes them when the
+# paths no longer match. pull_request_target gives the token write access on pull requests from forks too, so this
+# workflow must never check out or run the pull request's code: the action reads only the list of changed files and
+# the configuration on the base branch.
+on:
+  pull_request_target:
+
+permissions: {}
+
+jobs:
+  label:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          sync-labels: true
