@@ -29,7 +29,7 @@ COPY target/quarkus-app/*.jar /deployments/
 COPY target/quarkus-app/app/ /deployments/app/
 COPY target/quarkus-app/quarkus/ /deployments/quarkus/
 
-EXPOSE 8080
+EXPOSE 8080 9000
 USER 65532
 
 # The Vert.x file cache writes to /tmp; turning it off lets the image run with --read-only

@@ -2,15 +2,20 @@ package io.github.strengthened.keycloakmcp.transport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Writer;
+import java.net.ConnectException;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -142,6 +147,45 @@ class StdioSmokeIT {
             assertEquals(Set.of("flow-change", "login-troubleshooting", "safe-changes", "security-audit"), skills,
                     list.toString());
             assertEquals(3_600_000, list.path("result").path("ttlMs").asLong(), list.toString());
+        } finally {
+            process.destroy();
+            process.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void stdioListensOnNoManagementPort() throws Exception {
+        int management;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            management = socket.getLocalPort();
+        }
+        Path stderr = Files.createTempFile(Path.of("target"), "stdio-management", ".err");
+        ProcessBuilder builder = new ProcessBuilder(AppLauncher.command("-Dquarkus.profile=stdio"))
+                .redirectError(stderr.toFile());
+        builder.environment().putAll(Map.of(
+                "KEYCLOAK_URL", keycloakUrl,
+                "KEYCLOAK_USERNAME", "admin",
+                "KEYCLOAK_PASSWORD", "admin",
+                "QUARKUS_MANAGEMENT_PORT", String.valueOf(management)));
+        Process process = builder.start();
+        List<String> stdout = new ArrayList<>();
+        try (Writer stdin = process.outputWriter(StandardCharsets.UTF_8);
+                BufferedReader out = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            send(stdin, """
+                    {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25",\
+                    "capabilities":{},"clientInfo":{"name":"stdio-smoke","version":"1"}}}""");
+            readUntilId(out, 1, stdout);
+            // stdio answers before startup ends; the started line comes after every listener is bound
+            Instant deadline = Instant.now().plusSeconds(60);
+            while (!Files.readString(stderr).contains("started in")) {
+                assertTrue(Instant.now().isBefore(deadline), Files.readString(stderr));
+                Thread.sleep(200);
+            }
+
+            // 0.0.0.0 binds IPv4 only, and localhost may resolve to ::1
+            assertThrows(ConnectException.class, () -> new Socket("127.0.0.1", management).close(),
+                    Files.readString(stderr));
         } finally {
             process.destroy();
             process.waitFor(10, TimeUnit.SECONDS);

@@ -1,9 +1,15 @@
 package io.github.strengthened.keycloakmcp.transport;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -44,6 +50,31 @@ class HttpStartupIT {
     void prodProfileStartsWithoutAdminCredentials() throws Exception {
         // prod is what the native image runs; like http it serves /mcp and acts as the signed-in user
         runUntilStarted(Map.of(), "-Dquarkus.profile=prod");
+    }
+
+    @Test
+    void readinessIsDownWhileTheIssuerIsUnreachable() throws Exception {
+        int management = freePort();
+        Path output = Files.createTempFile(Path.of("target"), "http-startup", ".log");
+        // Nothing listens on port 1: the OIDC tenant cannot reach its provider
+        Process process = start(Map.of("KEYCLOAK_URL", "http://localhost:1",
+                "QUARKUS_MANAGEMENT_PORT", String.valueOf(management)), output, "-Dquarkus.profile=prod");
+        try {
+            awaitStarted(process, output);
+            HttpClient http = HttpClient.newHttpClient();
+            HttpResponse<String> ready = http.send(HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + management + "/q/health/ready")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> live = http.send(HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + management + "/q/health/live")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            assertEquals(503, ready.statusCode(), ready.body());
+            assertTrue(ready.body().contains("OIDC Provider Health Check"), ready.body());
+            assertEquals(200, live.statusCode(), live.body());
+        } finally {
+            stop(process);
+        }
     }
 
     @Test
@@ -122,15 +153,25 @@ class HttpStartupIT {
         Path output = Files.createTempFile(Path.of("target"), "http-startup", ".log");
         Process process = start(env, output, profile);
         try {
-            Instant deadline = Instant.now().plus(TIMEOUT);
-            while (!Files.readString(output).contains(STARTED)) {
-                assertTrue(process.isAlive(), "server exited before starting:\n" + Files.readString(output));
-                assertTrue(Instant.now().isBefore(deadline), "server did not start:\n" + Files.readString(output));
-                Thread.sleep(200);
-            }
+            awaitStarted(process, output);
             return Files.readString(output);
         } finally {
             stop(process);
+        }
+    }
+
+    static void awaitStarted(Process process, Path output) throws Exception {
+        Instant deadline = Instant.now().plus(TIMEOUT);
+        while (!Files.readString(output).contains(STARTED)) {
+            assertTrue(process.isAlive(), "server exited before starting:\n" + Files.readString(output));
+            assertTrue(Instant.now().isBefore(deadline), "server did not start:\n" + Files.readString(output));
+            Thread.sleep(200);
+        }
+    }
+
+    static int freePort() throws Exception {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
         }
     }
 
@@ -147,7 +188,9 @@ class HttpStartupIT {
         Map<String, String> all = new HashMap<>(Map.of(
                 "KEYCLOAK_URL", keycloakUrl,
                 "MCP_OIDC_CLIENT_SECRET", "keycloak-mcp-server-secret",
-                "QUARKUS_HTTP_PORT", "0"));
+                "QUARKUS_HTTP_PORT", "0",
+                // Keeps the launched server off port 9000 on the build host
+                "QUARKUS_MANAGEMENT_PORT", String.valueOf(freePort())));
         all.putAll(env);
         builder.environment().putAll(all);
         return builder.start();
