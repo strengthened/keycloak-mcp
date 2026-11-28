@@ -1,7 +1,7 @@
 name: Chart
 
-# Checks the Helm chart in pull requests that change it; on a chart-v<version> tag, checks it again and publishes it
-# to GHCR as an OCI chart.
+# Checks the Helm chart in pull requests that change it; on a chart-v<version> tag, checks it again, publishes it
+# to GHCR as an OCI chart and creates a draft GitHub release with the packaged chart.
 on:
   pull_request:
     paths: ['charts/**', '.github/workflows/chart.yml']
@@ -31,7 +31,7 @@ jobs:
     needs: check
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,3 +57,23 @@ jobs:
         run: |
           helm package charts/keycloak-mcp --destination dist
           helm push "dist/keycloak-mcp-$VERSION.tgz" oci://ghcr.io/strengthened/charts
+      # Never the latest release: that stays the server's
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          app_version=$(sed -n 's/^appVersion: *//p' charts/keycloak-mcp/Chart.yaml | tr -d '"')
+          cat > notes.md <<EOF
+          The Helm chart for the keycloak-mcp shared HTTP server, deploying server [v$app_version](https://github.com/$GITHUB_REPOSITORY/releases/tag/v$app_version).
+
+          \`\`\`bash
+          helm show values oci://ghcr.io/strengthened/charts/keycloak-mcp --version $VERSION
+          \`\`\`
+
+          See the [chart README](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/charts/keycloak-mcp/README.md) for the values to set and the install command.
+          EOF
+          cat notes.md
+          gh release create "$TAG" --draft --verify-tag --latest=false --title "chart $VERSION" --notes-file notes.md \
+            "dist/keycloak-mcp-$VERSION.tgz"
