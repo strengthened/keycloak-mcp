@@ -414,7 +414,8 @@ image. A tag `chart-v<version>` starts the `publish` job of
 [`.github/workflows/chart.yml`](../.github/workflows/chart.yml): after `charts/check.sh`, it runs
 [`charts/publish-check.sh`](../charts/publish-check.sh), which stops unless the tag is `chart-v` plus the
 `Chart.yaml` version and when that version already exists on GHCR, since a push would overwrite it. Then it packages
-the chart and pushes it to `oci://ghcr.io/strengthened/charts` with the workflow token.
+the chart, pushes it to `oci://ghcr.io/strengthened/charts` with the workflow token, and creates a draft GitHub release
+for the tag with the packaged chart attached. The release is never marked as the latest one, which stays the server's.
 
 To release chart `0.1.0` for server `0.3.0`:
 
@@ -431,6 +432,8 @@ To release chart `0.1.0` for server `0.3.0`:
    ```bash
    helm show chart oci://ghcr.io/strengthened/charts/keycloak-mcp --version 0.1.0
    ```
+
+4. Review the draft release `chart-v0.1.0` on GitHub and publish it.
 
 GHCR creates the package `charts/keycloak-mcp` on the first push, linked to the repository through the
 `org.opencontainers.image.source` annotation that `helm push` takes from `sources` in `Chart.yaml`. Run the check
