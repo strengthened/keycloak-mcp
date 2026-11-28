@@ -346,6 +346,13 @@ For every values file in `charts/keycloak-mcp/ci/` (`default-values.yaml` with t
 supported Kubernetes minor, with the Gateway API schemas from the CRDs-catalog. The images, the Kubernetes versions
 and the catalog commit are pinned at the top of the script. No Helm plugin is installed.
 
+## Quarkus version
+
+The server builds only on a Quarkus LTS stream, currently 3.40, which gets fixes until 2027-09-30. Quarkus versions that
+are not LTS releases, such as 4.0, are not adopted. Quarkus names a new LTS about every 6 months, and
+<https://quarkus.io/security> lists them. Moving to the next LTS is a change of its own: set `quarkus.platform.version`
+in `pom.xml`, check that the `quarkus-mcp-server` version supports it, and follow the Quarkus migration guide.
+
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pull requests, and on demand from the Actions tab:
@@ -373,6 +380,9 @@ labelled `dependencies`, and a separate one for each Maven major version. Its co
 which [CONTRIBUTING.md](../CONTRIBUTING.md#developer-certificate-of-origin) allows. Dependabot doesn't update the
 images pinned in `charts/check.sh` and `docker/trivy-scan.sh`, the Helm version in `chart.yml` or
 `docker/compose.yaml`: bump those by hand.
+
+Dependabot proposes only patch releases of the Quarkus platform, so that the server stays on its LTS stream (see
+[Quarkus version](#quarkus-version)). Close any of its pull requests that move Quarkus to another minor or major.
 
 ## Releases
 
