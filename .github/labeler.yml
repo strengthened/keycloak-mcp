@@ -1,0 +1,17 @@
+# Area labels for pull requests, applied by .github/workflows/labeler.yml from the changed paths.
+
+'area: chart':
+  - changed-files:
+      - any-glob-to-any-file: 'charts/**'
+
+'area: server':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'src/**'
+          - 'docker/**'
+          - 'pom.xml'
+          - '.mvn/**'
+          - 'mvnw*'
+          - '.sdkmanrc'
+          - '.dockerignore'
+          - '.trivyignore'
