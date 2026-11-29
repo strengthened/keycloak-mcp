@@ -36,6 +36,7 @@ import org.keycloak.representations.idm.ClientRepresentation;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import io.github.strengthened.keycloakmcp.McpClients;
+import io.github.strengthened.keycloakmcp.observability.MetricsEndpointTest;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -243,6 +244,13 @@ class ClientSecretToolsTest {
         assertFalse(log.isEmpty(), "the capture saw no log records, so it proves nothing");
         assertFalse(log.contains(old), "the old secret reached the log");
         assertFalse(log.contains(fresh.get()), "the new secret reached the log");
+        // The audit lines name the tool and the realm, never the other arguments
+        List<String> audit = log.lines().filter(l -> l.startsWith(ToolAuditTest.AUDIT + " ")).toList();
+        assertEquals(2, audit.size(), audit.toString());
+        assertTrue(audit.stream().allMatch(l -> l.contains("realm=\"acme\"") && !l.contains(clientId)),
+                audit.toString());
+        String metrics = MetricsEndpointTest.get("http://localhost:9001/q/metrics").body();
+        assertFalse(metrics.contains(old) || metrics.contains(fresh.get()) || metrics.contains(clientId), metrics);
     }
 
     @Test

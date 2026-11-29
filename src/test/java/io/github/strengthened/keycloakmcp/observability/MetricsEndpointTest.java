@@ -18,7 +18,7 @@ import io.quarkus.test.junit.QuarkusTest;
  * the main HTTP port.
  */
 @QuarkusTest
-class MetricsEndpointTest {
+public class MetricsEndpointTest {
 
     static final HttpClient HTTP = HttpClient.newHttpClient();
 
@@ -39,7 +39,7 @@ class MetricsEndpointTest {
         assertEquals(404, get("http://localhost:8081/q/metrics").statusCode());
     }
 
-    static HttpResponse<String> get(String uri) throws Exception {
+    public static HttpResponse<String> get(String uri) throws Exception {
         return HTTP.send(HttpRequest.newBuilder(URI.create(uri)).build(), HttpResponse.BodyHandlers.ofString());
     }
 }
