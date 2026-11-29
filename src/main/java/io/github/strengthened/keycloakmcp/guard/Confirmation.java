@@ -6,6 +6,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import io.github.strengthened.keycloakmcp.tools.ToolAudit;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.ElicitationRequest;
 import io.quarkiverse.mcp.server.ElicitationRequest.BooleanSchema;
@@ -67,7 +68,7 @@ public class Confirmation {
     public void require(String tool, Elicitation elicitation, boolean confirm, String question, String flagRefusal) {
         if (mode == ConfirmMode.FLAG) {
             if (!confirm) {
-                throw refused(flagRefusal);
+                throw declined(flagRefusal);
             }
             return;
         }
@@ -95,7 +96,7 @@ public class Confirmation {
         try {
             response = request.sendAndAwait();
         } catch (TimeoutException e) {
-            throw refused(tool + " was not confirmed: no answer within " + timeout.toSeconds() + " s.");
+            throw declined(tool + " was not confirmed: no answer within " + timeout.toSeconds() + " s.");
         }
         check(tool, response);
     }
@@ -104,15 +105,21 @@ public class Confirmation {
         switch (response.action()) {
             case ACCEPT -> {
                 if (!Boolean.TRUE.equals(response.content().getBoolean(FIELD))) {
-                    throw refused(tool + " was not confirmed: the user declined.");
+                    throw declined(tool + " was not confirmed: the user declined.");
                 }
             }
-            case DECLINE -> throw refused(tool + " was not confirmed: the user declined.");
-            case CANCEL -> throw refused(tool + " was not confirmed: the user dismissed the dialog.");
+            case DECLINE -> throw declined(tool + " was not confirmed: the user declined.");
+            case CANCEL -> throw declined(tool + " was not confirmed: the user dismissed the dialog.");
         }
     }
 
     private static ToolCallException refused(String reason) {
         return new ToolCallException(reason + " Nothing was changed.");
+    }
+
+    /** A refusal the audit records as declined: the user or the client said no. */
+    private static ToolCallException declined(String reason) {
+        ToolAudit.declined();
+        return refused(reason);
     }
 }

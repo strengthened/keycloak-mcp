@@ -82,9 +82,18 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
 
     private final Map<Key, Entry> calls = new ConcurrentHashMap<>();
 
+    // The tools are blocking, so the input side, the refusal and the output side of one call run on one worker thread
+    private static final ThreadLocal<Boolean> DECLINED = new ThreadLocal<>();
+
+    /** Marks the current call as declined: the confirmation was refused, or {@code confirm=true} was missing. */
+    public static void declined() {
+        DECLINED.set(Boolean.TRUE);
+    }
+
     @Override
     public void apply(ToolInputContext context) {
         long now = System.nanoTime();
+        DECLINED.remove();
         sweep(calls, now);
         Object realm = context.getArguments().getValue("realm");
         Caller caller = caller();
@@ -96,10 +105,13 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
     @Override
     public void apply(ToolOutputContext context) {
         Entry entry = calls.remove(new Key(context.getConnection().id(), context.getRequestId()));
+        boolean declined = Boolean.TRUE.equals(DECLINED.get());
+        DECLINED.remove();
         if (entry == null) {
             return;
         }
-        Outcome outcome = context.getResponse().isError() ? Outcome.TOOL_ERROR : Outcome.OK;
+        Outcome outcome = declined ? Outcome.DECLINED
+                : context.getResponse().isError() ? Outcome.TOOL_ERROR : Outcome.OK;
         String tool = context.getTool().name();
         Line line = new Line(tool, entry.realm(), entry.caller(), entry.callerName(), outcome,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - entry.start()), entry.session());
