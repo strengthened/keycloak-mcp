@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.transport;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -25,6 +26,8 @@ import java.util.regex.Pattern;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
@@ -39,6 +42,7 @@ class HttpStartupIT {
     static final Duration TIMEOUT = Duration.ofSeconds(60);
     static final Pattern MANAGEMENT = Pattern.compile("Management interface listening on http://[^:]+:(\\d+)");
     static final Pattern MAIN = Pattern.compile("Listening on: http://[^:]+:(\\d+)");
+    static final ObjectMapper JSON = new ObjectMapper();
 
     @ConfigProperty(name = "keycloak.url")
     String keycloakUrl;
@@ -86,6 +90,23 @@ class HttpStartupIT {
                 stop(process);
             }
         }
+    }
+
+    @Test
+    void jsonLogFormatWritesOnlyJsonLines() throws Exception {
+        String log = runUntilStarted(Map.of("MCP_LOG_FORMAT", "json"));
+
+        assertTrue(log.contains("\"message\""), log);
+        for (String line : log.lines().filter(l -> !l.isBlank()).toList()) {
+            assertDoesNotThrow(() -> JSON.readTree(line), line);
+        }
+    }
+
+    @Test
+    void unknownLogFormatStopsStartup() throws Exception {
+        String log = runUntilExited(Map.of("MCP_LOG_FORMAT", "yaml"));
+
+        assertTrue(log.contains("MCP_LOG_FORMAT"), log);
     }
 
     @Test
