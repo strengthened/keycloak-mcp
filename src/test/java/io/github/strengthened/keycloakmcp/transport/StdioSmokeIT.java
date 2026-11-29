@@ -114,6 +114,11 @@ class StdioSmokeIT {
         }
         String logs = Files.readString(stderr);
         assertTrue(logs.contains("Profile stdio activated"), "expected Quarkus logs on stderr:\n" + logs);
+        // The audit line goes to stderr like every log line, naming the configured admin user as the caller
+        assertTrue(logs.contains("tool=\"listRealms\" caller=\"admin\" outcome=\"ok\""), logs);
+        assertFalse(stdout.stream().anyMatch(line -> line.contains("outcome=")), stdout.toString());
+        // No management interface, so no health or metrics port
+        assertFalse(logs.contains("Management interface listening"), logs);
     }
 
     @Test
