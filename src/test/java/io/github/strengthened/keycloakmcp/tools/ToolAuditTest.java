@@ -90,6 +90,25 @@ class ToolAuditTest {
     }
 
     @Test
+    void aMissingConfirmFlagIsDeclined() throws Exception {
+        List<String> lines;
+        try (LogCapture capture = new LogCapture()) {
+            McpClients.connected().when()
+                    .toolsCall("deleteUser", Map.of("realm", "acme", "userId", "00000000-0000-0000-0000-000000000000"),
+                            r -> assertTrue(r.isError()))
+                    .thenAssertResults();
+            lines = auditLines(capture);
+        }
+
+        assertEquals(1, lines.size(), lines.toString());
+        assertTrue(lines.getFirst().contains("tool=\"deleteUser\" realm=\"acme\""), lines.toString());
+        assertTrue(lines.getFirst().contains("outcome=\"declined\""), lines.toString());
+        String metrics = MetricsEndpointTest.get("http://localhost:9001/q/metrics").body();
+        assertTrue(metrics.contains("keycloak_mcp_tool_calls_total{outcome=\"declined\",tool=\"deleteUser\"}"),
+                metrics);
+    }
+
+    @Test
     void callsAreCountedByToolAndOutcome() throws Exception {
         McpClients.connected().when()
                 .toolsCall("getRealm", Map.of("realm", "acme"), r -> {

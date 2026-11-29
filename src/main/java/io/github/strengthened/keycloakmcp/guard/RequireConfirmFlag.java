@@ -3,6 +3,7 @@ package io.github.strengthened.keycloakmcp.guard;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import io.github.strengthened.keycloakmcp.tools.ToolAudit;
 import io.quarkiverse.mcp.server.ToolCallException;
 import io.quarkiverse.mcp.server.ToolInputGuardrail;
 
@@ -21,6 +22,7 @@ public class RequireConfirmFlag implements ToolInputGuardrail {
     @Override
     public void apply(ToolInputContext context) {
         if (confirmation.mode() == ConfirmMode.FLAG && !Boolean.TRUE.equals(context.getArguments().getValue("confirm"))) {
+            ToolAudit.declined();
             throw new ToolCallException(context.getTool().name()
                     + " is destructive and runs only with confirm=true. Nothing was changed.");
         }
