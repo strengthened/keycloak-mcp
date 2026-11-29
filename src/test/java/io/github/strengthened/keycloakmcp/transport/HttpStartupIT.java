@@ -3,8 +3,11 @@ package io.github.strengthened.keycloakmcp.transport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.ServerSocket;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -35,6 +38,7 @@ class HttpStartupIT {
     static final String STARTED = "started in";
     static final Duration TIMEOUT = Duration.ofSeconds(60);
     static final Pattern MANAGEMENT = Pattern.compile("Management interface listening on http://[^:]+:(\\d+)");
+    static final Pattern MAIN = Pattern.compile("Listening on: http://[^:]+:(\\d+)");
 
     @ConfigProperty(name = "keycloak.url")
     String keycloakUrl;
@@ -52,6 +56,36 @@ class HttpStartupIT {
     void prodProfileStartsWithoutAdminCredentials() throws Exception {
         // prod is what the native image runs; like http it serves /mcp and acts as the signed-in user
         runUntilStarted(Map.of(), "-Dquarkus.profile=prod");
+    }
+
+    @Test
+    void defaultStartSendsNoTelemetryAndLogsPlainText() throws Exception {
+        try (ServerSocket collector = new ServerSocket(0)) {
+            collector.setSoTimeout(3000);
+            Path output = Files.createTempFile(Path.of("target"), "http-startup", ".log");
+            // An endpoint and a short batch delay, so a running SDK would export within the wait below
+            Process process = start(Map.of(
+                    "QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:" + collector.getLocalPort(),
+                    "QUARKUS_OTEL_BSP_SCHEDULE_DELAY", "100ms"), output);
+            try {
+                awaitStarted(process, output);
+                String log = Files.readString(output);
+                Matcher listening = MAIN.matcher(log);
+                assertTrue(listening.find(), log);
+                // An unauthenticated request still opens an HTTP server span when tracing runs
+                HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + listening.group(1) + "/mcp"))
+                        .POST(HttpRequest.BodyPublishers.ofString("{}")).build(),
+                        HttpResponse.BodyHandlers.ofString());
+
+                assertThrows(SocketTimeoutException.class, () -> collector.accept().close(),
+                        "the server connected to the OTLP endpoint");
+                assertFalse(Files.readString(output).lines().anyMatch(line -> line.startsWith("{")),
+                        Files.readString(output));
+            } finally {
+                stop(process);
+            }
+        }
     }
 
     @Test
