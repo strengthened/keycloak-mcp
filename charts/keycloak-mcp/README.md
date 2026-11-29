@@ -86,7 +86,8 @@ Prometheus instance's monitor selector matches) apply to either kind. Both kinds
 
 `networkPolicy.enabled=true` limits port `http` to the peers in `networkPolicy.ingressFrom` (every source when empty)
 and port 9000 to the peers in `networkPolicy.metricsFrom` (none when empty); the kubelet's probes still pass, since
-NetworkPolicy always allows traffic from the pod's node. With `networkPolicy.egress` set it also limits egress; the rules must then allow DNS and Keycloak.
+NetworkPolicy always allows traffic from the pod's node. With `networkPolicy.egress` set it also limits egress; the
+rules must then allow DNS and Keycloak.
 
 ## Logs and traces
 
