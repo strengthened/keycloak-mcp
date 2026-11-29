@@ -16,6 +16,13 @@ tests:
       - failedTemplate:
           errorPattern: confirmMode
 
+  - it: rejects a log format the server does not know
+    set:
+      logs.format: yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: logs/format
+
   - it: rejects a keycloakUrl without a scheme
     set:
       keycloakUrl: keycloak.example.com

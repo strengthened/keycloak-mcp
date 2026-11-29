@@ -37,3 +37,8 @@ networkPolicy:
           protocol: TCP
 autoscaling:
   enabled: true
+tracing:
+  otlpEndpoint: http://otel-collector.observability:4317
+  headersSecret:
+    name: otel-auth
+    key: headers

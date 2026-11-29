@@ -114,6 +114,42 @@
     "clientSecretsEnabled": {
       "type": "boolean"
     },
+    "logs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "",
+            "text",
+            "json"
+          ]
+        }
+      }
+    },
+    "tracing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "otlpEndpoint": {
+          "type": "string",
+          "pattern": "^(https?://.+)?$"
+        },
+        "headersSecret": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
     "extraEnv": {
       "type": "array"
     },

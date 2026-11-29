@@ -73,6 +73,17 @@ Ingress or HTTPRoute of the chart reaches it.
 and allows nothing to port 9000; the kubelet's probes still pass, since NetworkPolicy always allows traffic from the
 pod's node. With `networkPolicy.egress` set it also limits egress; the rules must then allow DNS and Keycloak.
 
+## Logs and traces
+
+`logs.format` sets `MCP_LOG_FORMAT`: `json` (the chart's default, for a log store) or `text`. Each tool call writes one
+audit line; see [Observability](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md#observability).
+
+Traces stay off until `tracing.otlpEndpoint` names an OTLP collector; the chart then sets `QUARKUS_OTEL_SDK_DISABLED=false`
+and `QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT`. A backend that needs an API key reads it from an existing Secret:
+`tracing.headersSecret.name` and `tracing.headersSecret.key` map it to `QUARKUS_OTEL_EXPORTER_OTLP_HEADERS` (for
+example `authorization=Bearer <key>`), so the value never passes through Helm. Use an `https` endpoint unless the
+collector runs in the cluster. Other OpenTelemetry settings, such as a sampler, go in `extraEnv`.
+
 ## Pod settings
 
 The pod meets the Pod Security "restricted" profile: user and group 65532, `runAsNonRoot`, the `RuntimeDefault`

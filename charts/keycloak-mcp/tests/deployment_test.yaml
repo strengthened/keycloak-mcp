@@ -120,6 +120,8 @@ tests:
                 value: flag
               - name: MCP_CLIENT_SECRETS_ENABLED
                 value: "true"
+              - name: MCP_LOG_FORMAT
+                value: json
 
   - it: renders no env var for unset optional values
     set:
@@ -137,6 +139,56 @@ tests:
                   key: client-secret
             - name: MCP_CLIENT_SECRETS_ENABLED
               value: "false"
+            - name: MCP_LOG_FORMAT
+              value: json
+
+  - it: sets the log format
+    set:
+      logs.format: text
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_LOG_FORMAT
+            value: text
+
+  - it: turns tracing on with an OTLP endpoint
+    set:
+      tracing.otlpEndpoint: https://otel.example.com:4317
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QUARKUS_OTEL_SDK_DISABLED
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT
+            value: https://otel.example.com:4317
+
+  - it: reads the OTLP headers from an existing Secret, never as a value
+    set:
+      tracing.otlpEndpoint: https://otel.example.com:4317
+      tracing.headersSecret.name: otel-auth
+      tracing.headersSecret.key: headers
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: QUARKUS_OTEL_EXPORTER_OTLP_HEADERS
+            valueFrom:
+              secretKeyRef:
+                name: otel-auth
+                key: headers
+
+  - it: fails when the headers Secret has no key
+    set:
+      tracing.otlpEndpoint: https://otel.example.com:4317
+      tracing.headersSecret.name: otel-auth
+    asserts:
+      - failedTemplate:
+          errorMessage: tracing.headersSecret.key is required with tracing.headersSecret.name
 
   - it: appends extraEnv and extraEnvFrom
     set:
