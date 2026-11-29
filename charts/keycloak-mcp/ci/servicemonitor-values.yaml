@@ -1,0 +1,10 @@
+# Render fixture for charts/check.sh: the ServiceMonitor variant of the metrics monitor
+keycloakUrl: https://keycloak.example.com
+publicUrl: https://mcp.example.com/mcp
+exchangeClientSecret:
+  existingSecret: keycloak-mcp-exchange
+metrics:
+  monitor:
+    enabled: true
+    kind: serviceMonitor
+    scrapeTimeout: 10s

@@ -61,6 +61,22 @@ logs:
   # -- Console log format (MCP_LOG_FORMAT): json for a log store, text for people; empty means text
   format: json
 
+# Prometheus metrics at /q/metrics on port management (9000, no auth). The server always serves them; these values only
+# add a Prometheus Operator monitor
+metrics:
+  monitor:
+    # -- Renders a Prometheus Operator monitor (needs its CRDs in the cluster)
+    enabled: false
+    # -- podMonitor scrapes the pods directly; serviceMonitor adds a headless Service for port management and a
+    # ServiceMonitor, for setups that select ServiceMonitors only
+    kind: podMonitor
+    # -- Scrape interval, e.g. 30s; empty uses Prometheus' default
+    interval: ""
+    # -- Scrape timeout, e.g. 10s; empty uses Prometheus' default
+    scrapeTimeout: ""
+    # -- Labels on the monitor, e.g. the ones the Prometheus instance's monitor selector matches
+    labels: {}
+
 # OpenTelemetry traces; off until otlpEndpoint is set
 tracing:
   # -- OTLP endpoint, e.g. http://otel-collector.observability:4317; setting it turns the SDK on
@@ -146,6 +162,9 @@ networkPolicy:
   # The policy allows nothing to port management (health, no auth); the kubelet's probes come from the pod's node,
   # which NetworkPolicy always allows.
   ingressFrom: []
+  # -- Peers allowed to reach port management (metrics and health, no auth), e.g. the Prometheus namespace; empty
+  # allows nothing beyond the kubelet's probes
+  metricsFrom: []
   # -- Egress rules; empty leaves egress open. When set, allow DNS and Keycloak.
   egress: []
 

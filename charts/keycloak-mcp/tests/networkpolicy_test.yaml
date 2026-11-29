@@ -4,7 +4,7 @@ values: [../ci/all-on-values.yaml]
 release:
   name: kmcp
 tests:
-  - it: allows http from the listed peers and the given egress, and nothing to management
+  - it: allows http and management from the listed peers, and the given egress
     asserts:
       - isKind:
           of: NetworkPolicy
@@ -24,6 +24,13 @@ tests:
               ports:
                 - port: http
                   protocol: TCP
+            - from:
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: monitoring
+              ports:
+                - port: management
+                  protocol: TCP
       - equal:
           path: spec.egress
           value:
@@ -34,11 +41,13 @@ tests:
                 - port: 443
                   protocol: TCP
 
-  - it: allows http from everywhere and leaves egress open when no peers or rules are given
+  - it: allows http from everywhere, nothing to management, and leaves egress open when no peers or rules are given
     set:
       networkPolicy.ingressFrom: []
+      networkPolicy.metricsFrom: []
       networkPolicy.egress: []
     asserts:
+      - lengthEqual: {path: spec.ingress, count: 1}
       - equal: {path: spec.policyTypes, value: [Ingress]}
       - equal:
           path: "spec.ingress[0]"
@@ -47,3 +56,21 @@ tests:
               - port: http
                 protocol: TCP
       - notExists: {path: spec.egress}
+
+  - it: lets the listed scrapers reach the management port
+    set:
+      networkPolicy.metricsFrom:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+    asserts:
+      - equal:
+          path: "spec.ingress[1]"
+          value:
+            from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: monitoring
+            ports:
+              - port: management
+                protocol: TCP

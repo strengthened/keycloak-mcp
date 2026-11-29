@@ -66,12 +66,27 @@ The Service exposes port `http` (8080) only. Route to it in one of these ways:
 - your own proxy or route to the Service.
 
 Clients need https, and the URL they use must equal `publicUrl`. The management port 9000 serves
-`/q/health/live`, `/q/health/ready` and `/q/health/started` without a token for the kubelet's probes; no Service,
-Ingress or HTTPRoute of the chart reaches it.
+`/q/health/live`, `/q/health/ready` and `/q/health/started` for the kubelet's probes, and `/q/metrics` for Prometheus,
+all without a token. The main Service, the Ingress and the HTTPRoute never reach it.
+
+## Metrics
+
+The server always serves Prometheus metrics at `/q/metrics` on port 9000. `metrics.monitor.enabled=true` adds a
+Prometheus Operator monitor (the cluster needs the operator's CRDs):
+
+- `metrics.monitor.kind: podMonitor` (the default) renders a `PodMonitor` that scrapes the pods directly; no Service
+  points at port 9000.
+- `metrics.monitor.kind: serviceMonitor` renders a headless Service `<release>-keycloak-mcp-metrics`, labelled
+  `app.kubernetes.io/component: metrics`, and a `ServiceMonitor` that selects it, for Prometheus setups that select
+  ServiceMonitors only. Being headless, it gives port 9000 a DNS name but no load-balanced virtual IP.
+
+`metrics.monitor.interval`, `metrics.monitor.scrapeTimeout` and `metrics.monitor.labels` (for example the labels your
+Prometheus instance's monitor selector matches) apply to either kind. Both kinds scrape each pod's IP, so with
+`networkPolicy.enabled=true` also list the Prometheus namespace in `networkPolicy.metricsFrom`.
 
 `networkPolicy.enabled=true` limits port `http` to the peers in `networkPolicy.ingressFrom` (every source when empty)
-and allows nothing to port 9000; the kubelet's probes still pass, since NetworkPolicy always allows traffic from the
-pod's node. With `networkPolicy.egress` set it also limits egress; the rules must then allow DNS and Keycloak.
+and port 9000 to the peers in `networkPolicy.metricsFrom` (none when empty); the kubelet's probes still pass, since
+NetworkPolicy always allows traffic from the pod's node. With `networkPolicy.egress` set it also limits egress; the rules must then allow DNS and Keycloak.
 
 ## Logs and traces
 
