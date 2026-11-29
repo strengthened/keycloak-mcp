@@ -81,6 +81,23 @@ spec:
             {{- end }}
             - name: MCP_CLIENT_SECRETS_ENABLED
               value: {{ .Values.clientSecretsEnabled | quote }}
+            {{- with .Values.logs.format }}
+            - name: MCP_LOG_FORMAT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.tracing.otlpEndpoint }}
+            - name: QUARKUS_OTEL_SDK_DISABLED
+              value: "false"
+            - name: QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.tracing.headersSecret.name }}
+            - name: QUARKUS_OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: {{ required "tracing.headersSecret.key is required with tracing.headersSecret.name" $.Values.tracing.headersSecret.key }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

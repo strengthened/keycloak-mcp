@@ -57,6 +57,23 @@ confirmMode: ""
 # -- Enables the client secret tools, which return live credentials (MCP_CLIENT_SECRETS_ENABLED)
 clientSecretsEnabled: false
 
+logs:
+  # -- Console log format (MCP_LOG_FORMAT): json for a log store, text for people; empty means text
+  format: json
+
+# OpenTelemetry traces; off until otlpEndpoint is set
+tracing:
+  # -- OTLP endpoint, e.g. http://otel-collector.observability:4317; setting it turns the SDK on
+  # (QUARKUS_OTEL_SDK_DISABLED=false, QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT). Use https outside the cluster
+  otlpEndpoint: ""
+  # Existing Secret with the OTLP headers, e.g. an API key as "authorization=Bearer <key>"
+  # (QUARKUS_OTEL_EXPORTER_OTLP_HEADERS); the chart never holds the value
+  headersSecret:
+    # -- Secret name; empty sends no headers
+    name: ""
+    # -- Key in that Secret; required with name
+    key: ""
+
 # -- Extra environment variables for the container, e.g. [{name: QUARKUS_LOG_LEVEL, value: DEBUG}]
 extraEnv: []
 # -- Extra envFrom sources for the container, e.g. [{configMapRef: {name: keycloak-mcp-extra}}]
