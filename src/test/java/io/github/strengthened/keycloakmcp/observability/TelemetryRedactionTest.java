@@ -2,6 +2,7 @@ package io.github.strengthened.keycloakmcp.observability;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -99,6 +100,18 @@ class TelemetryRedactionTest {
 
         assertEquals("exception", out.getName());
         assertEquals(Attributes.of(EXCEPTION_TYPE, "jakarta.ws.rs.NotFoundException"), out.getAttributes());
+    }
+
+    @Test
+    void flushAndShutdownReachTheDelegate() {
+        InMemorySpanExporter memory = InMemorySpanExporter.create();
+        TelemetryRedaction.RedactingExporter exporter = new TelemetryRedaction.RedactingExporter(memory, false);
+        exporter.export(List.of(span(Attributes.of(TOOL, "listRealms"), List.of())));
+
+        assertTrue(exporter.flush().isSuccess());
+        assertTrue(exporter.shutdown().isSuccess());
+        // A shut-down in-memory exporter drops what it held
+        assertEquals(List.of(), memory.getFinishedSpanItems());
     }
 
     @Test
