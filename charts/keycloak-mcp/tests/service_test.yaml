@@ -50,3 +50,16 @@ tests:
           any: true
           content:
             targetPort: management
+
+  - it: keeps the management port off the main Service with a ServiceMonitor
+    set:
+      metrics.monitor.enabled: true
+      metrics.monitor.kind: serviceMonitor
+    asserts:
+      - equal:
+          path: spec.ports
+          value:
+            - name: http
+              port: 8080
+              targetPort: http
+              protocol: TCP

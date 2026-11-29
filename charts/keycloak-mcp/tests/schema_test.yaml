@@ -23,6 +23,13 @@ tests:
       - failedTemplate:
           errorPattern: logs/format
 
+  - it: rejects a monitor kind the chart does not render
+    set:
+      metrics.monitor.kind: probe
+    asserts:
+      - failedTemplate:
+          errorPattern: metrics/monitor/kind
+
   - it: rejects a keycloakUrl without a scheme
     set:
       keycloakUrl: keycloak.example.com

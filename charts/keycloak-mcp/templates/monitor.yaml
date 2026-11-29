@@ -1,0 +1,58 @@
+{{- if .Values.metrics.monitor.enabled }}
+{{- $monitor := .Values.metrics.monitor }}
+{{- $endpoint := dict "port" "management" "path" "/q/metrics" }}
+{{- with $monitor.interval }}{{- $_ := set $endpoint "interval" . }}{{- end }}
+{{- with $monitor.scrapeTimeout }}{{- $_ := set $endpoint "scrapeTimeout" . }}{{- end }}
+{{- if eq $monitor.kind "podMonitor" }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "keycloak-mcp.fullname" . }}
+  labels:
+    {{- include "keycloak-mcp.labels" . | nindent 4 }}
+    {{- with $monitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "keycloak-mcp.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+    - {{- toYaml $endpoint | nindent 6 }}
+{{- else }}
+# Headless: Prometheus scrapes each pod IP; no virtual IP fronts port management (metrics and health, no auth)
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "keycloak-mcp.fullname" . }}-metrics
+  labels:
+    {{- include "keycloak-mcp.labels" . | nindent 4 }}
+    app.kubernetes.io/component: metrics
+spec:
+  clusterIP: None
+  selector:
+    {{- include "keycloak-mcp.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: management
+      port: 9000
+      targetPort: management
+      protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "keycloak-mcp.fullname" . }}
+  labels:
+    {{- include "keycloak-mcp.labels" . | nindent 4 }}
+    {{- with $monitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "keycloak-mcp.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: metrics
+  endpoints:
+    - {{- toYaml $endpoint | nindent 6 }}
+{{- end }}
+{{- end }}
