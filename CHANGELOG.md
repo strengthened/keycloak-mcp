@@ -6,6 +6,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-30
+
 ### Added
 
 - Prometheus metrics at `/q/metrics` on the management port 9000, next to health: tool calls by tool and outcome,
@@ -88,7 +90,8 @@ Withdrawn on 2026-11-28. This release served as a release candidate: its GitHub 
 - Release assets: the JVM application `keycloak-mcp-0.1.0.zip` (Java 25), the native binaries
   `keycloak-mcp-0.1.0-linux-amd64` and `keycloak-mcp-0.1.0-linux-arm64`, and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.4.0
 [0.3.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/strengthened/keycloak-mcp/tree/v0.1.0
