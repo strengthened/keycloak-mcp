@@ -43,7 +43,7 @@ class DocsHttpTest {
         spans = InMemorySpanExporter.create();
         SdkTracerProvider tracing = SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans))
                 .build();
-        http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofMillis(500), registry,
+        http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofMillis(500), null, null, registry,
                 tracing.get("test"));
     }
 

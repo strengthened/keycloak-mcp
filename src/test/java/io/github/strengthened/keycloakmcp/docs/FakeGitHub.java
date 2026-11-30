@@ -4,7 +4,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +19,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsServer;
 
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
@@ -24,8 +35,10 @@ import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
  * from {@code refs/<major>.<minor>.json} (a minor without a file answers {@code []}), trees from
  * {@code trees/<tag>.json} and files from {@code raw/<tag>/<path>}. {@code /raw/test/big/<n>} answers {@code n}
  * bytes without a length, {@code /raw/test/redirect} answers 302. It records every request path and can answer 403
- * with GitHub's rate-limit headers, stall, or stop. It is a global test resource: the app starts with both URLs
- * pointed at it, once for every test class.
+ * with GitHub's rate-limit headers, stall, or stop. It also listens on HTTPS with a certificate for {@code localhost}
+ * from a test CA that {@code keytool} makes in {@code target/fake-github/}, and acts as a plain HTTP proxy: an
+ * absolute-form request is answered from its path and recorded with its full URI. It is a global test resource, so
+ * the app starts once for every test class; its {@code fake-github.*} properties feed the {@code %test} docs URLs.
  */
 @QuarkusTestResource(FakeGitHub.class)
 public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
@@ -37,15 +50,24 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
     private final List<String> acceptHeaders = new CopyOnWriteArrayList<>();
     private volatile boolean rateLimited;
     private volatile CountDownLatch stall;
+    static final Path DIR = Path.of("target", "fake-github");
+    private static final String PASSWORD = "fake-github";
+    private static boolean certificatesMade;
+
     private HttpServer server;
+    private HttpsServer httpsServer;
     private int port;
+    private int httpsPort;
 
     @Override
     public Map<String, String> start() {
         port = 0;
+        httpsPort = 0;
         listen();
         port = server.getAddress().getPort();
-        return Map.of("keycloak-mcp.docs.api-url", apiUrl(), "keycloak-mcp.docs.raw-url", rawUrl());
+        httpsPort = httpsServer.getAddress().getPort();
+        return Map.of("fake-github.url", "http://localhost:" + port, "fake-github.https-url", httpsUrl(),
+                "fake-github.port", String.valueOf(port), "fake-github.ca", caPem().toAbsolutePath().toString());
     }
 
     @Override
@@ -53,15 +75,29 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
         release();
         if (server != null) {
             server.stop(0);
+            httpsServer.stop(0);
             server = null;
         }
     }
 
-    /** Listens again on the same port after {@link #stop()}. */
+    /** Listens again on the same ports after {@link #stop()}. */
     public void restart() {
         if (server == null) {
             listen();
         }
+    }
+
+    public int port() {
+        return port;
+    }
+
+    public String httpsUrl() {
+        return "https://localhost:" + httpsPort;
+    }
+
+    /** The PEM file of the test CA that signed the HTTPS certificate. */
+    public static Path caPem() {
+        return DIR.resolve("ca.pem");
     }
 
     public String apiUrl() {
@@ -72,7 +108,7 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
         return "http://localhost:" + port + "/raw";
     }
 
-    /** Request paths with their query strings, in arrival order. */
+    /** Request paths with their query strings, or the full URI of a proxied request, in arrival order. */
     public List<String> requests() {
         return List.copyOf(requests);
     }
@@ -109,19 +145,71 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
     private void listen() {
         try {
             server = HttpServer.create(new InetSocketAddress("localhost", port), 0);
-        } catch (IOException e) {
-            throw new IllegalStateException("FakeGitHub could not listen on port " + port, e);
+            httpsServer = HttpsServer.create(new InetSocketAddress("localhost", httpsPort), 0);
+            httpsServer.setHttpsConfigurator(new HttpsConfigurator(serverContext()));
+        } catch (IOException | GeneralSecurityException e) {
+            throw new IllegalStateException("FakeGitHub could not listen on ports " + port + ", " + httpsPort, e);
         }
-        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-        server.createContext("/", this::handle);
-        server.start();
+        for (HttpServer listener : List.of(server, httpsServer)) {
+            listener.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+            listener.createContext("/", this::handle);
+            listener.start();
+        }
+    }
+
+    /** The server certificate's context, after making the test CA and the certificate once per JVM. */
+    private static synchronized SSLContext serverContext() throws IOException, GeneralSecurityException {
+        Path store = DIR.resolve("server.p12");
+        if (!certificatesMade) {
+            Files.createDirectories(DIR);
+            for (String file : List.of("ca.p12", "ca.pem", "server.p12", "server.csr", "server.pem")) {
+                Files.deleteIfExists(DIR.resolve(file));
+            }
+            String ca = "-keystore ca.p12 -storetype PKCS12 -storepass " + PASSWORD;
+            String server = "-keystore server.p12 -storetype PKCS12 -storepass " + PASSWORD;
+            keytool("-genkeypair -alias ca -keyalg EC -dname CN=FakeGitHub-Test-CA -ext bc:c -validity 2 " + ca);
+            keytool("-exportcert -rfc -alias ca -file ca.pem " + ca);
+            keytool("-genkeypair -alias server -keyalg EC -dname CN=localhost -validity 2 " + server);
+            keytool("-certreq -alias server -file server.csr " + server);
+            keytool("-gencert -rfc -alias ca -infile server.csr -outfile server.pem -validity 2"
+                    + " -ext SAN=dns:localhost,ip:127.0.0.1 -ext EKU=serverAuth " + ca);
+            keytool("-importcert -noprompt -alias ca -file ca.pem " + server);
+            keytool("-importcert -alias server -file server.pem " + server);
+            certificatesMade = true;
+        }
+        KeyStore keys = KeyStore.getInstance("PKCS12");
+        try (InputStream in = Files.newInputStream(store)) {
+            keys.load(in, PASSWORD.toCharArray());
+        }
+        KeyManagerFactory managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        managers.init(keys, PASSWORD.toCharArray());
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(managers.getKeyManagers(), null, null);
+        return context;
+    }
+
+    private static void keytool(String arguments) throws IOException {
+        List<String> command = new ArrayList<>();
+        command.add(Path.of(System.getProperty("java.home"), "bin", "keytool").toString());
+        command.addAll(List.of(arguments.split(" ")));
+        try {
+            Process process = new ProcessBuilder(command).directory(DIR.toFile()).redirectErrorStream(true).start();
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (process.waitFor() != 0) {
+                throw new IOException("keytool " + arguments + " failed: " + output);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("keytool interrupted", e);
+        }
     }
 
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
-            String path = exchange.getRequestURI().getRawPath();
-            String query = exchange.getRequestURI().getRawQuery();
-            requests.add(query == null ? path : path + "?" + query);
+            URI uri = exchange.getRequestURI();
+            String path = uri.getRawPath();
+            String query = uri.getRawQuery();
+            requests.add(uri.isAbsolute() ? uri.toString() : query == null ? path : path + "?" + query);
             String accept = exchange.getRequestHeaders().getFirst("Accept");
             acceptHeaders.add(accept == null ? "" : accept);
             CountDownLatch latch = stall;
