@@ -27,10 +27,10 @@ import io.quarkus.security.identity.SecurityIdentity;
 
 /**
  * Writes one audit line per tool call and counts it as {@code keycloak.mcp.tool.calls} by tool and outcome. The line
- * names the tool, the {@code realm} argument, the caller's token {@code sub}, the outcome, the duration and a hash of
- * the MCP session id, never the other arguments or the result. It runs as a global guardrail: the input side records
- * the call, the output side writes the line. Calls on one connection share the CDI request context, so the two sides
- * meet in a map keyed by connection and request id.
+ * names the tool, the {@code realm} argument, the caller's token {@code sub}, the outcome, the duration and, for a
+ * client that keeps a session, a hash of the MCP session id, never the other arguments or the result. It runs as a
+ * global guardrail: the input side records the call, the output side writes the line. Calls on one connection share
+ * the CDI request context, so the two sides meet in a map keyed by connection and request id.
  */
 @GlobalGuardrail
 @Singleton
@@ -99,7 +99,8 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
         Caller caller = caller();
         calls.put(new Key(context.getConnection().id(), context.getRequestId()), new Entry(now,
                 realm instanceof String value ? value : null, caller.sub(), caller.name(),
-                sessionHash(context.getConnection().id())));
+                // a stateless request gets a fresh transient connection, so its hash would group nothing
+                context.getConnection().isTransient() ? null : sessionHash(context.getConnection().id())));
     }
 
     @Override
@@ -165,7 +166,9 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
             }
             fields.put("outcome", outcome.value);
             fields.put("durationMs", Long.toString(durationMs));
-            fields.put("session", session);
+            if (session != null) {
+                fields.put("session", session);
+            }
             return fields;
         }
 
