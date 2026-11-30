@@ -205,9 +205,11 @@ The HTTP server needs no admin identity, so the `KEYCLOAK_GRANT_TYPE`, `KEYCLOAK
 and Claude Code checks that it matches the URL it connected to.
 
 From 0.3.0 the server also listens on port 9000, the management port, with the health endpoints `/q/health/live`,
-`/q/health/ready` and `/q/health/started`. They answer without a token, so keep port 9000 away from the proxy and
-publish it only where a health checker needs it. Readiness is down while the issuer realm is unreachable. See
-[Health](configuration.md#health).
+`/q/health/ready` and `/q/health/started`, and from the next release with Prometheus metrics at `/q/metrics`. They
+answer without a token, so keep port 9000 away from the proxy and publish it only where a health checker or your
+Prometheus needs it. Readiness is down while the issuer realm is unreachable. See [Health](configuration.md#health)
+and [Observability](configuration.md#observability): traces stay off until you set an OTLP endpoint, and
+`MCP_LOG_FORMAT=json` suits a log store.
 
 ### On Kubernetes
 
@@ -223,7 +225,8 @@ helm install keycloak-mcp oci://ghcr.io/strengthened/charts/keycloak-mcp --versi
 ```
 
 The [chart README](../charts/keycloak-mcp/README.md) covers the secret options, Ingress and Gateway API routes,
-several replicas and upgrades; `helm show readme oci://ghcr.io/strengthened/charts/keycloak-mcp` prints it.
+metrics monitors and traces, several replicas and upgrades;
+`helm show readme oci://ghcr.io/strengthened/charts/keycloak-mcp` prints it.
 
 ### Sign in from Claude Code
 

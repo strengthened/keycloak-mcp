@@ -120,6 +120,90 @@ profile opens no management port.
 `QUARKUS_MANAGEMENT_PORT` changes the port, and `QUARKUS_MANAGEMENT_HOST` the address it listens on (default all
 addresses). Keep the port off the public proxy.
 
+## Observability
+
+The server reports what it does through three signals. None of them holds tool arguments, tool results or tokens.
+
+```mermaid
+flowchart LR
+  server[keycloak-mcp] -- "/q/metrics on port 9000, scraped" --> prom[Prometheus]
+  server -- "OTLP, only when an endpoint is set" --> otel[Trace collector]
+  server -- "console: stdout over HTTP, stderr over stdio" --> logs[Log store]
+```
+
+### Metrics
+
+The HTTP server always serves Prometheus metrics at `/q/metrics` on the management port, next to [health](#health),
+without a token. Port 8080 doesn't serve them, and the `stdio` profile opens no management port.
+
+| Metric | Tags | Meaning |
+|---|---|---|
+| `keycloak_mcp_tool_calls_total` | `tool`, `outcome` (`ok`, `tool_error`, `declined`) | Tool calls by how they ended |
+| `keycloak_mcp_admin_requests_seconds` | `method`, `route`, `status` | Keycloak Admin API calls; `route` is a template such as `/admin/realms/{realm}/users/{id}` |
+| `mcp_server_requests_<method>_seconds` | `mcp_server`, `failure`, plus `tool_name`, `resource_uri` or `prompt_name` | Every MCP request, for example `mcp_server_requests_tools_call_seconds` |
+| `mcp_server_connections_active` | | Open MCP connections |
+| `http_server_requests_seconds` | `method`, `uri`, `status`, `outcome` | HTTP requests, including `401` and `403` answers on `/mcp` |
+
+The JVM and process metrics come from Micrometer as well. Tag values stay bounded: an unknown tool or prompt name
+shows as `unknown`, a resource read shows its URI template, and no tag holds a realm name or an object id. The
+`mcp_server_requests_*` timers count a tool error as a success (`failure="none"`), because the call itself succeeded;
+use `keycloak_mcp_tool_calls_total` for error rates.
+
+### Traces
+
+Tracing is off by default, and the server opens no connection for it. Turn it on with the Quarkus OpenTelemetry
+settings:
+
+| Variable | Meaning |
+|---|---|
+| `QUARKUS_OTEL_SDK_DISABLED` | `false` turns tracing on |
+| `QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT` | The collector, for example `http://otel-collector:4317`; use `https` outside your own network |
+| `QUARKUS_OTEL_EXPORTER_OTLP_HEADERS` | Headers such as an API key, `authorization=Bearer <key>`; keep the value in a secret store |
+| `QUARKUS_OTEL_TRACES_SAMPLER`, `QUARKUS_OTEL_TRACES_SAMPLER_ARG` | Sampling, for example `parentbased_traceidratio` and `0.1` |
+| `MCP_TRACING_KEEP_PATH_IDS` | `true` keeps realm names and ids in Admin API span URLs, for debugging (default `false`) |
+
+Each MCP request becomes a span named after its method, `tools/call <tool>` for a tool call. The token exchange and
+each Admin API call become client spans. Before export, every span loses query strings (user searches put names and
+email addresses there), the MCP session id and JSON-RPC error messages. Exception events keep only the exception
+type, and Admin API URLs show their route template unless `MCP_TRACING_KEEP_PATH_IDS=true`. Outbound calls carry
+`traceparent`, never `baggage`.
+
+With quarkus-mcp-server 2.1.0, two limits apply. The Admin API and token spans start their own traces instead of
+joining the `tools/call` span. A trace context that a client sends in a request's `_meta` is not applied yet. A
+`parentbased_*` sampler follows the sampled flag of the request, so `traceidratio` is the choice when the server
+alone should decide what is sampled. With tracing on, Quarkus logs one `OpenTelemetry API usage issue detected`
+warning at startup: its metric exemplar sampler asks for the current span outside any trace. The warning is harmless.
+
+### Logs
+
+`MCP_LOG_FORMAT` sets the log format: `text` (the default) or `json`, one JSON object per line with the trace and
+span ids when tracing is on. Any other value stops startup with an error naming the variable. A log file
+(`QUARKUS_LOG_FILE_ENABLED=true`) uses the same format as the console. Over stdio, logs go to stderr; stdout carries
+only the MCP protocol.
+
+Each tool call writes one audit line at `INFO` on the category `io.github.strengthened.keycloakmcp.audit`:
+
+```text
+tool="getUser" realm="acme" caller="154ea35c-eb61-4e2a-b029-df5cfe56a0c0" outcome="ok" durationMs=42 session="1f0c9a3e5b7d2c4a"
+```
+
+| Field | Meaning |
+|---|---|
+| `tool` | The tool |
+| `realm` | The call's `realm` argument, when the tool has one; quoted, escaped and cut at 128 characters |
+| `caller` | The token's `sub`, the same id Keycloak's admin events record; over stdio, the configured username or client id |
+| `callerName` | The token's `preferred_username`, only with `MCP_AUDIT_CALLER=username` and only when the token carries it |
+| `outcome` | `ok`, `tool_error`, or `declined` (a confirmation was refused, or `confirm=true` was missing) |
+| `durationMs` | Time from the call to its answer |
+| `session` | The first 16 hex characters of the SHA-256 of the MCP session id: it groups one session's calls without revealing the id. Absent for stateless requests (protocol `2026-07-28` and later), which have no session |
+
+The line never holds the other arguments or the result. In JSON logs the fields are also separate keys under
+`mdc`. `QUARKUS_LOG_CATEGORY__IO_GITHUB_STRENGTHENED_KEYCLOAKMCP_AUDIT__LEVEL=WARN` turns the audit lines off.
+
+The audit line is an operational log: it lives wherever you ship the console output, and calls that fail before they
+reach a tool (an unknown tool, a rejected token) leave none; `http_server_requests_seconds` counts the `401` and `403`
+answers. Keycloak's own [admin events](tools.md#events) remain the record of what changed in Keycloak.
+
 ## Confirmations
 
 The tools marked † below ask you to confirm before they change anything, and so do `updateIdentityProvider` when it
