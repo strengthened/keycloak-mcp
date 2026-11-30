@@ -1,0 +1,111 @@
+package io.github.strengthened.keycloakmcp.docs;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.github.strengthened.keycloakmcp.docs.DocsTags.Tag;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.opentelemetry.api.trace.TracerProvider;
+import io.quarkiverse.mcp.server.ToolCallException;
+
+/** A Keycloak version resolves to the release tag whose docs are served, against {@link FakeGitHub}'s tag lists. */
+class DocsTagsTest {
+
+    FakeGitHub github;
+    MutableClock clock = new MutableClock();
+    DocsTags tags;
+
+    @BeforeEach
+    void start() {
+        github = new FakeGitHub();
+        github.start();
+        DocsHttp http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofSeconds(5), new SimpleMeterRegistry(),
+                TracerProvider.noop().get("test"));
+        tags = new DocsTags(http, new ObjectMapper(), clock);
+    }
+
+    @AfterEach
+    void stop() {
+        github.stop();
+    }
+
+    @Test
+    void aVendorSuffixIsDropped() {
+        assertEquals(new Tag("26.2.5.redhat-00001", "26.2.5", true), tags.resolve("26.2.5.redhat-00001"));
+    }
+
+    @Test
+    void aMissingPatchIsPatchZero() {
+        assertEquals(new Tag("26.8", "26.8.0", true), tags.resolve("26.8"));
+    }
+
+    @Test
+    void anUnknownPatchFallsBackToTheNewestOfTheMinorByNumber() {
+        // 26.2.16 beats 26.2.9 by number, and the 26.2.20-rc1 tag is not a release
+        assertEquals(new Tag("26.2.12", "26.2.16", false), tags.resolve("26.2.12"));
+    }
+
+    @Test
+    void aMinorWithoutTagsFails() {
+        ToolCallException e = assertThrows(ToolCallException.class, () -> tags.resolve("999.0.0-SNAPSHOT"));
+
+        assertEquals("No Keycloak docs for version 999.0.0-SNAPSHOT: no release tag 999.0.x", e.getMessage());
+    }
+
+    @Test
+    void aVersionWithoutMajorAndMinorIsNotARelease() {
+        for (String version : new String[] { "nightly", "999-SNAPSHOT", "26" }) {
+            ToolCallException e = assertThrows(ToolCallException.class, () -> tags.resolve(version));
+
+            assertEquals("No Keycloak docs for version " + version + ": not a release version", e.getMessage());
+        }
+        assertEquals(0, github.requests().size());
+    }
+
+    @Test
+    void tagListsAreCachedForOneHour() {
+        tags.resolve("26.2.12");
+        tags.resolve("26.2.5");
+        clock.advance(Duration.ofMinutes(59));
+        tags.resolve("26.2.9");
+        assertEquals(1, github.requests().size());
+
+        clock.advance(Duration.ofMinutes(2));
+        tags.resolve("26.2.9");
+        assertEquals(2, github.requests().size());
+    }
+
+    static final class MutableClock extends Clock {
+        Instant now = Instant.parse("2026-11-30T00:00:00Z");
+
+        void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+    }
+}

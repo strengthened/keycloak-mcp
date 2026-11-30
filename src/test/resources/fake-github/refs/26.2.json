@@ -1,0 +1,42 @@
+[
+  {
+    "ref": "refs/tags/26.2.16",
+    "node_id": "REF_fixture_26.2.16",
+    "url": "https://api.github.com/repos/keycloak/keycloak/git/refs/tags/26.2.16",
+    "object": {
+      "sha": "00000000000000000000000072dbbec49cf3ebb7",
+      "type": "commit",
+      "url": "https://api.github.com/repos/keycloak/keycloak/git/commits/00000000000000000000000072dbbec49cf3ebb7"
+    }
+  },
+  {
+    "ref": "refs/tags/26.2.20-rc1",
+    "node_id": "REF_fixture_26.2.20-rc1",
+    "url": "https://api.github.com/repos/keycloak/keycloak/git/refs/tags/26.2.20-rc1",
+    "object": {
+      "sha": "0000000000000000000000000e9410a654c4f536",
+      "type": "commit",
+      "url": "https://api.github.com/repos/keycloak/keycloak/git/commits/0000000000000000000000000e9410a654c4f536"
+    }
+  },
+  {
+    "ref": "refs/tags/26.2.5",
+    "node_id": "REF_fixture_26.2.5",
+    "url": "https://api.github.com/repos/keycloak/keycloak/git/refs/tags/26.2.5",
+    "object": {
+      "sha": "0000000000000000000000001268d69289198199",
+      "type": "commit",
+      "url": "https://api.github.com/repos/keycloak/keycloak/git/commits/0000000000000000000000001268d69289198199"
+    }
+  },
+  {
+    "ref": "refs/tags/26.2.9",
+    "node_id": "REF_fixture_26.2.9",
+    "url": "https://api.github.com/repos/keycloak/keycloak/git/refs/tags/26.2.9",
+    "object": {
+      "sha": "0000000000000000000000002de999e93d31a75e",
+      "type": "commit",
+      "url": "https://api.github.com/repos/keycloak/keycloak/git/commits/0000000000000000000000002de999e93d31a75e"
+    }
+  }
+]

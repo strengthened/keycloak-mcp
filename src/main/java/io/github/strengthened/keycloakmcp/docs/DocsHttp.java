@@ -1,0 +1,210 @@
+package io.github.strengthened.keycloakmcp.docs;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodySubscriber;
+import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.Tracer;
+import io.quarkiverse.mcp.server.ToolCallException;
+
+/**
+ * GETs from the two docs base URLs: no redirects, no credentials, a 10 s limit on the whole answer and a size cap per
+ * kind of request. Failures become tool errors naming the host. Each request is timed as {@value #NAME} by host, kind
+ * and status and traced as a client span named by kind; the doc path never becomes a tag or a span name. No trace
+ * context is sent to GitHub.
+ */
+@Singleton
+public class DocsHttp {
+
+    static final String NAME = "keycloak.mcp.docs.requests";
+    private static final int MB = 1024 * 1024;
+
+    /** What a request reads: the base URL it goes to, its size cap and its route template for spans. */
+    public enum Kind {
+        TAGS(true, MB, "/git/matching-refs/tags/{minor}"),
+        TREE(true, 8 * MB, "/git/trees/{tag}:docs"),
+        FILE(false, MB, "/{tag}/docs/{path}");
+
+        final boolean api;
+        final int cap;
+        final String template;
+
+        Kind(boolean api, int cap, String template) {
+            this.api = api;
+            this.cap = cap;
+            this.template = template;
+        }
+
+        String tag() {
+            return name().toLowerCase();
+        }
+    }
+
+    private final String apiUrl;
+    private final String rawUrl;
+    private final Duration timeout;
+    private final MeterRegistry registry;
+    private final Tracer tracer;
+    private final HttpClient client;
+
+    @Inject
+    DocsHttp(DocsConfig config, MeterRegistry registry, Tracer tracer) {
+        this(config.apiUrl(), config.rawUrl(), Duration.ofSeconds(10), registry, tracer);
+    }
+
+    DocsHttp(String apiUrl, String rawUrl, Duration timeout, MeterRegistry registry, Tracer tracer) {
+        this.apiUrl = strip(apiUrl);
+        this.rawUrl = strip(rawUrl);
+        this.timeout = timeout;
+        this.registry = registry;
+        this.tracer = tracer;
+        this.client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(timeout).build();
+    }
+
+    /**
+     * @param path the part after the kind's base URL, starting with {@code /}; callers build it from parsed versions
+     *        and index paths only
+     * @return the body of a 2xx answer
+     */
+    public byte[] get(Kind kind, String path) {
+        URI uri = URI.create((kind.api ? apiUrl : rawUrl) + path);
+        String host = uri.getHost();
+        Span span = tracer.spanBuilder("GET docs " + kind.tag()).setSpanKind(SpanKind.CLIENT)
+                .setAttribute("http.request.method", "GET").setAttribute("url.full", uri.toString())
+                .setAttribute("url.template", kind.template).setAttribute("server.address", host).startSpan();
+        long start = System.nanoTime();
+        String status = "error";
+        try {
+            HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(timeout).GET();
+            if (kind.api) {
+                request.header("Accept", "application/vnd.github+json");
+            }
+            HttpResponse<byte[]> response = client.sendAsync(request.build(), info -> capped(kind.cap))
+                    .get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            status = String.valueOf(response.statusCode());
+            span.setAttribute("http.response.status_code", (long) response.statusCode());
+            if (response.statusCode() / 100 != 2) {
+                throw fail(span, status, host + " answered " + status + rateLimit(response));
+            }
+            return response.body();
+        } catch (TimeoutException e) {
+            status = "timeout";
+            throw fail(span, status, host + " timed out");
+        } catch (ExecutionException e) {
+            status = switch (e.getCause()) {
+                case TooLarge _ -> "too_large";
+                case HttpTimeoutException _ -> "timeout";
+                case ConnectException _ -> "unreachable";
+                default -> "error";
+            };
+            throw fail(span, status, host + switch (status) {
+                case "too_large" -> " sent more than " + kind.cap / MB + " MB";
+                case "timeout" -> " timed out";
+                case "unreachable" -> " could not be reached";
+                default -> " failed: " + e.getCause().getClass().getSimpleName();
+            });
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw fail(span, status, host + " was interrupted");
+        } finally {
+            span.end();
+            Timer.builder(NAME).tag("host", host).tag("kind", kind.tag()).tag("status", status).register(registry)
+                    .record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
+        }
+    }
+
+    private static ToolCallException fail(Span span, String errorType, String message) {
+        span.setStatus(StatusCode.ERROR).setAttribute("error.type", errorType);
+        return new ToolCallException("Keycloak docs unavailable: " + message);
+    }
+
+    private static String rateLimit(HttpResponse<?> response) {
+        boolean limited = (response.statusCode() == 403 || response.statusCode() == 429)
+                && response.headers().firstValue("x-ratelimit-remaining").filter("0"::equals).isPresent();
+        return limited ? response.headers().firstValueAsLong("x-ratelimit-reset")
+                .stream().mapToObj(reset -> " (GitHub API rate limit, resets at " + Instant.ofEpochSecond(reset) + ")")
+                .findFirst().orElse(" (GitHub API rate limit)") : "";
+    }
+
+    private static String strip(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    /** Collects the body and fails with {@link TooLarge} as soon as it passes {@code cap} bytes. */
+    private static BodySubscriber<byte[]> capped(int cap) {
+        return new BodySubscriber<>() {
+            final ByteArrayOutputStream seen = new ByteArrayOutputStream();
+            final CompletableFuture<byte[]> body = new CompletableFuture<>();
+            Flow.Subscription subscription;
+
+            @Override
+            public CompletionStage<byte[]> getBody() {
+                return body;
+            }
+
+            @Override
+            public void onSubscribe(Flow.Subscription subscription) {
+                this.subscription = subscription;
+                subscription.request(Long.MAX_VALUE);
+            }
+
+            @Override
+            public void onNext(List<ByteBuffer> buffers) {
+                if (body.isDone()) {
+                    return;
+                }
+                for (ByteBuffer buffer : buffers) {
+                    if (seen.size() + buffer.remaining() > cap) {
+                        subscription.cancel();
+                        body.completeExceptionally(new TooLarge());
+                        return;
+                    }
+                    byte[] chunk = new byte[buffer.remaining()];
+                    buffer.get(chunk);
+                    seen.writeBytes(chunk);
+                }
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                body.completeExceptionally(error);
+            }
+
+            @Override
+            public void onComplete() {
+                body.complete(seen.toByteArray());
+            }
+        };
+    }
+
+    /** The body passed the kind's cap. */
+    static final class TooLarge extends IOException {
+        TooLarge() {
+            super("body above the size cap");
+        }
+    }
+}
