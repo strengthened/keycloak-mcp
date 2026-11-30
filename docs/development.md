@@ -484,8 +484,9 @@ for the tag with the packaged chart attached. The release is never marked as the
 
 To release chart `0.1.0` for server `0.3.0`:
 
-1. Set `version: 0.1.0` and `appVersion: "0.3.0"` in `Chart.yaml`, run `charts/check.sh`, and merge the change
-   through a pull request.
+1. Set `version: 0.1.0` and `appVersion: "0.3.0"` in `Chart.yaml`, add a `## [0.1.0] - <date>` section to
+   [`charts/keycloak-mcp/CHANGELOG.md`](../charts/keycloak-mcp/CHANGELOG.md), run `charts/check.sh`, and merge the
+   change through a pull request.
 2. After the merge, tag `main` and wait for the workflow:
 
    ```bash
