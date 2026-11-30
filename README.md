@@ -87,7 +87,7 @@ for Java 25 and native Linux binaries. The target is Keycloak 26.
 | :- | :- |
 | [Before you use it](docs/risks.md) | The risks of letting an MCP client change a Keycloak server, and how to limit them |
 | [Connect Claude Code](docs/connect.md) | The images, the admin service account for stdio, and a shared HTTP server that acts as each signed-in user, on its own or on Kubernetes |
-| [Configuration](docs/configuration.md) | Target Keycloak and grant types, HTTP authentication, CORS, OAuth sign-in, health, confirmations, client secrets |
+| [Configuration](docs/configuration.md) | Target Keycloak and grant types, HTTP authentication, CORS, OAuth sign-in, health, metrics, traces and audit logs, confirmations, client secrets |
 | [Tools](docs/tools.md) | Every tool with an example prompt |
 | [Resources](docs/resources.md) | The read-only realm data offered as MCP resources |
 | [Prompts](docs/prompts.md) | The prompts for auditing a realm, troubleshooting a sign-in and setting up a client |

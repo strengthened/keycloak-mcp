@@ -6,6 +6,20 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Prometheus metrics at `/q/metrics` on the management port 9000, next to health: tool calls by tool and outcome,
+  Keycloak Admin API calls by route template and status, the MCP request timers of quarkus-mcp-server, HTTP and JVM
+  metrics. Tag values hold no realm names or ids.
+- OpenTelemetry traces, off until `QUARKUS_OTEL_SDK_DISABLED=false` and an OTLP endpoint are set. Spans lose query
+  strings, the MCP session id, error messages and, unless `MCP_TRACING_KEEP_PATH_IDS=true`, the ids in Admin API URLs
+  before export.
+- One audit line per tool call (tool, realm, the caller's token `sub`, outcome, duration, a session hash unless the
+  request is stateless), and `MCP_LOG_FORMAT=json` for JSON console and file logs. `MCP_AUDIT_CALLER=username` adds
+  the caller's username.
+- Chart values `metrics.monitor` (a `PodMonitor`, or a `ServiceMonitor` with a headless metrics Service),
+  `networkPolicy.metricsFrom`, `tracing.otlpEndpoint`, `tracing.headersSecret` and `logs.format` (default `json`).
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

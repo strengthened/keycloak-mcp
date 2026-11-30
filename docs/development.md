@@ -24,8 +24,11 @@ In dev and test mode, Dev Services starts its own Keycloak and imports both real
 not needed. Stop the compose Keycloak before `./mvnw quarkus:dev`, or start dev mode with
 `-Dquarkus.http.port=8081`, because both use port 8080 by default.
 
-The server's management interface, with the [health endpoints](configuration.md#health), listens on port 9000 in dev
-mode and when the jar or an image runs, and on 9001 in tests. The optional SonarQube below also uses 9000; to run
+The server's management interface, with the [health endpoints](configuration.md#health) and the metrics at
+`/q/metrics`, listens on port 9000 in dev mode and when the jar or an image runs, and on 9001 in tests. To see traces
+locally, run a Jaeger container (`docker run --rm -p 16686:16686 -p 4317:4317 jaegertracing/jaeger:2.23.0`) and start the
+server with `QUARKUS_OTEL_SDK_DISABLED=false` and `QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317`; the
+traces show at `http://localhost:16686`. The optional SonarQube below also uses 9000; to run
 both, start the server with `-Dquarkus.management.port=9002` or `QUARKUS_MANAGEMENT_PORT=9002`.
 
 ## Local Keycloak

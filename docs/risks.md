@@ -44,5 +44,14 @@ The risks to know about:
   `helm get values` shows it to anyone who can read Secrets in the namespace, and the value often lands in values files
   and shell history. `exchangeClientSecret.existingSecret` keeps it out of Helm.
 
+- **Telemetry reveals how the server is used.** Anything that reaches port 9000 reads the metrics without a token:
+  which tools run (including whether the client secret tools are used), error rates, the JVM version and the Admin API
+  route templates. With the chart's `networkPolicy.enabled=false`, the default, that is every pod in the cluster, as
+  for health. Traces, once you turn them on, carry tool and realm names, Admin API route templates (and realm names and
+  object ids with `MCP_TRACING_KEEP_PATH_IDS=true`) to the trace collector, which may run outside your network. Audit
+  lines carry the caller's token `sub` (and the username with `MCP_AUDIT_CALLER=username`), realm names and a hash of
+  the session id to wherever the console output goes. quarkus-mcp-server's own log lines name session ids that don't
+  exist or have just ended. See [Observability](configuration.md#observability) for how to limit or turn off each one.
+
 On a real server, export the realm or back up the database before a session of changes, and keep the HTTP transport
 behind TLS.
