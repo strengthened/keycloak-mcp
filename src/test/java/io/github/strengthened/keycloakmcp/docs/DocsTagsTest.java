@@ -30,7 +30,8 @@ class DocsTagsTest {
     void start() {
         github = new FakeGitHub();
         github.start();
-        DocsHttp http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofSeconds(5), new SimpleMeterRegistry(),
+        DocsHttp http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofSeconds(5), null, null,
+                new SimpleMeterRegistry(),
                 TracerProvider.noop().get("test"));
         tags = new DocsTags(http, new ObjectMapper(), clock);
     }

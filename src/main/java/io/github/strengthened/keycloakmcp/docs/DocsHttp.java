@@ -3,6 +3,7 @@ package io.github.strengthened.keycloakmcp.docs;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.ConnectException;
+import java.net.ProxySelector;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -20,6 +21,9 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLException;
+
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
@@ -30,13 +34,19 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.quarkiverse.mcp.server.ToolCallException;
+import io.quarkus.runtime.Startup;
+import io.quarkus.tls.TlsConfiguration;
+import io.quarkus.tls.TlsConfigurationRegistry;
 
 /**
  * GETs from the two docs base URLs: no redirects, no credentials, a 10 s limit on the whole answer and a size cap per
- * kind of request. Failures become tool errors naming the host. Each request is timed as {@value #NAME} by host, kind
+ * kind of request. Trust and proxy come from the docs settings and apply to this client only; it is built at
+ * startup, so an unknown TLS configuration name or a malformed proxy stops the server. Failures become tool errors
+ * naming the host. Each request is timed as {@value #NAME} by host, kind
  * and status and traced as a client span named by kind; the doc path never becomes a tag or a span name. No trace
  * context is sent to GitHub.
  */
+@Startup
 @Singleton
 public class DocsHttp {
 
@@ -72,17 +82,42 @@ public class DocsHttp {
     private final HttpClient client;
 
     @Inject
-    DocsHttp(DocsConfig config, MeterRegistry registry, Tracer tracer) {
-        this(config.apiUrl(), config.rawUrl(), Duration.ofSeconds(10), registry, tracer);
+    DocsHttp(DocsConfig config, TlsConfigurationRegistry tls, MeterRegistry registry, Tracer tracer) {
+        this(config.apiUrl(), config.rawUrl(), Duration.ofSeconds(10),
+                config.tlsConfigurationName().map(name -> sslContext(tls, name)).orElse(null),
+                config.proxy().map(proxy -> new DocsProxySelector(proxy, config.noProxy().orElse(List.of())))
+                        .orElse(null),
+                registry, tracer);
     }
 
-    DocsHttp(String apiUrl, String rawUrl, Duration timeout, MeterRegistry registry, Tracer tracer) {
+    /** {@code ssl} null uses the JDK's default context, {@code proxy} null connects directly. */
+    DocsHttp(String apiUrl, String rawUrl, Duration timeout, SSLContext ssl, ProxySelector proxy,
+            MeterRegistry registry, Tracer tracer) {
         this.apiUrl = strip(apiUrl);
         this.rawUrl = strip(rawUrl);
         this.timeout = timeout;
         this.registry = registry;
         this.tracer = tracer;
-        this.client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(timeout).build();
+        HttpClient.Builder client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(timeout);
+        if (ssl != null) {
+            client.sslContext(ssl);
+        }
+        if (proxy != null) {
+            client.proxy(proxy);
+        }
+        this.client = client.build();
+    }
+
+    private static SSLContext sslContext(TlsConfigurationRegistry tls, String name) {
+        TlsConfiguration configuration = tls.get(name).orElseThrow(() -> new IllegalStateException(
+                "MCP_DOCS_TLS_CONFIGURATION names " + name + ", but there is no quarkus.tls." + name
+                        + ".* configuration"));
+        try {
+            return configuration.createSSLContext();
+        } catch (Exception e) {
+            throw new IllegalStateException("TLS configuration " + name + " gives no SSL context: " + e, e);
+        }
     }
 
     /**
@@ -117,12 +152,14 @@ public class DocsHttp {
         } catch (ExecutionException e) {
             status = switch (e.getCause()) {
                 case TooLarge _ -> "too_large";
+                case SSLException _ -> "tls";
                 case HttpTimeoutException _ -> "timeout";
                 case ConnectException _ -> "unreachable";
                 default -> "error";
             };
             throw fail(span, status, host + switch (status) {
                 case "too_large" -> " sent more than " + kind.cap / MB + " MB";
+                case "tls" -> " failed the TLS handshake (" + e.getCause().getMessage() + ")";
                 case "timeout" -> " timed out";
                 case "unreachable" -> " could not be reached";
                 default -> " failed: " + e.getCause().getClass().getSimpleName();

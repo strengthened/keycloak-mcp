@@ -204,6 +204,13 @@ class HttpStartupIT {
                 "QUARKUS_REST_CLIENT_LOGGING_SCOPE", "request-response"));
     }
 
+    @Test
+    void unknownDocsTlsConfigurationStopsStartup() throws Exception {
+        String log = runUntilExited(Map.of("MCP_DOCS_TLS_CONFIGURATION", "no-such-tls"));
+
+        assertTrue(log.contains("MCP_DOCS_TLS_CONFIGURATION names no-such-tls"), log);
+    }
+
     /** Starts the jar, expects it to exit with an error before the started line, returns everything it logged. */
     String runUntilExited(Map<String, String> env) throws Exception {
         Path output = Files.createTempFile(Path.of("target"), "http-startup", ".log");
