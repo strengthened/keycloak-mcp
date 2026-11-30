@@ -35,6 +35,23 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- CVE-2026-102554 in the BOM's 33.6.0-jre (via quarkus-opentelemetry, vertx-grpc); exclusions copied
+                 from the BOM. Drop once the Quarkus LTS BOM manages 33.7.2 or later. -->
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>33.7.2-jre</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>com.google.code.findbugs</groupId>
+                        <artifactId>jsr305</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>com.google.guava</groupId>
+                        <artifactId>listenablefuture</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
             <dependency>
                 <groupId>${quarkus.platform.group-id}</groupId>
                 <artifactId>${quarkus.platform.artifact-id}</artifactId>
