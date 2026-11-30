@@ -94,12 +94,29 @@ class HttpStartupIT {
 
     @Test
     void jsonLogFormatWritesOnlyJsonLines() throws Exception {
-        String log = runUntilStarted(Map.of("MCP_LOG_FORMAT", "json"));
+        Path file = Files.createTempFile(Path.of("target"), "http-startup-file", ".log");
+        String log = runUntilStarted(Map.of("MCP_LOG_FORMAT", "json",
+                "QUARKUS_LOG_FILE_ENABLED", "true", "QUARKUS_LOG_FILE_PATH", file.toString()));
 
         assertTrue(log.contains("\"message\""), log);
         for (String line : log.lines().filter(l -> !l.isBlank()).toList()) {
             assertDoesNotThrow(() -> JSON.readTree(line), line);
         }
+        String fileLog = Files.readString(file);
+        assertTrue(fileLog.contains(STARTED), fileLog);
+        for (String line : fileLog.lines().filter(l -> !l.isBlank()).toList()) {
+            assertDoesNotThrow(() -> JSON.readTree(line), line);
+        }
+    }
+
+    @Test
+    void logFileFollowsTheDefaultTextFormat() throws Exception {
+        Path file = Files.createTempFile(Path.of("target"), "http-startup-file", ".log");
+        runUntilStarted(Map.of("QUARKUS_LOG_FILE_ENABLED", "true", "QUARKUS_LOG_FILE_PATH", file.toString()));
+
+        String fileLog = Files.readString(file);
+        assertTrue(fileLog.contains(STARTED), fileLog);
+        assertFalse(fileLog.lines().anyMatch(line -> line.startsWith("{")), fileLog);
     }
 
     @Test
