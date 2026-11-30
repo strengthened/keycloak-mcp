@@ -419,21 +419,24 @@ Dependabot proposes only patch releases of the Quarkus platform, so that the ser
 
 ## Releases
 
-[`.github/workflows/release.yml`](../.github/workflows/release.yml) runs when a tag `v*` is pushed. It stops unless the
-tag is `v` plus the pom version, runs `./mvnw -B verify`, then on one runner per CPU (amd64, arm64) builds the jar,
-the native binary and both distroless images, scans the images with `TRIVY_IMAGES` and
-[`docker/trivy-scan.sh`](../docker/trivy-scan.sh), and pushes them by digest. The last job tags the multi-arch images
-`<version>`, `<version>-native` and, for versions without a pre-release part, `latest`; writes `SHA256SUMS`; and
-creates a draft GitHub Release with the assets and the `CHANGELOG.md` section of the version as its notes. A
-pre-release such as `0.2.0-rc.1` uses the section of `0.2.0` and doesn't move `latest`.
+[`.github/workflows/release.yml`](../.github/workflows/release.yml) runs when a tag `v*` is pushed. It runs
+`./mvnw -B verify` in one job, and in parallel stops unless the tag is `v` plus the pom version, then on one runner
+per CPU (amd64, arm64) builds the jar, the native binary and both distroless images, scans the images with
+`TRIVY_IMAGES` and [`docker/trivy-scan.sh`](../docker/trivy-scan.sh), and pushes them by digest. The last job waits
+for the tests and the builds. It tags the multi-arch images `<version>`, `<version>-native` and, for versions without a
+pre-release part, `latest`; writes `SHA256SUMS`; and creates a draft GitHub Release with the assets and the
+`CHANGELOG.md` section of the version as its notes. A pre-release such as `0.2.0-rc.1` uses the section of `0.2.0` and
+doesn't move `latest`. When the tests fail, nothing is tagged or released, but the images the builds already pushed
+stay on GHCR as untagged digests; delete them under the package's settings.
 
 ```mermaid
 flowchart LR
     tag["Tag v*"] --> check{"Tag matches<br/>pom version?"}
+    tag --> verify["./mvnw -B verify"]
     check -- no --> halt["Stop"]
-    check -- yes --> verify["./mvnw -B verify"]
-    verify --> build["Per CPU, amd64 and arm64:<br/>jar, native binary, distroless images,<br/>Trivy scan, push by digest"]
+    check -- yes --> build["Per CPU, amd64 and arm64:<br/>jar, native binary, distroless images,<br/>Trivy scan, push by digest"]
     build --> publish["Multi-arch tags, SHA256SUMS,<br/>draft GitHub Release"]
+    verify --> publish
 ```
 
 Every release commit goes through a pull request, which the maintainer merges by rebase. Rebasing gives the commit a
