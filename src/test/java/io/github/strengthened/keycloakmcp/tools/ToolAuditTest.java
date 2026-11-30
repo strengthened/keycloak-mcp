@@ -15,6 +15,7 @@ import org.keycloak.admin.client.Keycloak;
 import io.github.strengthened.keycloakmcp.McpClients;
 import io.github.strengthened.keycloakmcp.observability.MetricsEndpointTest;
 import io.github.strengthened.keycloakmcp.tools.ClientSecretToolsTest.LogCapture;
+import io.quarkiverse.mcp.server.test.McpAssured;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -71,6 +72,23 @@ class ToolAuditTest {
             assertFalse(line.contains("callerName="), line);
             assertFalse(line.contains("00000000-0000-0000-0000-000000000000"), line);
         }
+    }
+
+    @Test
+    void statelessCallHasNoSession() {
+        McpStreamableTestClient client = McpAssured.newStreamableClient().setStateless()
+                .setBearerToken(McpClients.accessToken(McpClients.ADMIN_USER)).build().connect();
+        List<String> lines;
+        try (LogCapture capture = new LogCapture()) {
+            client.when().toolsCall("getRealm", Map.of("realm", "acme"), r -> {
+            }).thenAssertResults();
+            lines = auditLines(capture);
+        }
+
+        // Each stateless request gets a fresh connection, so a hash of its id would group nothing
+        assertEquals(1, lines.size(), lines.toString());
+        assertTrue(lines.getFirst().contains("outcome=\"ok\""), lines.toString());
+        assertFalse(lines.getFirst().contains("session="), lines.toString());
     }
 
     @Test
