@@ -3,7 +3,7 @@ name: keycloak-mcp
 description: The keycloak-mcp shared HTTP server, an MCP server for the Keycloak Admin API
 type: application
 version: 0.2.0
-appVersion: "0.3.0"
+appVersion: "0.4.0"
 home: https://github.com/strengthened/keycloak-mcp
 sources:
   - https://github.com/strengthened/keycloak-mcp
