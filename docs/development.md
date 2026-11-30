@@ -436,25 +436,31 @@ flowchart LR
     build --> publish["Multi-arch tags, SHA256SUMS,<br/>draft GitHub Release"]
 ```
 
-To cut a release, with `0.2.0` as the example:
+Every release commit goes through a pull request, which the maintainer merges by rebase. Rebasing gives the commit a
+new SHA, so tag `main` after the merge, never the branch. To cut a release, with `0.2.0` as the example:
 
-1. Add a `## [0.2.0] - <date>` section to [`CHANGELOG.md`](../CHANGELOG.md).
-2. Set the version and commit it:
+1. Open a task issue for the release.
+2. On a branch, add a `## [0.2.0] - <date>` section to [`CHANGELOG.md`](../CHANGELOG.md) for the `[Unreleased]`
+   entries, set the version and commit:
 
    ```bash
    ./mvnw -q versions:set -DnewVersion=0.2.0 -DgenerateBackupPoms=false
    git commit -s -am "build: release 0.2.0"
    ```
 
-3. Push the commit and the tag, and wait for the workflow:
+3. Run `./mvnw verify` and the [vulnerability scan](#vulnerability-scan) with `TRIVY_APP=target/quarkus-app` on
+   that commit, then push the branch and open a pull request.
+4. After the merge, tag `main` and wait for the workflow:
 
    ```bash
+   git switch main && git pull --ff-only
    git tag v0.2.0
-   git push origin main v0.2.0
+   git push origin v0.2.0
    ```
 
-4. Review the draft on the [releases page](https://github.com/strengthened/keycloak-mcp/releases) and publish it.
-5. Set the next development version:
+5. Review the draft on the [releases page](https://github.com/strengthened/keycloak-mcp/releases) and publish it.
+6. Set the next development version in a second pull request, together with the chart's `appVersion` when the chart
+   follows the release (see [Chart releases](#chart-releases)):
 
    ```bash
    ./mvnw -q versions:set -DnewVersion=0.3.0-SNAPSHOT -DgenerateBackupPoms=false
@@ -478,12 +484,14 @@ for the tag with the packaged chart attached. The release is never marked as the
 
 To release chart `0.1.0` for server `0.3.0`:
 
-1. Set `version: 0.1.0` and `appVersion: "0.3.0"` in `Chart.yaml`, and commit.
-2. Push the commit and the tag, and wait for the workflow:
+1. Set `version: 0.1.0` and `appVersion: "0.3.0"` in `Chart.yaml`, run `charts/check.sh`, and merge the change
+   through a pull request.
+2. After the merge, tag `main` and wait for the workflow:
 
    ```bash
+   git switch main && git pull --ff-only
    git tag chart-v0.1.0
-   git push origin main chart-v0.1.0
+   git push origin chart-v0.1.0
    ```
 
 3. Check the published chart:
@@ -492,7 +500,8 @@ To release chart `0.1.0` for server `0.3.0`:
    helm show chart oci://ghcr.io/strengthened/charts/keycloak-mcp --version 0.1.0
    ```
 
-4. Review the draft release `chart-v0.1.0` on GitHub and publish it.
+4. Once the server release has pushed the images that `appVersion` names, review the draft release `chart-v0.1.0` on
+   GitHub and publish it.
 
 GHCR creates the package `charts/keycloak-mcp` on the first push, linked to the repository through the
 `org.opencontainers.image.source` annotation that `helm push` takes from `sources` in `Chart.yaml`. Run the check
