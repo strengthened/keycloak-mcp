@@ -1,0 +1,12 @@
+[
+  {
+    "ref": "refs/tags/26.6.1",
+    "node_id": "REF_fixture_26.6.1",
+    "url": "https://api.github.com/repos/keycloak/keycloak/git/refs/tags/26.4.0",
+    "object": {
+      "sha": "00000000000000000000000031ab26558dcc8333",
+      "type": "commit",
+      "url": "https://api.github.com/repos/keycloak/keycloak/git/commits/00000000000000000000000031ab26558dcc8333"
+    }
+  }
+]

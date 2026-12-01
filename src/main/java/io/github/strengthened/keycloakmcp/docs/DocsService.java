@@ -4,9 +4,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -17,6 +21,7 @@ import io.github.strengthened.keycloakmcp.docs.DocsHttp.Kind;
 import io.github.strengthened.keycloakmcp.docs.DocsTags.Tag;
 import io.github.strengthened.keycloakmcp.model.DocPage;
 import io.github.strengthened.keycloakmcp.model.DocTopics;
+import io.github.strengthened.keycloakmcp.model.ReleaseNotes;
 import io.github.strengthened.keycloakmcp.service.RealmService;
 import io.quarkiverse.mcp.server.ToolCallException;
 
@@ -31,6 +36,7 @@ public class DocsService {
     static final int INDEXES = 4;
     static final int FILES = 200;
     static final int PAGE = 40_000;
+    static final String NOTES = "documentation/release_notes/topics/";
     static final String SOURCE = "https://github.com/keycloak/keycloak/blob/";
 
     @Inject
@@ -84,6 +90,23 @@ public class DocsService {
         return new DocPage(tag.version(), tag.tag(), tag.exactMatch(), path, DocsIndex.title(path, content),
                 SOURCE + tag.tag() + "/docs/" + path, index.includes(path, content), content.substring(start, end),
                 end < content.length() ? end : null);
+    }
+
+    /**
+     * The release note files of {@code version}'s minor whose patch is at most the version's, newest first, from its
+     * tag's index: {@code 26_4_6.adoc} and {@code 26_4_0.adoc} for 26.4.6.
+     */
+    public ReleaseNotes releaseNotes(String version) {
+        Tag tag = tag(version);
+        String minor = tag.tag().substring(0, tag.tag().lastIndexOf('.') + 1).replace('.', '_');
+        Pattern note = Pattern.compile(Pattern.quote(NOTES + minor) + "(\\d+)\\.adoc");
+        List<ReleaseNotes.Note> notes = index(tag.tag()).topics().stream()
+                .map(topic -> note.matcher(topic.path()))
+                .filter(matcher -> matcher.matches() && Integer.parseInt(matcher.group(1)) <= tag.patch())
+                .sorted(Comparator.comparingInt((Matcher matcher) -> Integer.parseInt(matcher.group(1))).reversed())
+                .map(matcher -> new ReleaseNotes.Note(matcher.group(), file(tag.tag(), matcher.group())))
+                .toList();
+        return new ReleaseNotes(tag.version(), tag.tag(), tag.exactMatch(), notes);
     }
 
     /** The docs tag of {@code version}, or empty when docs are off or the tag can't be resolved. */
