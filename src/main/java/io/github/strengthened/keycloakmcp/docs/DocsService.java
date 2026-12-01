@@ -160,7 +160,11 @@ public class DocsService {
         tags.clear();
     }
 
+    /** Every docs operation starts here, so with docs off none reaches GitHub. */
     private Tag tag(String version) {
+        if (!config.enabled()) {
+            throw new ToolCallException("Keycloak docs are off (MCP_DOCS_ENABLED=false)");
+        }
         return tags.resolve(version == null ? connectedVersion() : version);
     }
 
