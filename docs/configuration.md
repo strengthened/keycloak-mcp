@@ -258,3 +258,41 @@ flowchart TD
 - The secret does reach the MCP client and ends up in its conversation history. Turn the variable on only where that
   history may hold credentials, and leave it off on shared HTTP deployments unless every `mcp-admin` user may see
   every client secret of the target Keycloak.
+
+## Keycloak documentation
+
+The [doc tools](tools.md#keycloak-documentation), the `keycloak://docs/{path}` [resource](resources.md) and the
+`review-upgrade` [prompt](prompts.md) read the Keycloak documentation from GitHub on demand. The server sends GET
+requests only, with no credentials, follows no redirects and gives up after 10 seconds. It caches the connected
+version for 10 minutes, and the last 4 release indexes and 200 files until restart.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MCP_DOCS_ENABLED` | `true` | `false` removes the doc tools, the docs resource template and `review-upgrade`, and stops every call to GitHub; `getServerVersion` then has no `docsTag` |
+| `MCP_DOCS_API_URL` | `https://api.github.com/repos/keycloak/keycloak` | GitHub API URL of the repository, for the release tags and the index of `docs/` |
+| `MCP_DOCS_RAW_URL` | `https://raw.githubusercontent.com/keycloak/keycloak` | Raw file URL of the repository, for the files |
+| `MCP_DOCS_TLS_CONFIGURATION` | unset | Name of a Quarkus TLS registry configuration whose trust store the docs client uses; unset uses the JDK's trust store |
+| `MCP_DOCS_PROXY` | unset | `host:port` of an HTTP proxy for the docs client |
+| `MCP_DOCS_NO_PROXY` | unset | Comma-separated host names, or `.suffix` entries, the docs client reaches without the proxy |
+
+- **Rate limit.** Without a token, GitHub allows 60 API requests an hour per IP address. One question costs at most
+  one tag list and one index request per release, both cached; files come from `raw.githubusercontent.com`, which
+  doesn't count against that limit. When the limit is reached, the tools fail with "GitHub API rate limit, resets
+  at" and the time.
+- **Mirror.** A GitHub Enterprise mirror of `keycloak/keycloak` serves both URL forms, for example
+  `https://git.example.com/api/v3/repos/keycloak/keycloak` and `https://git.example.com/raw/keycloak/keycloak`.
+- **Trust.** The TLS, trust and proxy settings apply to the docs client only, never to Keycloak or the issuer realm.
+  Public GitHub needs no setting. For a mirror with an internal CA, define a TLS configuration that holds the CA and
+  name it. A PEM trust store replaces the system CAs instead of adding to them, so this configuration trusts only the
+  CAs it lists. A name the registry doesn't know stops the server at startup.
+
+  ```bash
+  QUARKUS_TLS__MIRROR__TRUST_STORE_PEM_CERTS=/etc/keycloak-mcp/mirror-ca.pem
+  MCP_DOCS_TLS_CONFIGURATION=mirror
+  ```
+
+- **Proxy.** The docs client ignores `HTTPS_PROXY` and `NO_PROXY`; set `MCP_DOCS_PROXY` and `MCP_DOCS_NO_PROXY`
+  instead. HTTPS goes through `CONNECT`; proxy authentication is not supported.
+- **Telemetry.** Each request is timed as `keycloak.mcp.docs.requests`, tagged with `host`, `kind` (`tags`, `tree`,
+  `file`) and `status`, and traced as a client span `GET docs <kind>`. Doc paths and tags never become tags or span
+  names, and no trace context is sent to GitHub.

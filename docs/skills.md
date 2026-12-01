@@ -26,5 +26,9 @@ one on its own when a request matches the skill's description:
 ```
 
 Each file of a skill is also an MCP resource at `skill://keycloak/<skill>/...` with MIME type `text/markdown`. Clients
-on protocol revisions before 2026-07-28 do not list skills and see these files only as resources; the three
+on protocol revisions before 2026-07-28 do not list skills and see these files only as resources; the
 [prompts](prompts.md) stay for those clients.
+
+`login-troubleshooting`, `flow-change` and `security-audit` tell the model to read the Keycloak documentation of the
+connected release with the [doc tools](tools.md#keycloak-documentation) before advising on a setting, to follow it
+where it differs from the skill, and to name the release tag it read.

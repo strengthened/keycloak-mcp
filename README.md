@@ -45,9 +45,9 @@ This runs the native image over stdio with a service account of `master`.
 
 | Surface | What it offers |
 | :- | :- |
-| [92 tools](docs/tools.md) | Realms, users, clients, client secrets, client scopes and their mappers, identity providers and their mappers, authentication flows, required actions, sessions, events, roles and groups |
-| [2 resources](docs/resources.md) | Read-only realm data: `keycloak://realms` and `keycloak://realms/{realm}` |
-| [3 prompts](docs/prompts.md) | `audit-realm`, `troubleshoot-login` and `setup-client` |
+| [95 tools](docs/tools.md) | Realms, users, clients, client secrets, client scopes and their mappers, identity providers and their mappers, authentication flows, required actions, sessions, events, roles, groups, and the Keycloak documentation of the connected release |
+| [4 resources](docs/resources.md) | Read-only realm data (`keycloak://realms`, `keycloak://realms/{realm}`), the server version and the documentation topics (`keycloak://docs/{path}`) |
+| [4 prompts](docs/prompts.md) | `audit-realm`, `troubleshoot-login`, `setup-client` and `review-upgrade` |
 | [4 skills](docs/skills.md) | `safe-changes`, `login-troubleshooting`, `flow-change` and `security-audit`, through the MCP Skills extension |
 
 ## Guardrails
@@ -89,8 +89,8 @@ for Java 25 and native Linux binaries. The target is Keycloak 26.
 | [Connect Claude Code](docs/connect.md) | The images, the admin service account for stdio, and a shared HTTP server that acts as each signed-in user, on its own or on Kubernetes |
 | [Configuration](docs/configuration.md) | Target Keycloak and grant types, HTTP authentication, CORS, OAuth sign-in, health, metrics, traces and audit logs, confirmations, client secrets |
 | [Tools](docs/tools.md) | Every tool with an example prompt |
-| [Resources](docs/resources.md) | The read-only realm data offered as MCP resources |
-| [Prompts](docs/prompts.md) | The prompts for auditing a realm, troubleshooting a sign-in and setting up a client |
+| [Resources](docs/resources.md) | The read-only realm data and documentation offered as MCP resources |
+| [Prompts](docs/prompts.md) | The prompts for auditing a realm, troubleshooting a sign-in, setting up a client and reviewing an upgrade |
 | [Skills](docs/skills.md) | The Agent Skills for longer jobs |
 | [Helm chart](charts/keycloak-mcp/README.md) | Values, secret options, exposure and replicas for the Kubernetes deployment |
 | [Development](docs/development.md) | Building from source, the local Keycloak, tests, native and distroless builds, quality checks, CI and releases |

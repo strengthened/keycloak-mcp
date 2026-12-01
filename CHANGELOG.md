@@ -6,6 +6,20 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `listDocs`, `getDoc` and `getReleaseNotes` read the Keycloak documentation (the AsciiDoc sources on GitHub) of the
+  connected release, or of another version, and name the release tag they read. `getServerVersion` gains `docsTag`
+  and `exactMatch`.
+- Resources `keycloak://server/version` and `keycloak://docs/{path}` (a percent-encoded topic path, with completion).
+- The `review-upgrade` prompt lists the changes between the connected release and a target version, and the realms
+  they affect, without changing anything.
+- `login-troubleshooting`, `flow-change` and `security-audit` read the docs of the connected release before
+  advising.
+- `MCP_DOCS_ENABLED` (default `true`), `MCP_DOCS_API_URL` and `MCP_DOCS_RAW_URL` for a mirror,
+  `MCP_DOCS_TLS_CONFIGURATION`, `MCP_DOCS_PROXY` and `MCP_DOCS_NO_PROXY` for the docs client, and the request timer
+  `keycloak.mcp.docs.requests`.
+
 ## [0.4.0] - 2026-11-30
 
 ### Added

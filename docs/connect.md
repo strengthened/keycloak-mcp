@@ -224,6 +224,10 @@ helm install keycloak-mcp oci://ghcr.io/strengthened/charts/keycloak-mcp --versi
   --set exchangeClientSecret.existingSecret=keycloak-mcp-exchange
 ```
 
+The server also reads the Keycloak documentation from `api.github.com` and `raw.githubusercontent.com` on port 443.
+Where egress is limited, allow those hosts, set a mirror or a proxy with the chart's `docs.*` values, or turn the
+docs off with `--set docs.enabled=false`; see [Keycloak documentation](configuration.md#keycloak-documentation).
+
 The [chart README](../charts/keycloak-mcp/README.md) covers the secret options, Ingress and Gateway API routes,
 metrics monitors and traces, several replicas and upgrades;
 `helm show readme oci://ghcr.io/strengthened/charts/keycloak-mcp` prints it.
