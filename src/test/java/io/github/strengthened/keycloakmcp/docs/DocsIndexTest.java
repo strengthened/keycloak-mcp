@@ -31,7 +31,7 @@ class DocsIndexTest {
                         "server_admin", 7300),
                 new DocTopic("documentation/authorization_services/topics/overview.adoc", "authorization_services",
                         1500),
-                new DocTopic("documentation/server_development/topics/auth-spi.adoc", "server_development", 22000),
+                new DocTopic("documentation/server_development/topics/auth-spi.adoc", "server_development", 92022),
                 new DocTopic("documentation/upgrading/topics/changes/changes-26_8_0.adoc", "upgrading", 3300),
                 new DocTopic("guides/attributes.adoc", "guides", 1800),
                 new DocTopic("guides/securing-apps/oidc-layers.adoc", "guides/securing-apps", 5400),
@@ -49,6 +49,51 @@ class DocsIndexTest {
         assertEquals(List.of("documentation/server_admin/topics/authentication/flows.adoc",
                 "guides/upgrading/flows-migration.adoc"),
                 index.matching("flows").stream().map(DocTopic::path).toList());
+    }
+
+    @Test
+    void titleComesFromTheGuideHeaderBeforeAnyHeading() {
+        assertEquals("Configuring the hostname (v2)", DocsIndex.title("guides/server/hostname.adoc",
+                "<#import \"/templates/guide.adoc\" as tmpl>\n\n<@tmpl.guide\ntitle=\"Configuring the hostname (v2)\"\n"
+                        + "summary=\"S\">\n\n== Why the hostname matters\n"));
+    }
+
+    @Test
+    void titleComesFromTheFirstHeadingWithoutItsEqualSigns() {
+        assertEquals("Authentication flows", DocsIndex.title("documentation/server_admin/topics/authentication/flows.adoc",
+                "[[_authentication-flows]]\n\n====\nnot a heading\n====\n\n=== Authentication flows\n\n==== Built-in flows\n"));
+    }
+
+    @Test
+    void titleFallsBackToTheFileName() {
+        assertEquals("password-policies.adoc", DocsIndex.title(
+                "documentation/server_admin/topics/authentication/password-policies.adoc", "Text without a heading.\n"));
+    }
+
+    @Test
+    void includesResolveRelativeToTheFileAndKeepOnlyIndexPaths() throws IOException {
+        String content = """
+                include::password-policies.adoc[]
+                include::conditions.adoc[leveloffset=+1]
+                include::{project_templates}/attributes.adoc[]
+                include::../../../upgrading/topics/changes/changes-26_8_0.adoc[]
+                include::../../../../../../pom.xml[]
+                include::password-policies.adoc[]
+                 include::indented.adoc[]
+                """;
+
+        assertEquals(List.of("documentation/server_admin/topics/authentication/password-policies.adoc",
+                "documentation/upgrading/topics/changes/changes-26_8_0.adoc"),
+                index("26.8.2").includes("documentation/server_admin/topics/authentication/flows.adoc", content));
+    }
+
+    @Test
+    void containsOnlyIndexPaths() throws IOException {
+        DocsIndex index = index("26.8.2");
+
+        assertEquals(true, index.contains("guides/server/hostname.adoc"));
+        assertEquals(false, index.contains("guides/templates/guide.adoc"));
+        assertEquals(false, index.contains("guides/server/pom.xml"));
     }
 
     @Test
