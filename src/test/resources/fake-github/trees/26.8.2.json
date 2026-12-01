@@ -1,0 +1,166 @@
+{
+  "sha": "tree_fixture_26.8.2",
+  "url": "https://api.github.com/repos/keycloak/keycloak/git/trees/26.8.2:docs",
+  "tree": [
+    {
+      "path": "documentation",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0000000000000000000000000000000000000000"
+    },
+    {
+      "path": "documentation/api_documentation/topics.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 310
+    },
+    {
+      "path": "documentation/header.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 120
+    },
+    {
+      "path": "documentation/internal_resources/styleguide.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 2200
+    },
+    {
+      "path": "documentation/release_notes/topics/26_8_0.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 4100
+    },
+    {
+      "path": "documentation/server_admin",
+      "mode": "040000",
+      "type": "tree",
+      "sha": "0000000000000000000000000000000000000000"
+    },
+    {
+      "path": "documentation/server_admin/images/flows.png",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 51234
+    },
+    {
+      "path": "documentation/server_admin/topics/authentication.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 640
+    },
+    {
+      "path": "documentation/server_admin/topics/authentication/flows.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 9800
+    },
+    {
+      "path": "documentation/server_admin/topics/authentication/password-policies.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 7300
+    },
+    {
+      "path": "documentation/server_admin/topics/templates/document-attributes.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 90
+    },
+    {
+      "path": "documentation/authorization_services/topics/overview.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 1500
+    },
+    {
+      "path": "documentation/server_development/topics/auth-spi.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 22000
+    },
+    {
+      "path": "documentation/tests/src/main/asciidoc/sample.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 80
+    },
+    {
+      "path": "documentation/topics/templates/document-attributes.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 95
+    },
+    {
+      "path": "documentation/upgrading/topics/changes/changes-26_8_0.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 3300
+    },
+    {
+      "path": "guides/attributes.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 1800
+    },
+    {
+      "path": "guides/getting-started/templates/start-keycloak.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 700
+    },
+    {
+      "path": "guides/securing-apps/oidc-layers.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 5400
+    },
+    {
+      "path": "guides/server/hostname.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 12000
+    },
+    {
+      "path": "guides/server/pom.xml",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 2100
+    },
+    {
+      "path": "guides/templates/guide.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 400
+    },
+    {
+      "path": "guides/upgrading/flows-migration.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 1900
+    }
+  ],
+  "truncated": false
+}

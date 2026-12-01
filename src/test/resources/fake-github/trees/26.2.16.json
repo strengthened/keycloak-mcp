@@ -1,0 +1,28 @@
+{
+  "sha": "tree_fixture_26.2.16",
+  "url": "https://api.github.com/repos/keycloak/keycloak/git/trees/26.2.16:docs",
+  "tree": [
+    {
+      "path": "documentation/release_notes/topics/26_2_0.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 3000
+    },
+    {
+      "path": "documentation/server_admin/topics/authentication/flows.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 9100
+    },
+    {
+      "path": "guides/server/hostname.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 11000
+    }
+  ],
+  "truncated": false
+}

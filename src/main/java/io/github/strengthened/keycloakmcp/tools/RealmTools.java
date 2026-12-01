@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.validation.constraints.NotBlank;
 
+import io.github.strengthened.keycloakmcp.docs.DocsService;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
@@ -28,14 +29,19 @@ public class RealmTools {
     @Inject
     RealmService realms;
 
+    @Inject
+    DocsService docs;
+
     @Tool(description = "List all realms visible to the identity the server acts as: the signed-in user over HTTP, the configured admin over stdio.")
     List<RealmSummary> listRealms() {
         return realms.list();
     }
 
-    @Tool(description = "Get the version of the Keycloak server.")
+    @Tool(description = "Get the version of the Keycloak server, and docsTag: the release tag whose documentation the doc tools serve for it (null when docs are off or unavailable; exactMatch false when the version has no tag of its own).")
     ServerVersion getServerVersion() {
-        return realms.version();
+        String version = realms.version();
+        return docs.tagFor(version).map(tag -> new ServerVersion(version, tag.tag(), tag.exactMatch()))
+                .orElse(new ServerVersion(version, null, null));
     }
 
     @Tool(description = "Get a realm's settings: display name, enabled flag, login settings, token and session lifespans (seconds), refresh token revocation, password policy, brute force detection, admin event expiry (seconds) and the user profile's unmanaged attribute policy.")
