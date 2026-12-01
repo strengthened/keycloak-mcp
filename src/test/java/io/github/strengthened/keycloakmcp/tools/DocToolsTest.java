@@ -4,6 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -132,6 +137,131 @@ class DocToolsTest {
                 .thenAssertResults();
 
         assertEquals(1, treeRequests(), github.requests().toString());
+        client.disconnect();
+    }
+
+    static String fixture(String path) {
+        try (InputStream in = DocToolsTest.class.getResourceAsStream("/fake-github/raw/26.8.2/" + path)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    long fileRequests() {
+        return github.requests().stream().filter(path -> path.startsWith("/raw/")).count();
+    }
+
+    @Test
+    void getDocReturnsTheTopicOfTheConnectedRelease() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("getDoc", Map.of("path", FLOWS), response -> {
+                    JsonNode result = json(response);
+                    assertEquals("26.8.2", result.get("version").asText());
+                    assertEquals("26.8.2", result.get("docsTag").asText());
+                    assertTrue(result.get("exactMatch").asBoolean(), result.toString());
+                    assertEquals(FLOWS, result.get("path").asText());
+                    assertEquals("Authentication flows", result.get("title").asText());
+                    assertEquals("https://github.com/keycloak/keycloak/blob/26.8.2/docs/" + FLOWS,
+                            result.get("sourceUrl").asText());
+                    assertEquals(List.of("documentation/server_admin/topics/authentication/password-policies.adoc",
+                            "documentation/upgrading/topics/changes/changes-26_8_0.adoc"),
+                            StreamSupport.stream(result.get("includes").spliterator(), false).map(JsonNode::asText)
+                                    .toList());
+                    assertEquals(fixture(FLOWS), result.get("content").asText());
+                    assertTrue(result.get("nextOffset").isNull(), result.toString());
+                })
+                .toolsCall("getDoc", Map.of("path", "guides/server/hostname.adoc"),
+                        response -> assertEquals("Configuring the hostname (v2)", json(response).get("title").asText()))
+                .toolsCall("getDoc", Map.of("path", "documentation/server_admin/topics/authentication/password-policies.adoc"),
+                        response -> assertEquals("password-policies.adoc", json(response).get("title").asText()))
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void getDocPagesALongTopic() {
+        String path = "documentation/server_development/topics/auth-spi.adoc";
+        String whole = fixture(path);
+        StringBuilder read = new StringBuilder();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when().toolsCall("getDoc", Map.of("path", path), response -> {
+            JsonNode result = json(response);
+            assertEquals(40_000, result.get("content").asText().length());
+            assertEquals(40_000, result.get("nextOffset").asInt());
+            assertEquals("Authentication SPI", result.get("title").asText());
+            read.append(result.get("content").asText());
+        }).thenAssertResults();
+        client.when().toolsCall("getDoc", Map.of("path", path, "offset", 40_000), response -> {
+            JsonNode result = json(response);
+            assertEquals(80_000, result.get("nextOffset").asInt());
+            read.append(result.get("content").asText());
+        }).thenAssertResults();
+        client.when().toolsCall("getDoc", Map.of("path", path, "offset", 80_000), response -> {
+            JsonNode result = json(response);
+            assertTrue(result.get("nextOffset").isNull(), result.toString());
+            read.append(result.get("content").asText());
+        }).thenAssertResults();
+        client.when().toolsCall("getDoc", Map.of("path", path, "offset", 100_000), response -> {
+            JsonNode result = json(response);
+            assertEquals("", result.get("content").asText());
+            assertTrue(result.get("nextOffset").isNull(), result.toString());
+        }).thenAssertResults();
+
+        assertEquals(whole, read.toString());
+        assertEquals(1, fileRequests(), github.requests().toString());
+        client.disconnect();
+    }
+
+    @Test
+    void getDocRefusesPathsOutsideTheIndexWithoutAFileRequest() {
+        McpStreamableTestClient client = McpClients.connected();
+        Map<String, String> refused = new LinkedHashMap<>();
+        for (String path : List.of("documentation/internal_resources/styleguide.adoc", "guides/templates/guide.adoc",
+                "../pom.xml", "/guides/server/hostname.adoc", "guides/server/hostname.adoc?x=1",
+                "guides/server/hostname.adoc#top", "guides%2Fserver%2Fhostname.adoc", "guides/server/pom.xml")) {
+            client.when().toolsCall("getDoc", Map.of("path", path), response -> {
+                assertTrue(response.isError(), text(response));
+                refused.put(path, text(response));
+            }).thenAssertResults();
+        }
+
+        refused.forEach((path, message) -> assertEquals(
+                "No doc " + path + " in Keycloak 26.8.2; use listDocs to find one", message));
+        assertEquals(0, fileRequests(), github.requests().toString());
+        client.disconnect();
+    }
+
+    @Test
+    void twoGetDocCallsOnOnePathFetchItOnceAndShareTheTreeWithListDocs() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when().toolsCall("listDocs", Map.of(), response -> json(response)).thenAssertResults();
+        client.when().toolsCall("getDoc", Map.of("path", FLOWS), response -> json(response)).thenAssertResults();
+        client.when().toolsCall("getDoc", Map.of("path", FLOWS), response -> json(response)).thenAssertResults();
+
+        assertEquals(1, treeRequests(), github.requests().toString());
+        assertEquals(1, fileRequests(), github.requests().toString());
+        client.disconnect();
+    }
+
+    @Test
+    void getDocAtAnotherVersionChecksThatTagsIndex() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when().toolsCall("getDoc", Map.of("path", "guides/upgrading/flows-migration.adoc", "version", "26.2.12"),
+                response -> {
+                    assertTrue(response.isError(), text(response));
+                    assertEquals("No doc guides/upgrading/flows-migration.adoc in Keycloak 26.2.16; use listDocs to find one",
+                            text(response));
+                })
+                .toolsCall("getDoc", Map.of("path", FLOWS, "offset", -1), response -> assertTrue(response.isError()))
+                .thenAssertResults();
+
         client.disconnect();
     }
 
