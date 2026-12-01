@@ -278,3 +278,33 @@ and always asks.
 | `addUserToGroup` | "Add user jdoe to group finance in realm acme." |
 | `removeUserFromGroup` | "Remove jdoe from /finance in realm acme." |
 | `deleteGroup`† | "Delete the group /finance/audit in realm acme." |
+
+## Keycloak documentation
+
+These tools read the AsciiDoc sources of the Keycloak documentation from GitHub (`keycloak/keycloak`, `docs/`
+directory) at the release tag of the connected server, or of another version you name. They exist unless the server
+runs with `MCP_DOCS_ENABLED=false`; see [Keycloak documentation](configuration.md#keycloak-documentation) under
+Configuration.
+
+| Tool | Example prompt |
+|---|---|
+| `listDocs` | "Which Keycloak docs cover authentication flows?" |
+| `getDoc` | "How do I add OTP to the browser flow, according to our Keycloak's docs?" |
+| `getReleaseNotes` | "What changed in our Keycloak release?" "What changed in 26.4?" |
+
+Every answer names `version` (the one asked for, or the connected server's), `docsTag` (the release tag the docs come
+from) and `exactMatch` (false when the version has no tag of its own, so the newest tag of its minor serves it).
+`getServerVersion` returns the same `docsTag` and `exactMatch`, or `null` when docs are off or GitHub cannot be
+reached; the version itself never depends on GitHub.
+
+- `listDocs` lists the topics of the release: path, set (such as `server_admin` or a guide directory) and size. A
+  query keeps the paths that hold every word, ignoring case. It matches paths only, not the text of the topics.
+- `getDoc` reads one topic from `listDocs` as raw AsciiDoc, 40,000 characters at a time: `nextOffset` names the
+  offset of the next page. It also returns the title, the topic's source URL on github.com, and the index paths of the
+  files the topic includes, which `getDoc` reads separately. A path that is not in the release's index fails without
+  a request to GitHub.
+- `getReleaseNotes` returns every release note file of the version's minor up to the version, newest first: 26.4.6
+  gives the notes of 26.4.6 and of 26.4.0.
+
+The text comes from the Keycloak project as written for that release, with its attributes (such as
+`{project_name}`) and `include::` lines left as they are.

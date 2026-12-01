@@ -39,6 +39,12 @@ The risks to know about:
   covers only the settings its checks read, some of which this server cannot show yet. A report without findings is not
   a complete security review.
 
+- **The doc tools call GitHub.** Unless `MCP_DOCS_ENABLED=false`, the server fetches the Keycloak documentation from
+  `api.github.com` and `raw.githubusercontent.com`, or the mirror you set, so GitHub sees the server's IP address, the
+  Keycloak minor release it asks about and the doc paths it reads. The doc text is written by the Keycloak project
+  for that release; the model reads it as reference material, and a doc can still be wrong for your setup or carry
+  text that tries to steer the model. See [Keycloak documentation](configuration.md#keycloak-documentation).
+
 - **A secret given to the Helm chart as a value is stored by Helm.** With `exchangeClientSecret.value`, the
   [chart](../charts/keycloak-mcp/README.md) puts the exchange client's secret in Helm's release Secret, where
   `helm get values` shows it to anyone who can read Secrets in the namespace, and the value often lands in values files
