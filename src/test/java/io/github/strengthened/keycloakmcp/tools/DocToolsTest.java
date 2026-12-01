@@ -265,6 +265,71 @@ class DocToolsTest {
         client.disconnect();
     }
 
+    static final String NOTES = "documentation/release_notes/topics/";
+
+    static List<String> notePaths(JsonNode result) {
+        return StreamSupport.stream(result.get("notes").spliterator(), false).map(n -> n.get("path").asText()).toList();
+    }
+
+    @Test
+    void getReleaseNotesListsTheMinorsNotesUpToTheVersionNewestFirst() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("getReleaseNotes", Map.of("version", "26.4.6"), response -> {
+                    JsonNode result = json(response);
+                    assertEquals("26.4.6", result.get("docsTag").asText());
+                    assertTrue(result.get("exactMatch").asBoolean(), result.toString());
+                    assertEquals(List.of(NOTES + "26_4_6.adoc", NOTES + "26_4_0.adoc"), notePaths(result));
+                    assertEquals("= Keycloak 26.4.6\n\nFixture text: what changed in 26.4.6.\n",
+                            result.get("notes").get(0).get("content").asText());
+                    assertEquals("= Keycloak 26.4.0\n\nFixture text: what changed in 26.4.0.\n",
+                            result.get("notes").get(1).get("content").asText());
+                })
+                .toolsCall("getReleaseNotes", Map.of("version", "26.4.3"), response -> {
+                    JsonNode result = json(response);
+                    assertEquals("26.4.3", result.get("version").asText());
+                    assertEquals("26.4.6", result.get("docsTag").asText());
+                    assertFalse(result.get("exactMatch").asBoolean(), result.toString());
+                    assertEquals(List.of(NOTES + "26_4_0.adoc"), notePaths(result));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void getReleaseNotesDefaultsToTheConnectedRelease() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("getReleaseNotes", Map.of(), response -> {
+                    JsonNode result = json(response);
+                    assertEquals("26.8.2", result.get("version").asText());
+                    assertEquals("26.8.2", result.get("docsTag").asText());
+                    assertEquals(List.of(NOTES + "26_8_0.adoc"), notePaths(result));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void getReleaseNotesOfAMinorWithoutNotesIsEmpty() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("getReleaseNotes", Map.of("version", "26.6.1"), response -> {
+                    JsonNode result = json(response);
+                    assertEquals("26.6.1", result.get("docsTag").asText());
+                    assertEquals(List.of(), notePaths(result));
+                })
+                .thenAssertResults();
+
+        assertEquals(0, fileRequests(), github.requests().toString());
+        client.disconnect();
+    }
+
     @Test
     void anInvalidVersionFailsWithoutARequest() {
         McpStreamableTestClient client = McpClients.connected();
@@ -275,6 +340,10 @@ class DocToolsTest {
                     assertTrue(text(response).contains("must be a Keycloak version such as 26.8.2"), text(response));
                 })
                 .toolsCall("listDocs", Map.of("version", "nightly"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).contains("must be a Keycloak version such as 26.8.2"), text(response));
+                })
+                .toolsCall("getReleaseNotes", Map.of("version", "26.8.2?x"), response -> {
                     assertTrue(response.isError());
                     assertTrue(text(response).contains("must be a Keycloak version such as 26.8.2"), text(response));
                 })

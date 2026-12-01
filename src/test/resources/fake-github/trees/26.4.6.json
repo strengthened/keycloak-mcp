@@ -1,0 +1,49 @@
+{
+  "sha": "tree_fixture_26.4.6",
+  "url": "https://api.github.com/repos/keycloak/keycloak/git/trees/26.4.6:docs",
+  "tree": [
+    {
+      "path": "documentation/release_notes/index.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 900
+    },
+    {
+      "path": "documentation/release_notes/topics/25_4_0.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 2000
+    },
+    {
+      "path": "documentation/release_notes/topics/26_3_0.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 2100
+    },
+    {
+      "path": "documentation/release_notes/topics/26_4_0.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 2200
+    },
+    {
+      "path": "documentation/release_notes/topics/26_4_6.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 700
+    },
+    {
+      "path": "documentation/release_notes/topics/26_40_0.adoc",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "0000000000000000000000000000000000000000",
+      "size": 50
+    }
+  ],
+  "truncated": false
+}

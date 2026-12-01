@@ -32,6 +32,12 @@ public class DocsTags {
 
     /** {@code version} as asked or connected, {@code tag} whose docs are served, and whether the two name one release. */
     public record Tag(String version, String tag, boolean exactMatch) {
+
+        /** The patch of {@code version}: {@code 12} for {@code 26.2.12}, {@code 0} for {@code 26.8}. */
+        public int patch() {
+            Matcher release = RELEASE.matcher(version);
+            return release.find() && release.group(3) != null ? Integer.parseInt(release.group(3)) : 0;
+        }
     }
 
     private record Minor(int major, int minor) {
