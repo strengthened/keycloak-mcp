@@ -39,9 +39,7 @@ public class RealmTools {
 
     @Tool(description = "Get the version of the Keycloak server, and docsTag: the release tag whose documentation the doc tools serve for it (null when docs are off or unavailable; exactMatch false when the version has no tag of its own).")
     ServerVersion getServerVersion() {
-        String version = realms.version();
-        return docs.tagFor(version).map(tag -> new ServerVersion(version, tag.tag(), tag.exactMatch()))
-                .orElse(new ServerVersion(version, null, null));
+        return docs.serverVersion(realms.version());
     }
 
     @Tool(description = "Get a realm's settings: display name, enabled flag, login settings, token and session lifespans (seconds), refresh token revocation, password policy, brute force detection, admin event expiry (seconds) and the user profile's unmanaged attribute policy.")
