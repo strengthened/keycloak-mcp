@@ -29,6 +29,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.github.strengthened.keycloakmcp.McpClients;
+import io.github.strengthened.keycloakmcp.docs.FakeGitHub;
+import io.github.strengthened.keycloakmcp.docs.InjectFakeGitHub;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -44,6 +46,9 @@ class StdioSmokeIT {
 
     @ConfigProperty(name = "keycloak.url")
     String keycloakUrl;
+
+    @InjectFakeGitHub
+    FakeGitHub github;
 
     @Test
     void stdioServesTheHttpToolsWithOnlyJsonRpcOnStdout() throws Exception {
@@ -63,7 +68,9 @@ class StdioSmokeIT {
         builder.environment().putAll(Map.of(
                 "KEYCLOAK_URL", keycloakUrl,
                 "KEYCLOAK_USERNAME", "admin",
-                "KEYCLOAK_PASSWORD", "admin"));
+                "KEYCLOAK_PASSWORD", "admin",
+                "MCP_DOCS_API_URL", github.apiUrl(),
+                "MCP_DOCS_RAW_URL", github.rawUrl()));
         Process process = builder.start();
         List<String> stdout = new ArrayList<>();
         try (Writer stdin = process.outputWriter(StandardCharsets.UTF_8);
@@ -88,6 +95,9 @@ class StdioSmokeIT {
                     {"jsonrpc":"2.0","id":5,"method":"prompts/get","params":{"name":"audit-realm",\
                     "arguments":{"realm":"acme"}}}""");
             JsonNode prompt = readUntilId(out, 5, stdout);
+            send(stdin, """
+                    {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"listDocs","arguments":{}}}""");
+            JsonNode docs = readUntilId(out, 6, stdout);
 
             assertTrue(list.path("result").path("nextCursor").isMissingNode(), list.toString());
             Set<String> stdioTools = StreamSupport.stream(list.path("result").path("tools").spliterator(), false)
@@ -95,6 +105,7 @@ class StdioSmokeIT {
                     .collect(Collectors.toCollection(TreeSet::new));
             assertFalse(stdioTools.isEmpty(), list.toString());
             assertEquals(httpTools, stdioTools);
+            assertTrue(stdioTools.containsAll(List.of("listDocs", "getDoc", "getReleaseNotes")), stdioTools.toString());
 
             assertFalse(call.path("result").path("isError").asBoolean(), call.toString());
             assertTrue(call.toString().contains("acme"), call.toString());
@@ -103,6 +114,11 @@ class StdioSmokeIT {
             assertTrue(realms.contains("\"acme\""), resource.toString());
             String audit = prompt.path("result").path("messages").path(0).path("content").path("text").asText();
             assertTrue(audit.contains("realm acme"), prompt.toString());
+
+            assertFalse(docs.path("result").path("isError").asBoolean(), docs.toString());
+            JsonNode topics = JSON.readTree(docs.path("result").path("content").path(0).path("text").asText());
+            assertEquals("26.8.2", topics.path("docsTag").asText(), docs.toString());
+            assertEquals(11, topics.path("topics").size(), docs.toString());
         } finally {
             process.destroy();
             process.waitFor(10, TimeUnit.SECONDS);
