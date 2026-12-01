@@ -22,6 +22,7 @@ import io.github.strengthened.keycloakmcp.docs.DocsTags.Tag;
 import io.github.strengthened.keycloakmcp.model.DocPage;
 import io.github.strengthened.keycloakmcp.model.DocTopics;
 import io.github.strengthened.keycloakmcp.model.ReleaseNotes;
+import io.github.strengthened.keycloakmcp.model.ServerVersion;
 import io.github.strengthened.keycloakmcp.service.RealmService;
 import io.quarkiverse.mcp.server.ToolCallException;
 
@@ -80,16 +81,35 @@ public class DocsService {
     public DocPage doc(String path, String version, int offset) {
         Tag tag = tag(version);
         DocsIndex index = index(tag.tag());
-        if (path.contains("..") || path.startsWith("/") || path.matches(".*[?#%].*") || !index.contains(path)) {
-            throw new ToolCallException("No doc " + path + " in Keycloak " + tag.tag() + "; use listDocs to find one");
-        }
-        String content = file(tag.tag(), path);
+        String content = checkedFile(tag, index, path);
         // shortcut: offsets count UTF-16 chars, so a page may split a surrogate pair; upgrade if docs gain emoji
         int start = Math.min(offset, content.length());
         int end = Math.min(start + PAGE, content.length());
         return new DocPage(tag.version(), tag.tag(), tag.exactMatch(), path, DocsIndex.title(path, content),
                 SOURCE + tag.tag() + "/docs/" + path, index.includes(path, content), content.substring(start, end),
                 end < content.length() ? end : null);
+    }
+
+    /** The whole file of an index path at the connected version's tag, with the checks of {@link #doc}. */
+    public String topic(String path) {
+        Tag tag = tag(null);
+        return checkedFile(tag, index(tag.tag()), path);
+    }
+
+    /** A doc path that is not in the tag's index, or that could leave {@code docs/}. */
+    public static class UnknownDoc extends ToolCallException {
+        private static final long serialVersionUID = 1L;
+
+        UnknownDoc(String path, String tag) {
+            super("No doc " + path + " in Keycloak " + tag + "; use listDocs to find one");
+        }
+    }
+
+    private String checkedFile(Tag tag, DocsIndex index, String path) {
+        if (path.contains("..") || path.startsWith("/") || path.matches(".*[?#%].*") || !index.contains(path)) {
+            throw new UnknownDoc(path, tag.tag());
+        }
+        return file(tag.tag(), path);
     }
 
     /**
@@ -109,8 +129,13 @@ public class DocsService {
         return new ReleaseNotes(tag.version(), tag.tag(), tag.exactMatch(), notes);
     }
 
-    /** The docs tag of {@code version}, or empty when docs are off or the tag can't be resolved. */
-    public Optional<Tag> tagFor(String version) {
+    /** {@code version} with its docs tag, which is null when docs are off or the tag can't be resolved. */
+    public ServerVersion serverVersion(String version) {
+        return tagFor(version).map(tag -> new ServerVersion(version, tag.tag(), tag.exactMatch()))
+                .orElse(new ServerVersion(version, null, null));
+    }
+
+    private Optional<Tag> tagFor(String version) {
         if (!config.enabled()) {
             return Optional.empty();
         }
