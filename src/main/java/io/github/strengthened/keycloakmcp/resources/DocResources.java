@@ -3,7 +3,9 @@ package io.github.strengthened.keycloakmcp.resources;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 
 import jakarta.inject.Inject;
@@ -61,16 +63,21 @@ public class DocResources {
                 path);
     }
 
-    /** The encoded paths whose decoded form starts with {@code prefix}, typed decoded or encoded; at most 50. */
-    static CompletionResponse complete(List<String> paths, String prefix) {
-        String typed;
+    /**
+     * The encoded paths whose decoded form holds {@code typed} (decoded or encoded, ignoring case), those starting with
+     * it first; at most 50. Claude Code's @ menu sends whatever follows the template prefix, often a word.
+     */
+    static CompletionResponse complete(List<String> paths, String typed) {
+        String text;
         try {
-            typed = decode(prefix);
+            text = decode(typed);
         } catch (IllegalArgumentException e) {
-            typed = prefix; // a half-typed escape such as %2
+            text = typed; // a half-typed escape such as %2
         }
-        String start = typed;
-        List<String> matches = paths.stream().filter(path -> path.startsWith(start)).toList();
+        String word = text.toLowerCase(Locale.ROOT);
+        List<String> matches = paths.stream().filter(path -> path.toLowerCase(Locale.ROOT).contains(word))
+                .sorted(Comparator.comparing((String path) -> !path.toLowerCase(Locale.ROOT).startsWith(word)))
+                .toList();
         List<String> values = matches.stream().limit(COMPLETIONS).map(DocResources::encode).toList();
         return new CompletionResponse(values, matches.size(), matches.size() > COMPLETIONS);
     }
