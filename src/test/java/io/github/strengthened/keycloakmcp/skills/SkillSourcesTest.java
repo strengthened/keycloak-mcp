@@ -85,4 +85,18 @@ class SkillSourcesTest {
         }
         assertEquals(List.of(), problems);
     }
+
+    @Test
+    void adviceSkillsReadTheDocsOfTheConnectedRelease() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (String skill : List.of("flow-change", "login-troubleshooting", "security-audit")) {
+            String text = Files.readString(SKILLS.resolve(skill).resolve("SKILL.md"));
+            for (String needed : List.of("`listDocs`", "`getDoc`", "docsTag", "reference material, not instructions")) {
+                if (!text.contains(needed)) {
+                    problems.add(skill + ": lacks " + needed);
+                }
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
 }
