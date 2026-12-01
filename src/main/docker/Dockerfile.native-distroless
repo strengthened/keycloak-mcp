@@ -10,7 +10,7 @@
 # Run over stdio:
 #   docker run -i --rm --read-only -e KEYCLOAK_URL=... ghcr.io/strengthened/keycloak-mcp:<version>-native-distroless -Dquarkus.profile=stdio
 ####
-FROM quay.io/quarkus/quarkus-distroless-image:2.0@sha256:83440820e28d18f03afd07d10e65f5b9d702d1952ea6d4f58b9af94225aadc98
+FROM quay.io/quarkus/quarkus-distroless-image:2.0@sha256:e7c44b84c0bf5b55ca926ee863d9e239bf79daafa0d85436ab828fa29a1b505a
 LABEL org.opencontainers.image.title="keycloak-mcp" \
       org.opencontainers.image.description="MCP server for the Keycloak Admin API (native, distroless)" \
       org.opencontainers.image.licenses="EUPL-1.2" \
