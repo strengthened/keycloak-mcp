@@ -32,6 +32,7 @@ networkPolicy:
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: monitoring
+  # DNS, and 443 for Keycloak and the docs (api.github.com, raw.githubusercontent.com, a mirror or the proxy)
   egress:
     - ports:
         - port: 53
@@ -39,6 +40,12 @@ networkPolicy:
     - ports:
         - port: 443
           protocol: TCP
+docs:
+  enabled: true
+  apiUrl: https://git.example.com/api/v3/repos/keycloak/keycloak
+  rawUrl: https://git.example.com/raw/keycloak/keycloak
+  proxy: proxy.example.com:3128
+  noProxy: .example.com,localhost
 autoscaling:
   enabled: true
 tracing:

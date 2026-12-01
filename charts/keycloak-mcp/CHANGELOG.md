@@ -8,6 +8,14 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+### Added
+
+- `docs.enabled`, `docs.apiUrl`, `docs.rawUrl`, `docs.proxy` and `docs.noProxy` set `MCP_DOCS_ENABLED`,
+  `MCP_DOCS_API_URL`, `MCP_DOCS_RAW_URL`, `MCP_DOCS_PROXY` and `MCP_DOCS_NO_PROXY` for the doc tools; each renders
+  only when set, and `MCP_DOCS_ENABLED` only when `docs.enabled` is false. They need a server with the doc tools.
+- With `networkPolicy.egress` set, the rules must also allow port 443 to `api.github.com` and
+  `raw.githubusercontent.com`, the docs mirror or the proxy, unless `docs.enabled` is false.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

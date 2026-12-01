@@ -42,7 +42,11 @@ every value with its comment.
 `oidc.url`, `oidc.audience`, `oidc.clientId`, `oidc.role` and `oidc.scope` set the `MCP_OIDC_*` variables of
 [HTTP authentication](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md#http-authentication);
 when empty, the server defaults apply. `corsOrigins`, `confirmMode` and `clientSecretsEnabled` set
-`MCP_CORS_ORIGINS`, `MCP_CONFIRM_MODE` and `MCP_CLIENT_SECRETS_ENABLED`. `extraEnv` and `extraEnvFrom` add anything
+`MCP_CORS_ORIGINS`, `MCP_CONFIRM_MODE` and `MCP_CLIENT_SECRETS_ENABLED`. `docs.enabled`, `docs.apiUrl`,
+`docs.rawUrl`, `docs.proxy` and `docs.noProxy` set the `MCP_DOCS_*` variables of the
+[doc tools](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md); `docs.enabled=false` turns
+them off and stops every call to GitHub. The chart has no value for a docs mirror's CA, so such a CA must already be in
+the image. `extraEnv` and `extraEnvFrom` add anything
 else. Rendering fails when `keycloakUrl` is empty or when neither or both secret options are set.
 
 ## The exchange client secret
@@ -88,7 +92,8 @@ Prometheus instance's monitor selector matches) apply to either kind. Both kinds
 `networkPolicy.enabled=true` limits port `http` to the peers in `networkPolicy.ingressFrom` (every source when empty)
 and port 9000 to the peers in `networkPolicy.metricsFrom` (none when empty); the kubelet's probes still pass, since
 NetworkPolicy always allows traffic from the pod's node. With `networkPolicy.egress` set it also limits egress; the
-rules must then allow DNS and Keycloak.
+rules must then allow DNS and Keycloak, and port 443 to `api.github.com` and `raw.githubusercontent.com` (or the
+docs mirror or proxy) unless `docs.enabled` is false.
 
 ## Logs and traces
 

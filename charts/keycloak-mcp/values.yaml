@@ -57,6 +57,21 @@ confirmMode: ""
 # -- Enables the client secret tools, which return live credentials (MCP_CLIENT_SECRETS_ENABLED)
 clientSecretsEnabled: false
 
+# Keycloak documentation for the doc tools, read from GitHub (keycloak/keycloak) or a mirror. With networkPolicy.egress
+# set, allow port 443 to api.github.com and raw.githubusercontent.com, the mirror or the proxy, unless docs are off
+docs:
+  # -- Serves the doc tools, the docs resource and the review-upgrade prompt (MCP_DOCS_ENABLED); false stops every
+  # outbound docs call
+  enabled: true
+  # -- GitHub API URL of the keycloak/keycloak repository, or a mirror's (MCP_DOCS_API_URL); empty means api.github.com
+  apiUrl: ""
+  # -- Raw file URL of the repository, or a mirror's (MCP_DOCS_RAW_URL); empty means raw.githubusercontent.com
+  rawUrl: ""
+  # -- host:port of an HTTP proxy for the docs client only (MCP_DOCS_PROXY)
+  proxy: ""
+  # -- Comma-separated hosts, or .suffix entries, the docs client reaches without the proxy (MCP_DOCS_NO_PROXY)
+  noProxy: ""
+
 logs:
   # -- Console log format (MCP_LOG_FORMAT): json for a log store, text for people; empty means text
   format: json
@@ -165,7 +180,8 @@ networkPolicy:
   # -- Peers allowed to reach port management (metrics and health, no auth), e.g. the Prometheus namespace; empty
   # allows nothing beyond the kubelet's probes
   metricsFrom: []
-  # -- Egress rules; empty leaves egress open. When set, allow DNS and Keycloak.
+  # -- Egress rules; empty leaves egress open. When set, allow DNS and Keycloak, and port 443 to api.github.com and
+  # raw.githubusercontent.com (or the docs mirror or proxy) unless docs.enabled is false.
   egress: []
 
 # HorizontalPodAutoscaler on CPU; like any replicaCount above 1, it needs sessions pinned to pods

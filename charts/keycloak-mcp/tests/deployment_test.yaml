@@ -142,6 +142,50 @@ tests:
             - name: MCP_LOG_FORMAT
               value: json
 
+  - it: maps the docs values to env vars
+    set:
+      docs.enabled: false
+      docs.apiUrl: https://git.example.com/api/v3/repos/keycloak/keycloak
+      docs.rawUrl: https://git.example.com/raw/keycloak/keycloak
+      docs.proxy: proxy.example.com:3128
+      docs.noProxy: .example.com,localhost
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_ENABLED
+            value: "false"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_API_URL
+            value: https://git.example.com/api/v3/repos/keycloak/keycloak
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_RAW_URL
+            value: https://git.example.com/raw/keycloak/keycloak
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_PROXY
+            value: proxy.example.com:3128
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_NO_PROXY
+            value: .example.com,localhost
+
+  - it: leaves MCP_DOCS_ENABLED to the server default when docs are on
+    set:
+      docs.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_ENABLED
+            value: "true"
+
   - it: sets the log format
     set:
       logs.format: text

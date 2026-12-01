@@ -114,6 +114,29 @@
     "clientSecretsEnabled": {
       "type": "boolean"
     },
+    "docs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "apiUrl": {
+          "type": "string",
+          "pattern": "^(https?://.+)?$"
+        },
+        "rawUrl": {
+          "type": "string",
+          "pattern": "^(https?://.+)?$"
+        },
+        "proxy": {
+          "type": "string"
+        },
+        "noProxy": {
+          "type": "string"
+        }
+      }
+    },
     "logs": {
       "type": "object",
       "additionalProperties": false,

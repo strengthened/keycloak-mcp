@@ -30,6 +30,20 @@ tests:
       - failedTemplate:
           errorPattern: metrics/monitor/kind
 
+  - it: rejects a non-boolean docs.enabled
+    set:
+      docs.enabled: "no"
+    asserts:
+      - failedTemplate:
+          errorPattern: docs/enabled
+
+  - it: rejects an unknown docs value
+    set:
+      docs.tlsConfiguration: corp
+    asserts:
+      - failedTemplate:
+          errorPattern: tlsConfiguration
+
   - it: rejects a keycloakUrl without a scheme
     set:
       keycloakUrl: keycloak.example.com
