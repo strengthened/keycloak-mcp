@@ -20,6 +20,7 @@ unknown realm fails with "Realm X not found".
 
 The docs template takes a [`listDocs`](tools.md#keycloak-documentation) path with each `/` written as `%2F`, for
 example `@keycloak:keycloak://docs/guides%2Fserver%2Fhostname.adoc`. The server completes the path for clients that
-ask, from the start of the path written either way, and offers at most 50 matches. A path outside the release's index
+ask: in Claude Code, type `@keycloak:keycloak://docs/` and then any part of the path, such as `hostname`. It offers at
+most 50 paths that contain the typed text, ignoring case, those starting with it first. A path outside the release's index
 fails with "No doc X in Keycloak T; use listDocs to find one"; when GitHub cannot be reached the read fails with the
 reason. With `MCP_DOCS_ENABLED=false` the template is gone, and `keycloak://server/version` has no `docsTag`.

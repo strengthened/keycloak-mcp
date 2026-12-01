@@ -110,6 +110,17 @@ class DocResourcesTest {
     }
 
     @Test
+    void completionMatchesAnywhereInThePathWithPrefixMatchesFirst() {
+        List<String> paths = List.of("documentation/server_admin/topics/hostname-notes.adoc", "guides/server/hostname.adoc",
+                "hostname/intro.adoc", "guides/server/proxy.adoc");
+
+        assertEquals(List.of("hostname%2Fintro.adoc", "documentation%2Fserver_admin%2Ftopics%2Fhostname-notes.adoc",
+                "guides%2Fserver%2Fhostname.adoc"), DocResources.complete(paths, "HostName").values());
+        assertEquals(List.of("guides%2Fserver%2Fhostname.adoc"),
+                DocResources.complete(paths, "server%2Fhostname").values());
+    }
+
+    @Test
     void completionStopsAtFifty() {
         List<String> paths = IntStream.range(0, 60).mapToObj(i -> "guides/server/t" + i + ".adoc").toList();
 
