@@ -21,6 +21,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.github.strengthened.keycloakmcp.McpClients;
+import io.github.strengthened.keycloakmcp.docs.DocsService;
+import io.github.strengthened.keycloakmcp.docs.FakeGitHub;
+import io.github.strengthened.keycloakmcp.docs.InjectFakeGitHub;
 import io.quarkiverse.mcp.server.ToolResponse;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
 import io.quarkus.test.junit.QuarkusTest;
@@ -30,6 +33,10 @@ class RealmToolsTest {
 
     @Inject
     Keycloak keycloak;
+    @Inject
+    DocsService docs;
+    @InjectFakeGitHub
+    FakeGitHub github;
 
     boolean realmExists(String name) {
         return keycloak.realms().findAll().stream().anyMatch(realm -> realm.getRealm().equals(name));
@@ -196,9 +203,28 @@ class RealmToolsTest {
         client.when()
                 .toolsCall("getServerVersion", Map.of(), response -> {
                     assertFalse(response.isError(), text(response));
-                    assertEquals("{\"version\":\"26.8.2\"}", text(response));
+                    assertEquals("{\"version\":\"26.8.2\",\"docsTag\":\"26.8.2\",\"exactMatch\":true}", text(response));
                 })
                 .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void getServerVersionWithoutDocs() {
+        McpStreamableTestClient client = McpClients.connected();
+        docs.clearCaches();
+        github.stop();
+        try {
+            client.when()
+                    .toolsCall("getServerVersion", Map.of(), response -> {
+                        assertFalse(response.isError(), text(response));
+                        assertEquals("{\"version\":\"26.8.2\",\"docsTag\":null,\"exactMatch\":null}", text(response));
+                    })
+                    .thenAssertResults();
+        } finally {
+            github.restart();
+        }
 
         client.disconnect();
     }

@@ -15,7 +15,6 @@ import org.keycloak.representations.userprofile.config.UPConfig.UnmanagedAttribu
 
 import io.github.strengthened.keycloakmcp.model.RealmDetail;
 import io.github.strengthened.keycloakmcp.model.RealmSummary;
-import io.github.strengthened.keycloakmcp.model.ServerVersion;
 
 @Singleton
 public class RealmService {
@@ -46,8 +45,9 @@ public class RealmService {
         });
     }
 
-    public ServerVersion version() {
-        return KeycloakErrors.call(() -> new ServerVersion(keycloak.serverInfo().getInfo().getSystemInfo().getVersion()));
+    /** The Keycloak server's version, such as {@code 26.8.2}. */
+    public String version() {
+        return KeycloakErrors.call(() -> keycloak.serverInfo().getInfo().getSystemInfo().getVersion());
     }
 
     /** Realm names starting with {@code prefix}, sorted. */

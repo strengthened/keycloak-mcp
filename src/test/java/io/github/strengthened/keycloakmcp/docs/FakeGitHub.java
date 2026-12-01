@@ -38,7 +38,8 @@ import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
  * with GitHub's rate-limit headers, stall, or stop. It also listens on HTTPS with a certificate for {@code localhost}
  * from a test CA that {@code keytool} makes in {@code target/fake-github/}, and acts as a plain HTTP proxy: an
  * absolute-form request is answered from its path and recorded with its full URI. It is a global test resource, so
- * the app starts once for every test class; its {@code fake-github.*} properties feed the {@code %test} docs URLs.
+ * the app starts once for every test class; its {@code fake-github.*} properties feed the {@code %test} docs URLs,
+ * and it fills in the test's {@link InjectFakeGitHub} fields.
  */
 @QuarkusTestResource(FakeGitHub.class)
 public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
@@ -68,6 +69,11 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
         httpsPort = httpsServer.getAddress().getPort();
         return Map.of("fake-github.url", "http://localhost:" + port, "fake-github.https-url", httpsUrl(),
                 "fake-github.port", String.valueOf(port), "fake-github.ca", caPem().toAbsolutePath().toString());
+    }
+
+    @Override
+    public void inject(TestInjector injector) {
+        injector.injectIntoFields(this, new TestInjector.Annotated(InjectFakeGitHub.class));
     }
 
     @Override

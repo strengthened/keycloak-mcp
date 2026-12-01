@@ -76,6 +76,13 @@ public class DocsTags {
         return new Tag(version, minor.prefix() + chosen, exact);
     }
 
+    /** Forgets every cached tag list. */
+    void clear() {
+        synchronized (cache) {
+            cache.clear();
+        }
+    }
+
     private List<Integer> patches(Minor minor) {
         synchronized (cache) {
             Patches cached = cache.get(minor);
