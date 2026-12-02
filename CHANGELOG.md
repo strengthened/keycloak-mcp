@@ -6,6 +6,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
 ### Added
 
 - `listDocs`, `getDoc` and `getReleaseNotes` read the Keycloak documentation (the AsciiDoc sources on GitHub) of the
@@ -19,6 +21,11 @@ All notable changes to keycloak-mcp are listed here. The format follows
 - `MCP_DOCS_ENABLED` (default `true`), `MCP_DOCS_API_URL` and `MCP_DOCS_RAW_URL` for a mirror,
   `MCP_DOCS_TLS_CONFIGURATION`, `MCP_DOCS_PROXY` and `MCP_DOCS_NO_PROXY` for the docs client, and the request timer
   `keycloak.mcp.docs.requests`.
+
+### Changed
+
+- Quarkus 3.40.1.2 (was 3.40.1) and Guava 33.8.0-jre (was 33.7.2-jre); the base image
+  `quarkus-distroless-image:2.0` moves to a newer digest.
 
 ## [0.4.0] - 2026-11-30
 
@@ -104,7 +111,8 @@ Withdrawn on 2026-11-28. This release served as a release candidate: its GitHub 
 - Release assets: the JVM application `keycloak-mcp-0.1.0.zip` (Java 25), the native binaries
   `keycloak-mcp-0.1.0-linux-amd64` and `keycloak-mcp-0.1.0-linux-arm64`, and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.4.0
 [0.3.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.2.0
