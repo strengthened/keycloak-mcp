@@ -3,6 +3,8 @@
 Contributions are welcome. By contributing, you agree that your contribution is licensed under the
 [European Union Public Licence v. 1.2](LICENSE), the licence of this project.
 
+Everyone who takes part in the project follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Developer Certificate of Origin
 
 Every commit must carry a `Signed-off-by` line. With it, you certify that you wrote the change or otherwise have the
