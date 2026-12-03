@@ -5,15 +5,22 @@ Write tools refuse the `master` realm, because it holds the Keycloak administrat
 `searchUsers` and `getGroupMembers` page with `first` and `max` (1 to 500, default 50); `getRealmRole` pages the role's
 users and groups the same way.
 
+Every tool has a title and MCP behavior hints, which a client can use to decide which calls to ask you about. The
+Effect column shows them: read-only tools change nothing, additive tools only add (a new user, a group membership),
+and destructive tools change or remove what exists. Calling a tool again with the same arguments changes nothing
+more, except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `addClientScopeMapper`,
+`addIdentityProviderMapper`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`, `regenerateClientSecret`,
+`logoutUser` and `logoutRealm`. Only the [documentation tools](#keycloak-documentation) reach outside Keycloak.
+
 ## Realms
 
-| Tool | Example prompt |
-|---|---|
-| `listRealms` | "Which realms exist?" |
-| `getRealm` | "Show the token lifespans of realm acme." "Does acme lock accounts after failed sign-ins?" "Are refresh tokens revoked after use in acme?" |
-| `getServerVersion` | "Which Keycloak version is running?" |
-| `createRealm`† | "Create a realm called staging with display name Staging." |
-| `deleteRealm`† | "Delete the realm staging." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listRealms` | read-only | "Which realms exist?" |
+| `getRealm` | read-only | "Show the token lifespans of realm acme." "Does acme lock accounts after failed sign-ins?" "Are refresh tokens revoked after use in acme?" |
+| `getServerVersion` | read-only | "Which Keycloak version is running?" |
+| `createRealm`† | additive | "Create a realm called staging with display name Staging." |
+| `deleteRealm`† | destructive | "Delete the realm staging." |
 
 `getRealm` and the [realm resource](resources.md) show the password policy as Keycloak's raw string, such as
 `length(12) and notUsername`, or `null` when the realm has none. The `bruteForce` block shows whether brute-force
@@ -26,27 +33,27 @@ changes these settings.
 
 ## Users
 
-| Tool | Example prompt |
-|---|---|
-| `searchUsers` | "List users in realm acme whose email ends with @corp.com." |
-| `getUser` | "Show the attributes of user jdoe in realm acme." |
-| `getUserGroups` | "Which groups is asmith in, in realm acme?" |
-| `getUserRoles` | "Which roles does jdoe have in realm acme?" |
-| `createUser` | "Create user cgreen in realm acme with email `cgreen@corp.com`." |
-| `updateUser` | "Disable user bwhite in realm acme." |
-| `resetPassword` | "Give jdoe in realm acme a temporary password." |
-| `deleteUser`† | "Delete user cgreen from realm acme." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `searchUsers` | read-only | "List users in realm acme whose email ends with @corp.com." |
+| `getUser` | read-only | "Show the attributes of user jdoe in realm acme." |
+| `getUserGroups` | read-only | "Which groups is asmith in, in realm acme?" |
+| `getUserRoles` | read-only | "Which roles does jdoe have in realm acme?" |
+| `createUser` | additive | "Create user cgreen in realm acme with email `cgreen@corp.com`." |
+| `updateUser` | destructive | "Disable user bwhite in realm acme." |
+| `resetPassword` | destructive | "Give jdoe in realm acme a temporary password." |
+| `deleteUser`† | destructive | "Delete user cgreen from realm acme." |
 
 ## Clients
 
-| Tool | Example prompt |
-|---|---|
-| `listClients` | "List the clients of realm acme." |
-| `getClient` | "Show the redirect URIs of client acme-web in realm acme." "Does acme-web allow the implicit flow or full scope?" |
-| `getServiceAccount` | "Which roles and groups does the service account of reports-service have in realm acme?" |
-| `createClient` | "Create a confidential client billing-api in realm acme with service accounts enabled." |
-| `updateClient` | "Add `https://app.acme.test/*` to the redirect URIs of acme-web in realm acme." |
-| `deleteClient`† | "Delete the client billing-api from realm acme." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listClients` | read-only | "List the clients of realm acme." |
+| `getClient` | read-only | "Show the redirect URIs of client acme-web in realm acme." "Does acme-web allow the implicit flow or full scope?" |
+| `getServiceAccount` | read-only | "Which roles and groups does the service account of reports-service have in realm acme?" |
+| `createClient` | additive | "Create a confidential client billing-api in realm acme with service accounts enabled." |
+| `updateClient` | destructive | "Add `https://app.acme.test/*` to the redirect URIs of acme-web in realm acme." |
+| `deleteClient`† | destructive | "Delete the client billing-api from realm acme." |
 
 ## Client secrets
 
@@ -54,10 +61,10 @@ These tools exist only when the server runs with `MCP_CLIENT_SECRETS_ENABLED=tru
 [Client secrets](configuration.md#client-secrets) under Configuration). Both refuse `master` and public or bearer-only
 clients.
 
-| Tool | Example prompt |
-|---|---|
-| `getClientSecret`† | "What is the secret of reports-service in realm acme?" |
-| `regenerateClientSecret`† | "The billing-api secret leaked in realm acme; rotate it." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `getClientSecret`† | read-only | "What is the secret of reports-service in realm acme?" |
+| `regenerateClientSecret`† | destructive | "The billing-api secret leaked in realm acme; rotate it." |
 
 ## Client scopes
 
@@ -66,19 +73,19 @@ scopes only and refuse a SAML scope. `deleteClientScope` refuses the scopes Keyc
 `roles` and `profile`, because deleting one changes every token in the realm. Those scopes can still be updated and
 assigned.
 
-| Tool | Example prompt |
-|---|---|
-| `listClientScopes` | "Which client scopes does realm acme have, and which ones does every new client get?" |
-| `getClientScope` | "Why is email_verified missing from the ID token in realm acme?" (shows each mapper's config) |
-| `getClientClientScopes` | "Why doesn't reports-service get the roles claim in realm acme?" |
-| `createClientScope` | "Create a client scope billing:read in acme, shown on the consent screen as 'Read your invoices'." |
-| `updateClientScope` | "Stop listing billing:read in the token's scope claim in realm acme." |
-| `deleteClientScope`† | "Delete the client scope billing:read from realm acme." |
-| `addClientScopeToClient` | "Add billing:read to client acme-web as an optional scope in realm acme." |
-| `removeClientScopeFromClient` | "Remove billing:read from client acme-web in realm acme." |
-| `setRealmDefaultClientScope`† | "Make billing:read a default scope for every new client in acme." |
-| `addClientScopeRole` | "Limit the billing:read scope to the realm role viewer in acme." |
-| `removeClientScopeRole` | "Remove the viewer role from the billing:read scope in acme." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listClientScopes` | read-only | "Which client scopes does realm acme have, and which ones does every new client get?" |
+| `getClientScope` | read-only | "Why is email_verified missing from the ID token in realm acme?" (shows each mapper's config) |
+| `getClientClientScopes` | read-only | "Why doesn't reports-service get the roles claim in realm acme?" |
+| `createClientScope` | additive | "Create a client scope billing:read in acme, shown on the consent screen as 'Read your invoices'." |
+| `updateClientScope` | destructive | "Stop listing billing:read in the token's scope claim in realm acme." |
+| `deleteClientScope`† | destructive | "Delete the client scope billing:read from realm acme." |
+| `addClientScopeToClient` | additive | "Add billing:read to client acme-web as an optional scope in realm acme." |
+| `removeClientScopeFromClient` | destructive | "Remove billing:read from client acme-web in realm acme." |
+| `setRealmDefaultClientScope`† | destructive | "Make billing:read a default scope for every new client in acme." |
+| `addClientScopeRole` | additive | "Limit the billing:read scope to the realm role viewer in acme." |
+| `removeClientScopeRole` | destructive | "Remove the viewer role from the billing:read scope in acme." |
 
 ## Client scope mappers
 
@@ -87,12 +94,12 @@ OpenID Connect scopes only, built-in scopes included. Before a write, the tools 
 supplied config key against the types the server reports, and refuse an unknown one with the valid keys. A new mapper
 must have every key its type marks required. Updates change only the supplied keys.
 
-| Tool | Example prompt |
-|---|---|
-| `listProtocolMapperTypes` | "Which mapper types can I use, and what config does a hardcoded claim need?" |
-| `addClientScopeMapper` | "Add a claim tenant with value acme to the access token of clients that use billing:read in acme." |
-| `updateClientScopeMapper` | "Stop putting the client roles of the roles scope into the userinfo response in realm acme." |
-| `deleteClientScopeMapper`† | "Remove the tenant claim from billing:read in realm acme." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listProtocolMapperTypes` | read-only | "Which mapper types can I use, and what config does a hardcoded claim need?" |
+| `addClientScopeMapper` | additive | "Add a claim tenant with value acme to the access token of clients that use billing:read in acme." |
+| `updateClientScopeMapper` | destructive | "Stop putting the client roles of the roles scope into the userinfo response in realm acme." |
+| `deleteClientScopeMapper`† | destructive | "Remove the tenant claim from billing:read in realm acme." |
 
 ## Identity providers
 
@@ -107,15 +114,15 @@ keeps the stored one, unless it changes where the secret is sent (`tokenUrl`, `t
 `baseUrl` or `clientAuthMethod`). Keycloak then refuses with "Client secret must be re-entered ...", and the update must
 supply `clientSecret` again.
 
-| Tool | Example prompt |
-|---|---|
-| `listIdentityProviderTypes` | "Which identity provider types does this Keycloak support?" |
-| `listIdentityProviders` | "Which identity providers does acme have, and which are disabled?" |
-| `getIdentityProvider` | "Why do users who sign in through corporate-oidc skip the review profile page in acme?" |
-| `createIdentityProvider` | "Add a Google sign-in to acme with client id X and secret Y." |
-| `updateIdentityProvider` | "Point corporate-oidc in acme at the authorization URL `https://idp.corp/v2/auth`." |
-| `updateIdentityProvider`† (disable) | "Turn off the github provider in realm acme." |
-| `deleteIdentityProvider`† | "Remove the old-saml provider from realm acme." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listIdentityProviderTypes` | read-only | "Which identity provider types does this Keycloak support?" |
+| `listIdentityProviders` | read-only | "Which identity providers does acme have, and which are disabled?" |
+| `getIdentityProvider` | read-only | "Why do users who sign in through corporate-oidc skip the review profile page in acme?" |
+| `createIdentityProvider` | additive | "Add a Google sign-in to acme with client id X and secret Y." |
+| `updateIdentityProvider` | destructive | "Point corporate-oidc in acme at the authorization URL `https://idp.corp/v2/auth`." |
+| `updateIdentityProvider`† (disable) | destructive | "Turn off the github provider in realm acme." |
+| `deleteIdentityProvider`† | destructive | "Remove the old-saml provider from realm acme." |
 
 `getIdentityProvider` also lists the provider's mappers, described next.
 
@@ -136,12 +143,12 @@ The sync mode decides on which sign-ins a mapper applies. It is the `syncMode` p
 | `FORCE` | Applies on every sign-in, and overwrites what the user or an admin changed in between |
 | `LEGACY` | Keycloak's earlier behavior; a mapper without a stored sync mode runs as `LEGACY` |
 
-| Tool | Example prompt |
-|---|---|
-| `listIdentityProviderMapperTypes` | "Which mapper types can corporate-oidc use, and what config does a claim to attribute mapper need?" |
-| `addIdentityProviderMapper` | "Copy the department claim from corporate-oidc into the user attribute department in acme." |
-| `updateIdentityProviderMapper` | "Make the email mapper of corporate-oidc in acme apply on every sign-in." |
-| `deleteIdentityProviderMapper`† | "Remove the old group mapper from corporate-oidc in realm acme." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listIdentityProviderMapperTypes` | read-only | "Which mapper types can corporate-oidc use, and what config does a claim to attribute mapper need?" |
+| `addIdentityProviderMapper` | additive | "Copy the department claim from corporate-oidc into the user attribute department in acme." |
+| `updateIdentityProviderMapper` | destructive | "Make the email mapper of corporate-oidc in acme apply on every sign-in." |
+| `deleteIdentityProviderMapper`† | destructive | "Remove the old group mapper from corporate-oidc in realm acme." |
 
 ## Authentication flows
 
@@ -165,23 +172,23 @@ type does not declare, a config on a step that takes none, an execution id from 
 first or last step. A flow in use cannot be deleted; the refusal names what uses it. A bind needs a top-level flow of
 the right type: `CLIENT_AUTHENTICATION` takes a `client-flow`, every other slot and client override a `basic-flow`.
 
-| Tool | Example prompt |
-|---|---|
-| `listAuthenticationFlows` | "Which flows does acme have, and which one runs for browser sign-in?" |
-| `getAuthenticationFlow` | "Does acme's browser sign-in ask for OTP?" |
-| `listAuthenticatorTypes` | "Which config does the Identity Provider Redirector step take?" |
-| `createAuthenticationFlow` | "Create an empty flow kiosk-login in acme." |
-| `copyAuthenticationFlow` | "Copy acme's browser flow to browser-otp." |
-| `addFlowExecution` | "Add an OTP step at the end of browser-otp's forms sub-flow." |
-| `addFlowSubFlow` | "Add a sub-flow step-up to kiosk-login." |
-| `updateFlowExecution` | "Make OTP required in browser-otp." |
-| `moveFlowExecution` | "Run Kerberos before Cookie in browser-otp." |
-| `deleteFlowExecution`† | "Remove the WebAuthn step from browser-otp." |
-| `setExecutionConfig` | "Send browser-otp's users straight to corporate-oidc." |
-| `deleteExecutionConfig`† | "Remove the redirector config from browser-otp." |
-| `bindRealmFlow`† | "Use browser-otp for browser sign-in in acme." |
-| `setClientFlowOverride`† | "Let the kiosk client sign in with kiosk-login." |
-| `deleteAuthenticationFlow`† | "Delete the old browser-2fa-test flow from acme." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listAuthenticationFlows` | read-only | "Which flows does acme have, and which one runs for browser sign-in?" |
+| `getAuthenticationFlow` | read-only | "Does acme's browser sign-in ask for OTP?" |
+| `listAuthenticatorTypes` | read-only | "Which config does the Identity Provider Redirector step take?" |
+| `createAuthenticationFlow` | additive | "Create an empty flow kiosk-login in acme." |
+| `copyAuthenticationFlow` | additive | "Copy acme's browser flow to browser-otp." |
+| `addFlowExecution` | additive | "Add an OTP step at the end of browser-otp's forms sub-flow." |
+| `addFlowSubFlow` | additive | "Add a sub-flow step-up to kiosk-login." |
+| `updateFlowExecution` | destructive | "Make OTP required in browser-otp." |
+| `moveFlowExecution` | destructive | "Run Kerberos before Cookie in browser-otp." |
+| `deleteFlowExecution`† | destructive | "Remove the WebAuthn step from browser-otp." |
+| `setExecutionConfig` | destructive | "Send browser-otp's users straight to corporate-oidc." |
+| `deleteExecutionConfig`† | destructive | "Remove the redirector config from browser-otp." |
+| `bindRealmFlow`† | destructive | "Use browser-otp for browser sign-in in acme." |
+| `setClientFlowOverride`† | destructive | "Let the kiosk client sign in with kiosk-login." |
+| `deleteAuthenticationFlow`† | destructive | "Delete the old browser-2fa-test flow from acme." |
 
 ## Required actions
 
@@ -201,15 +208,15 @@ Keycloak replaces a whole required action, or a whole config, on every update, a
 know without an error. The tools send the stored values back with your change, refuse undeclared config keys, and
 refuse a move past the first or last action.
 
-| Tool | Example prompt |
-|---|---|
-| `listRequiredActions` | "Is OTP setup enabled in acme, and do new users have to do it?" |
-| `getRequiredAction` | "Which config does UPDATE_PASSWORD take in acme?" |
-| `updateRequiredAction` | "Turn on Update Email in acme." |
-| `updateRequiredAction`† (disable or default) | "Make every new acme user set up OTP." |
-| `moveRequiredAction` | "Ask for email verification before profile update in acme." |
-| `setRequiredActionConfig` | "Require re-authentication after 5 minutes before a password change in acme." |
-| `deleteRequiredActionConfig` | "Reset the UPDATE_PASSWORD config in acme to its defaults." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listRequiredActions` | read-only | "Is OTP setup enabled in acme, and do new users have to do it?" |
+| `getRequiredAction` | read-only | "Which config does UPDATE_PASSWORD take in acme?" |
+| `updateRequiredAction` | destructive | "Turn on Update Email in acme." |
+| `updateRequiredAction`† (disable or default) | destructive | "Make every new acme user set up OTP." |
+| `moveRequiredAction` | destructive | "Ask for email verification before profile update in acme." |
+| `setRequiredActionConfig` | destructive | "Require re-authentication after 5 minutes before a password change in acme." |
+| `deleteRequiredActionConfig` | destructive | "Reset the UPDATE_PASSWORD config in acme to its defaults." |
 
 ## Sessions
 
@@ -223,14 +230,14 @@ with the wrong value nothing ends, and the error says which value to use. `logou
 reject the tokens issued before the logout. Keycloak's own user logout leaves offline sessions listed with tokens that
 no longer work, so `logoutUser` deletes them too.
 
-| Tool | Example prompt |
-|---|---|
-| `listUserSessions` | "Where is jdoe signed in, in realm acme?" |
-| `listClientSessions` | "Who is using the portal client in acme right now?" |
-| `getSessionStats` | "How many sessions does each acme client have?" |
-| `deleteSession` | "End jdoe's session from 10.0.0.7 in acme." |
-| `logoutUser`† | "Sign jdoe out everywhere in acme." |
-| `logoutRealm`† | "Sign everyone out of realm staging." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listUserSessions` | read-only | "Where is jdoe signed in, in realm acme?" |
+| `listClientSessions` | read-only | "Who is using the portal client in acme right now?" |
+| `getSessionStats` | read-only | "How many sessions does each acme client have?" |
+| `deleteSession` | destructive | "End jdoe's session from 10.0.0.7 in acme." |
+| `logoutUser`† | destructive | "Sign jdoe out everywhere in acme." |
+| `logoutRealm`† | destructive | "Sign everyone out of realm staging." |
 
 ## Events
 
@@ -246,38 +253,38 @@ when you ask for it, and only while the realm records it.
 the change turns login or admin events off, or removes a listener. `clearEvents` deletes every stored event of one kind
 and always asks.
 
-| Tool | Example prompt |
-|---|---|
-| `getEventSettings` | "Which events does acme record?" |
-| `updateEventSettings` | "Record login and admin events in acme and keep login events for 7 days." |
-| `updateEventSettings`† (stop) | "Stop recording admin events in acme." |
-| `listEvents` | "Why can't jdoe sign in to acme? Show the recent sign-in errors." |
-| `listAdminEvents` | "Who changed the groups in acme this week, and what did they send?" |
-| `clearEvents`† | "Delete the login history of realm staging." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `getEventSettings` | read-only | "Which events does acme record?" |
+| `updateEventSettings` | destructive | "Record login and admin events in acme and keep login events for 7 days." |
+| `updateEventSettings`† (stop) | destructive | "Stop recording admin events in acme." |
+| `listEvents` | read-only | "Why can't jdoe sign in to acme? Show the recent sign-in errors." |
+| `listAdminEvents` | read-only | "Who changed the groups in acme this week, and what did they send?" |
+| `clearEvents`† | destructive | "Delete the login history of realm staging." |
 
 ## Roles
 
-| Tool | Example prompt |
-|---|---|
-| `listRealmRoles` | "List the realm roles of acme." |
-| `listClientRoles` | "Which roles does client reports-service define in realm acme?" |
-| `getRealmRole` | "Who holds the viewer role in acme, and which roles does default-roles-acme contain?" |
-| `createRealmRole` | "Create a realm role auditor in acme." |
-| `assignRealmRole` | "Give jdoe the editor role in realm acme." |
-| `unassignRealmRole` | "Remove the editor role from jdoe in realm acme." |
-| `deleteRealmRole`† | "Delete the realm role auditor from acme." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listRealmRoles` | read-only | "List the realm roles of acme." |
+| `listClientRoles` | read-only | "Which roles does client reports-service define in realm acme?" |
+| `getRealmRole` | read-only | "Who holds the viewer role in acme, and which roles does default-roles-acme contain?" |
+| `createRealmRole` | additive | "Create a realm role auditor in acme." |
+| `assignRealmRole` | additive | "Give jdoe the editor role in realm acme." |
+| `unassignRealmRole` | destructive | "Remove the editor role from jdoe in realm acme." |
+| `deleteRealmRole`† | destructive | "Delete the realm role auditor from acme." |
 
 ## Groups
 
-| Tool | Example prompt |
-|---|---|
-| `listGroups` | "Show the group tree of realm acme." |
-| `getGroup` | "Which roles does group /finance grant in realm acme?" |
-| `getGroupMembers` | "Who is in /finance/payables in realm acme?" |
-| `createGroup` | "Create a group audit under /finance in realm acme." |
-| `addUserToGroup` | "Add user jdoe to group finance in realm acme." |
-| `removeUserFromGroup` | "Remove jdoe from /finance in realm acme." |
-| `deleteGroup`† | "Delete the group /finance/audit in realm acme." |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listGroups` | read-only | "Show the group tree of realm acme." |
+| `getGroup` | read-only | "Which roles does group /finance grant in realm acme?" |
+| `getGroupMembers` | read-only | "Who is in /finance/payables in realm acme?" |
+| `createGroup` | additive | "Create a group audit under /finance in realm acme." |
+| `addUserToGroup` | additive | "Add user jdoe to group finance in realm acme." |
+| `removeUserFromGroup` | destructive | "Remove jdoe from /finance in realm acme." |
+| `deleteGroup`† | destructive | "Delete the group /finance/audit in realm acme." |
 
 ## Keycloak documentation
 
@@ -286,11 +293,11 @@ directory) at the release tag of the connected server, or of another version you
 runs with `MCP_DOCS_ENABLED=false`; see [Keycloak documentation](configuration.md#keycloak-documentation) under
 Configuration.
 
-| Tool | Example prompt |
-|---|---|
-| `listDocs` | "Which Keycloak docs cover authentication flows?" |
-| `getDoc` | "How do I add OTP to the browser flow, according to our Keycloak's docs?" |
-| `getReleaseNotes` | "What changed in our Keycloak release?" "What changed in 26.4?" |
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listDocs` | read-only | "Which Keycloak docs cover authentication flows?" |
+| `getDoc` | read-only | "How do I add OTP to the browser flow, according to our Keycloak's docs?" |
+| `getReleaseNotes` | read-only | "What changed in our Keycloak release?" "What changed in 26.4?" |
 
 Every answer names `version` (the one asked for, or the connected server's), `docsTag` (the release tag the docs come
 from) and `exactMatch` (false when the version has no tag of its own, so the newest tag of its minor serves it).
