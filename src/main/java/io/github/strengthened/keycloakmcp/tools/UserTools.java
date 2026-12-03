@@ -34,7 +34,7 @@ public class UserTools {
     @Inject
     Confirmation confirmation;
 
-    @Tool(description = "Search users in a realm. Returns at most `max` users starting at `first`. An empty search lists users.")
+    @Tool(title = "Search users", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Search users in a realm. Returns at most `max` users starting at `first`. An empty search lists users.")
     List<UserSummary> searchUsers(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Substring matched against username, email, first and last name. Use `j*` for prefix or `\"jdoe\"` for exact match", defaultValue = "") String search,
@@ -43,21 +43,21 @@ public class UserTools {
         return users.search(realm, search, first, max);
     }
 
-    @Tool(description = "Get a user's details, including attributes, enabled flag and required actions.")
+    @Tool(title = "Get user", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a user's details, including attributes, enabled flag and required actions.")
     UserDetail getUser(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId) {
         return users.get(realm, userId);
     }
 
-    @Tool(description = "List the groups a user belongs to directly, each with its full path such as /finance/payables.")
+    @Tool(title = "Get user groups", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the groups a user belongs to directly, each with its full path such as /finance/payables.")
     List<GroupSummary> getUserGroups(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId) {
         return users.groups(realm, userId);
     }
 
-    @Tool(description = "List the realm roles and client roles mapped directly to a user. Client roles are keyed by clientId.")
+    @Tool(title = "Get user roles", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the realm roles and client roles mapped directly to a user. Client roles are keyed by clientId.")
     RoleMappings getUserRoles(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId) {
@@ -65,7 +65,7 @@ public class UserTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Create a user. The user is enabled unless enabled=false. Returns the created user. Refused for the master realm.")
+    @Tool(title = "Create user", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Create a user. The user is enabled unless enabled=false. Returns the created user. Refused for the master realm.")
     UserDetail createUser(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Username, unique in the realm") @NotBlank String username,
@@ -78,7 +78,7 @@ public class UserTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Update a user. Only the supplied fields change; supplied attributes replace those keys and keep the others. Refused for the master realm.")
+    @Tool(title = "Update user", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update a user. Only the supplied fields change; supplied attributes replace those keys and keep the others. Refused for the master realm.")
     UserDetail updateUser(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
@@ -91,7 +91,7 @@ public class UserTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Set a user's password. Temporary by default, so the user must change it at next login. The password is never returned. Refused for the master realm.")
+    @Tool(title = "Reset password", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false), description = "Set a user's password. Temporary by default, so the user must change it at next login. The password is never returned. Refused for the master realm.")
     String resetPassword(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
@@ -108,7 +108,8 @@ public class UserTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete a user. Irreversible. " + Confirmation.ASKS + " Refused for the master realm.")
+    @Tool(title = "Delete user", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete a user. Irreversible. "
+            + Confirmation.ASKS + " Refused for the master realm.")
     String deleteUser(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,

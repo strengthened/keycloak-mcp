@@ -33,7 +33,7 @@ public class EventTools {
     @Inject
     Confirmation confirmation;
 
-    @Tool(description = "List a realm's login (user) events, newest first: sign-ins, sign-in errors, logouts, token and account actions, as the realm's event settings record them (none while eventsEnabled is false). Each shows time (epoch milliseconds), type, clientId, userId, sessionId, ipAddress, error (on _ERROR types) and details. Every filter given must match. Returns at most `max` events starting at `first`.")
+    @Tool(title = "List user events", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List a realm's login (user) events, newest first: sign-ins, sign-in errors, logouts, token and account actions, as the realm's event settings record them (none while eventsEnabled is false). Each shows time (epoch milliseconds), type, clientId, userId, sessionId, ipAddress, error (on _ERROR types) and details. Every filter given must match. Returns at most `max` events starting at `first`.")
     List<EventInfo> listEvents(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Event types, for example [\"LOGIN\", \"LOGIN_ERROR\"]") Optional<List<String>> types,
@@ -48,7 +48,7 @@ public class EventTools {
                 ipAddress.orElse(null), dateFrom.orElse(null), dateTo.orElse(null), first, max);
     }
 
-    @Tool(description = "List a realm's admin events, newest first: changes made through the admin API or console, as the realm's event settings record them (none while adminEventsEnabled is false). Each shows time (epoch milliseconds), operationType, resourceType, resourcePath, who acted (authRealm by name, authClientId, authUserId, authIpAddress) and error. Every filter given must match. Returns at most `max` events starting at `first`.")
+    @Tool(title = "List admin events", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List a realm's admin events, newest first: changes made through the admin API or console, as the realm's event settings record them (none while adminEventsEnabled is false). Each shows time (epoch milliseconds), operationType, resourceType, resourcePath, who acted (authRealm by name, authClientId, authUserId, authIpAddress) and error. Every filter given must match. Returns at most `max` events starting at `first`.")
     List<AdminEventInfo> listAdminEvents(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Operation types: CREATE, UPDATE, DELETE, ACTION") Optional<List<String>> operationTypes,
@@ -69,14 +69,14 @@ public class EventTools {
                 includeRepresentation);
     }
 
-    @Tool(description = "Show a realm's event settings: eventsEnabled (login events recorded), eventsExpiration (seconds login events are kept; missing or 0 keeps them), eventsListeners, enabledEventTypes (the login event types recorded; Keycloak's defaults when none were chosen), adminEventsEnabled (admin changes recorded), adminEventsDetailsEnabled (admin events keep the JSON sent).")
+    @Tool(title = "Get event settings", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show a realm's event settings: eventsEnabled (login events recorded), eventsExpiration (seconds login events are kept; missing or 0 keeps them), eventsListeners, enabledEventTypes (the login event types recorded; Keycloak's defaults when none were chosen), adminEventsEnabled (admin changes recorded), adminEventsDetailsEnabled (admin events keep the JSON sent).")
     RealmEventsConfigRepresentation getEventSettings(
             @ToolArg(description = "Realm name") @NotBlank String realm) {
         return events.settings(realm);
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Change a realm's event settings. Only the settings given change; the others keep their values. A change that stops recording (turns login events or admin events off, or removes a listener) "
+    @Tool(title = "Update event settings", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Change a realm's event settings. Only the settings given change; the others keep their values. A change that stops recording (turns login events or admin events off, or removes a listener) "
             + Confirmation.ASKS_LOWER
             + " Returns the settings as getEventSettings shows them. Refused for the master realm.")
     RealmEventsConfigRepresentation updateEventSettings(
@@ -97,7 +97,7 @@ public class EventTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete every stored event of one kind in a realm: LOGIN (login events) or ADMIN (admin events). Recording goes on as the event settings say. "
+    @Tool(title = "Clear events", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete every stored event of one kind in a realm: LOGIN (login events) or ADMIN (admin events). Recording goes on as the event settings say. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String clearEvents(
             @ToolArg(description = "Realm name") @NotBlank String realm,

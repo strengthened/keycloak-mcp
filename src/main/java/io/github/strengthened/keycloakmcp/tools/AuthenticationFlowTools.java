@@ -36,20 +36,20 @@ public class AuthenticationFlowTools {
     @Inject
     AuthenticationFlowService flows;
 
-    @Tool(description = "List the top-level authentication flows of a realm: alias, description, type (basic-flow or client-flow), whether it is built in, and what uses it (usedBy): realm bindings such as 'realm: BROWSER', client overrides such as 'client kiosk: BROWSER', identity providers such as 'identity provider corp: FIRST_BROKER_LOGIN'. A flow with an empty usedBy affects no sign-in.")
+    @Tool(title = "List authentication flows", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the top-level authentication flows of a realm: alias, description, type (basic-flow or client-flow), whether it is built in, and what uses it (usedBy): realm bindings such as 'realm: BROWSER', client overrides such as 'client kiosk: BROWSER', identity providers such as 'identity provider corp: FIRST_BROKER_LOGIN'. A flow with an empty usedBy affects no sign-in.")
     List<AuthenticationFlowSummary> listAuthenticationFlows(
             @ToolArg(description = "Realm name") @NotBlank String realm) {
         return flows.list(realm);
     }
 
-    @Tool(description = "Show a top-level authentication flow as listAuthenticationFlows does, with its executions in the order Keycloak runs them: id (used by the execution tools), level (nesting depth, 0 for the flow's own steps), display name, providerId for an authenticator step or subFlowAlias for a sub-flow, requirement, the requirements it allows, whether it takes config, and its config alias and map if it has one.")
+    @Tool(title = "Get authentication flow", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show a top-level authentication flow as listAuthenticationFlows does, with its executions in the order Keycloak runs them: id (used by the execution tools), level (nesting depth, 0 for the flow's own steps), display name, providerId for an authenticator step or subFlowAlias for a sub-flow, requirement, the requirements it allows, whether it takes config, and its config alias and map if it has one.")
     AuthenticationFlowDetail getAuthenticationFlow(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Alias of a top-level flow, for example browser") @NotBlank String alias) {
         return flows.get(realm, alias);
     }
 
-    @Tool(description = "List the authenticator types of the Keycloak server that flow steps can use: id, name, description and kind (authenticator, form, form-action or client-authenticator). With providerId, show only that type with its config properties (key, label, type, default value, options, help text).")
+    @Tool(title = "List authenticator types", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the authenticator types of the Keycloak server that flow steps can use: id, name, description and kind (authenticator, form, form-action or client-authenticator). With providerId, show only that type with its config properties (key, label, type, default value, options, help text).")
     List<AuthenticatorType> listAuthenticatorTypes(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Type id whose config properties to show, for example identity-provider-redirector") Optional<String> providerId) {
@@ -57,7 +57,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Create an empty top-level authentication flow. It affects no sign-in until it is bound. To change a built-in flow, use copyAuthenticationFlow instead. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
+    @Tool(title = "Create authentication flow", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Create an empty top-level authentication flow. It affects no sign-in until it is bound. To change a built-in flow, use copyAuthenticationFlow instead. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
     AuthenticationFlowDetail createAuthenticationFlow(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Alias of the new flow, unique in the realm") @NotBlank String alias,
@@ -67,7 +67,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Copy an authentication flow with all its steps, sub-flows and configs under a new alias. This is how to change a built-in flow: copy it, change the copy, then bind the copy. The copy affects no sign-in until it is bound. Returns the copy as getAuthenticationFlow does. Refused for the master realm.")
+    @Tool(title = "Copy authentication flow", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Copy an authentication flow with all its steps, sub-flows and configs under a new alias. This is how to change a built-in flow: copy it, change the copy, then bind the copy. The copy affects no sign-in until it is bound. Returns the copy as getAuthenticationFlow does. Refused for the master realm.")
     AuthenticationFlowDetail copyAuthenticationFlow(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Alias of the top-level flow to copy, for example browser") @NotBlank String alias,
@@ -76,7 +76,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete a top-level authentication flow with its sub-flows and configs. Built-in flows and flows in use (see usedBy in listAuthenticationFlows) are refused. "
+    @Tool(title = "Delete authentication flow", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete a top-level authentication flow with its sub-flows and configs. Built-in flows and flows in use (see usedBy in listAuthenticationFlows) are refused. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String deleteAuthenticationFlow(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -90,7 +90,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Add an authenticator step to the end of a top-level flow, or of a sub-flow inside it. Keycloak adds it as DISABLED; set its requirement with updateFlowExecution. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
+    @Tool(title = "Add flow step", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Add an authenticator step to the end of a top-level flow, or of a sub-flow inside it. Keycloak adds it as DISABLED; set its requirement with updateFlowExecution. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
     AuthenticationFlowDetail addFlowExecution(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Alias of the top-level flow") @NotBlank String flowAlias,
@@ -100,7 +100,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Add a sub-flow to the end of a top-level flow, or of a sub-flow inside it. Keycloak adds it as DISABLED. A FORM sub-flow takes formProviderId, a type of kind form such as registration-page-form. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
+    @Tool(title = "Add sub-flow", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Add a sub-flow to the end of a top-level flow, or of a sub-flow inside it. Keycloak adds it as DISABLED. A FORM sub-flow takes formProviderId, a type of kind form such as registration-page-form. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
     AuthenticationFlowDetail addFlowSubFlow(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Alias of the top-level flow") @NotBlank String flowAlias,
@@ -114,7 +114,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Set the requirement of a step or sub-flow in a top-level flow. Only the requirements the execution allows (requirementChoices in getAuthenticationFlow) are accepted. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
+    @Tool(title = "Set flow step requirement", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set the requirement of a step or sub-flow in a top-level flow. Only the requirements the execution allows (requirementChoices in getAuthenticationFlow) are accepted. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
     AuthenticationFlowDetail updateFlowExecution(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Alias of the top-level flow") @NotBlank String flowAlias,
@@ -124,7 +124,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Move a step or sub-flow one place UP (runs earlier) or DOWN (runs later) among its siblings at the same level. The first step cannot move up, nor the last down. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
+    @Tool(title = "Move flow step", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false), description = "Move a step or sub-flow one place UP (runs earlier) or DOWN (runs later) among its siblings at the same level. The first step cannot move up, nor the last down. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
     AuthenticationFlowDetail moveFlowExecution(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Alias of the top-level flow") @NotBlank String flowAlias,
@@ -134,7 +134,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Remove a step or sub-flow from a top-level flow; a sub-flow goes with all its steps and configs. Built-in flows are refused. "
+    @Tool(title = "Delete flow step", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a step or sub-flow from a top-level flow; a sub-flow goes with all its steps and configs. Built-in flows are refused. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String deleteFlowExecution(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -151,7 +151,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Set the config of a step that takes config (configurable in getAuthenticationFlow). A step without config gets a new one named by alias; for a step with config, the supplied keys change and every other key keeps its value. Config keys must be ones listAuthenticatorTypes with the step's providerId shows. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
+    @Tool(title = "Set flow step config", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set the config of a step that takes config (configurable in getAuthenticationFlow). A step without config gets a new one named by alias; for a step with config, the supplied keys change and every other key keeps its value. Config keys must be ones listAuthenticatorTypes with the step's providerId shows. Built-in flows are refused: copy them first. Returns the flow as getAuthenticationFlow does. Refused for the master realm.")
     AuthenticationFlowDetail setExecutionConfig(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Alias of the top-level flow") @NotBlank String flowAlias,
@@ -162,7 +162,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete the config of a step; the step then runs with its defaults. Built-in flows are refused. "
+    @Tool(title = "Delete flow step config", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete the config of a step; the step then runs with its defaults. Built-in flows are refused. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String deleteExecutionConfig(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -179,7 +179,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Bind a top-level flow to a realm slot, so every sign-in of that kind in the realm runs it at once: BROWSER, REGISTRATION, DIRECT_GRANT, RESET_CREDENTIALS, CLIENT_AUTHENTICATION (takes a client-flow), DOCKER_AUTHENTICATION or FIRST_BROKER_LOGIN (the others take a basic-flow). Clients with their own override keep it. Returns the alias it replaced, to bind back if needed. "
+    @Tool(title = "Bind realm flow", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Bind a top-level flow to a realm slot, so every sign-in of that kind in the realm runs it at once: BROWSER, REGISTRATION, DIRECT_GRANT, RESET_CREDENTIALS, CLIENT_AUTHENTICATION (takes a client-flow), DOCKER_AUTHENTICATION or FIRST_BROKER_LOGIN (the others take a basic-flow). Clients with their own override keep it. Returns the alias it replaced, to bind back if needed. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String bindRealmFlow(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -196,7 +196,7 @@ public class AuthenticationFlowTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Set a client's BROWSER or DIRECT_GRANT flow override to a top-level basic-flow, so the client's sign-ins run it instead of the realm's flow; without flowAlias, clear the override so the client uses the realm's flow again. "
+    @Tool(title = "Set client flow override", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set a client's BROWSER or DIRECT_GRANT flow override to a top-level basic-flow, so the client's sign-ins run it instead of the realm's flow; without flowAlias, clear the override so the client uses the realm's flow again. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String setClientFlowOverride(
             @ToolArg(description = "Realm name") @NotBlank String realm,

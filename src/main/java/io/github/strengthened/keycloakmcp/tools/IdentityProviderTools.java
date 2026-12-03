@@ -31,18 +31,18 @@ public class IdentityProviderTools {
     @Inject
     IdentityProviderService providers;
 
-    @Tool(description = "List the identity provider types of the Keycloak server: type id (for example oidc, saml, google), display name, and whether it is a social provider.")
+    @Tool(title = "List identity provider types", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the identity provider types of the Keycloak server: type id (for example oidc, saml, google), display name, and whether it is a social provider.")
     List<IdentityProviderType> listIdentityProviderTypes() {
         return providers.types();
     }
 
-    @Tool(description = "List the identity providers of a realm: alias, display name, type id and whether it is enabled.")
+    @Tool(title = "List identity providers", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the identity providers of a realm: alias, display name, type id and whether it is enabled.")
     List<IdentityProviderSummary> listIdentityProviders(
             @ToolArg(description = "Realm name") @NotBlank String realm) {
         return providers.list(realm);
     }
 
-    @Tool(description = "Show an identity provider by alias: display name, type id, enabled, trustEmail, storeToken, linkOnly, hideOnLogin, first and post broker login flows, its config map, and its mappers with name, type, sync mode and config. A clientSecret in the config is always masked. When the provider sets no first broker login flow, firstBrokerLoginFlowAlias shows the realm's flow, which Keycloak runs then, and firstBrokerLoginFlowFromRealm is true. A mapper without a stored sync mode shows LEGACY, which Keycloak runs then.")
+    @Tool(title = "Get identity provider", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show an identity provider by alias: display name, type id, enabled, trustEmail, storeToken, linkOnly, hideOnLogin, first and post broker login flows, its config map, and its mappers with name, type, sync mode and config. A clientSecret in the config is always masked. When the provider sets no first broker login flow, firstBrokerLoginFlowAlias shows the realm's flow, which Keycloak runs then, and firstBrokerLoginFlowFromRealm is true. A mapper without a stored sync mode shows LEGACY, which Keycloak runs then.")
     IdentityProviderDetail getIdentityProvider(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Identity provider alias, for example google") @NotBlank String alias) {
@@ -50,7 +50,7 @@ public class IdentityProviderTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Create an identity provider in a realm, so users can sign in through it. The type id must be one listIdentityProviderTypes shows. Keycloak checks the config keys and values. A clientSecret in the config is stored and never shown again. Returns the provider as getIdentityProvider does. Refused for the master realm.")
+    @Tool(title = "Create identity provider", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Create an identity provider in a realm, so users can sign in through it. The type id must be one listIdentityProviderTypes shows. Keycloak checks the config keys and values. A clientSecret in the config is stored and never shown again. Returns the provider as getIdentityProvider does. Refused for the master realm.")
     IdentityProviderDetail createIdentityProvider(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Alias, unique in the realm and part of the broker redirect URI, for example corporate-oidc") @NotBlank String alias,
@@ -69,7 +69,7 @@ public class IdentityProviderTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Update an identity provider by alias. Supplied fields and config keys change; every other field and key keeps its value, including a stored clientSecret. The alias and type cannot change. Disabling an enabled provider stops every sign-in through it, so it "
+    @Tool(title = "Update identity provider", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update an identity provider by alias. Supplied fields and config keys change; every other field and key keeps its value, including a stored clientSecret. The alias and type cannot change. Disabling an enabled provider stops every sign-in through it, so it "
             + Confirmation.ASKS_LOWER + " Returns the provider as getIdentityProvider does. Refused for the master realm.")
     IdentityProviderDetail updateIdentityProvider(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -94,7 +94,7 @@ public class IdentityProviderTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete an identity provider by alias. Users lose their links to it, and it disappears from the login page. "
+    @Tool(title = "Delete identity provider", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete an identity provider by alias. Users lose their links to it, and it disappears from the login page. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String deleteIdentityProvider(
             @ToolArg(description = "Realm name") @NotBlank String realm,

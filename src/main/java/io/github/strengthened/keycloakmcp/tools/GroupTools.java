@@ -30,19 +30,19 @@ public class GroupTools {
     @Inject
     GroupService groups;
 
-    @Tool(description = "List every group in a realm, subgroups included, each with its full path such as /finance/payables.")
+    @Tool(title = "List groups", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List every group in a realm, subgroups included, each with its full path such as /finance/payables.")
     List<GroupSummary> listGroups(@ToolArg(description = "Realm name") @NotBlank String realm) {
         return groups.list(realm);
     }
 
-    @Tool(description = "Get a group by path: attributes, subgroup count and the realm and client roles mapped to it.")
+    @Tool(title = "Get group", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a group by path: attributes, subgroup count and the realm and client roles mapped to it.")
     GroupDetail getGroup(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Group path, for example /finance/payables") @NotBlank String path) {
         return groups.get(realm, path);
     }
 
-    @Tool(description = "List the users who are direct members of a group. Returns at most `max` users starting at `first`.")
+    @Tool(title = "Get group members", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the users who are direct members of a group. Returns at most `max` users starting at `first`.")
     List<UserSummary> getGroupMembers(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Group path, for example /finance/payables") @NotBlank String path,
@@ -52,7 +52,7 @@ public class GroupTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Create a group, top-level or under an existing parent. Returns the new group with its path. Refused for the master realm.")
+    @Tool(title = "Create group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Create a group, top-level or under an existing parent. Returns the new group with its path. Refused for the master realm.")
     GroupDetail createGroup(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Group name, unique among its siblings") @NotBlank String name,
@@ -61,7 +61,7 @@ public class GroupTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Add a user to a group. Refused for the master realm.")
+    @Tool(title = "Add user to group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Add a user to a group. Refused for the master realm.")
     String addUserToGroup(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
@@ -71,7 +71,7 @@ public class GroupTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Remove a user from a group. Refused for the master realm.")
+    @Tool(title = "Remove user from group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a user from a group. Refused for the master realm.")
     String removeUserFromGroup(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
@@ -81,7 +81,7 @@ public class GroupTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete a group and all its subgroups; members lose the roles it granted. Irreversible. "
+    @Tool(title = "Delete group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete a group and all its subgroups; members lose the roles it granted. Irreversible. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String deleteGroup(
             @ToolArg(description = "Realm name") @NotBlank String realm,

@@ -32,23 +32,24 @@ public class RealmTools {
     @Inject
     DocsService docs;
 
-    @Tool(description = "List all realms visible to the identity the server acts as: the signed-in user over HTTP, the configured admin over stdio.")
+    @Tool(title = "List realms", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List all realms visible to the identity the server acts as: the signed-in user over HTTP, the configured admin over stdio.")
     List<RealmSummary> listRealms() {
         return realms.list();
     }
 
-    @Tool(description = "Get the version of the Keycloak server, and docsTag: the release tag whose documentation the doc tools serve for it (null when docs are off or unavailable; exactMatch false when the version has no tag of its own).")
+    @Tool(title = "Get server version", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get the version of the Keycloak server, and docsTag: the release tag whose documentation the doc tools serve for it (null when docs are off or unavailable; exactMatch false when the version has no tag of its own).")
     ServerVersion getServerVersion() {
         return docs.serverVersion(realms.version());
     }
 
-    @Tool(description = "Get a realm's settings: display name, enabled flag, login settings, token and session lifespans (seconds), refresh token revocation, password policy, brute force detection, admin event expiry (seconds) and the user profile's unmanaged attribute policy.")
+    @Tool(title = "Get realm", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a realm's settings: display name, enabled flag, login settings, token and session lifespans (seconds), refresh token revocation, password policy, brute force detection, admin event expiry (seconds) and the user profile's unmanaged attribute policy.")
     RealmDetail getRealm(@ToolArg(description = "Realm name") @NotBlank String realm) {
         return realms.get(realm);
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Create a realm with Keycloak's default settings. Realm-level change. " + Confirmation.ASKS)
+    @Tool(title = "Create realm", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Create a realm with Keycloak's default settings. Realm-level change. "
+            + Confirmation.ASKS)
     RealmDetail createRealm(
             @ToolArg(description = "Name of the new realm, used in URLs") @NotBlank String realm,
             @ToolArg(description = "Name shown on login pages") Optional<String> displayName,
@@ -61,7 +62,8 @@ public class RealmTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete a realm with all its users, clients, roles and groups. Irreversible. " + Confirmation.ASKS
+    @Tool(title = "Delete realm", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete a realm with all its users, clients, roles and groups. Irreversible. "
+            + Confirmation.ASKS
             + " The master realm cannot be deleted.")
     String deleteRealm(
             @ToolArg(description = "Realm name") @NotBlank String realm,

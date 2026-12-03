@@ -28,13 +28,13 @@ public class ClientScopeMapperTools {
     @Inject
     ClientScopeMapperService mappers;
 
-    @Tool(description = "List the OpenID Connect protocol mapper types of the Keycloak server: type id, name, category, help text, and the config keys (properties) a mapper of that type takes, with label, type, default value and options.")
+    @Tool(title = "List protocol mapper types", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the OpenID Connect protocol mapper types of the Keycloak server: type id, name, category, help text, and the config keys (properties) a mapper of that type takes, with label, type, default value and options.")
     List<ProtocolMapperType> listProtocolMapperTypes() {
         return mappers.types();
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Add a protocol mapper to an OpenID Connect client scope, so every client that uses the scope gets the claim it maps. The mapper type and config keys must be ones listProtocolMapperTypes shows; unknown ones are refused. Returns the scope as getClientScope does. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Add client scope mapper", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Add a protocol mapper to an OpenID Connect client scope, so every client that uses the scope gets the claim it maps. The mapper type and config keys must be ones listProtocolMapperTypes shows; unknown ones are refused. Returns the scope as getClientScope does. Refused for the master realm and for SAML scopes.")
     ClientScopeDetail addClientScopeMapper(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client scope name, for example billing:read") @NotBlank String scope,
@@ -45,7 +45,7 @@ public class ClientScopeMapperTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Update the config of a protocol mapper of an OpenID Connect client scope. Supplied keys change; every other key keeps its value. The name and type cannot change. Config keys must be ones listProtocolMapperTypes shows for the mapper's type. Returns the scope as getClientScope does. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Update client scope mapper", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update the config of a protocol mapper of an OpenID Connect client scope. Supplied keys change; every other key keeps its value. The name and type cannot change. Config keys must be ones listProtocolMapperTypes shows for the mapper's type. Returns the scope as getClientScope does. Refused for the master realm and for SAML scopes.")
     ClientScopeDetail updateClientScopeMapper(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client scope name") @NotBlank String scope,
@@ -55,7 +55,7 @@ public class ClientScopeMapperTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete a protocol mapper from an OpenID Connect client scope. Its claim leaves the tokens of every client that uses the scope. "
+    @Tool(title = "Delete client scope mapper", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete a protocol mapper from an OpenID Connect client scope. Its claim leaves the tokens of every client that uses the scope. "
             + Confirmation.ASKS + " Refused for the master realm and for SAML scopes.")
     String deleteClientScopeMapper(
             @ToolArg(description = "Realm name") @NotBlank String realm,

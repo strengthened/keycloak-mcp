@@ -6,6 +6,11 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Every tool has a title and the MCP behavior hints `readOnlyHint`, `destructiveHint`, `idempotentHint` and
+  `openWorldHint`, so clients can tell reads from changes. The [Tools](docs/tools.md) page shows each tool's effect.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added
