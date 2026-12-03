@@ -29,19 +29,19 @@ public class RoleTools {
     @Inject
     RoleService roles;
 
-    @Tool(description = "List the realm roles of a realm, including built-in ones such as offline_access.")
+    @Tool(title = "List realm roles", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the realm roles of a realm, including built-in ones such as offline_access.")
     List<RoleSummary> listRealmRoles(@ToolArg(description = "Realm name") @NotBlank String realm) {
         return roles.listRealmRoles(realm);
     }
 
-    @Tool(description = "List the roles defined by one client.")
+    @Tool(title = "List client roles", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the roles defined by one client.")
     List<RoleSummary> listClientRoles(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId) {
         return roles.listClientRoles(realm, clientId);
     }
 
-    @Tool(description = "Get a realm role, or a client role when clientId is given: the roles it contains if composite"
+    @Tool(title = "Get realm role", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a realm role, or a client role when clientId is given: the roles it contains if composite"
             + " (client roles with their clientId), and the users and groups that hold it directly, at most `max` of each"
             + " starting at `first`. Holders through groups or composite roles are not listed.")
     RoleDetail getRealmRole(
@@ -54,7 +54,7 @@ public class RoleTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Create a realm role. Refused for the master realm.")
+    @Tool(title = "Create realm role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Create a realm role. Refused for the master realm.")
     RoleSummary createRealmRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Role name, unique in the realm") @NotBlank String name,
@@ -63,7 +63,7 @@ public class RoleTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Grant a realm role to a user. Refused for the master realm.")
+    @Tool(title = "Assign realm role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Grant a realm role to a user. Refused for the master realm.")
     String assignRealmRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
@@ -73,7 +73,7 @@ public class RoleTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Remove a realm role from a user. Roles inherited through groups or composites are not affected. Refused for the master realm.")
+    @Tool(title = "Unassign realm role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a realm role from a user. Roles inherited through groups or composites are not affected. Refused for the master realm.")
     String unassignRealmRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
@@ -83,7 +83,8 @@ public class RoleTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete a realm role; every user and group loses it. Irreversible. " + Confirmation.ASKS
+    @Tool(title = "Delete realm role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete a realm role; every user and group loses it. Irreversible. "
+            + Confirmation.ASKS
             + " Refused for the master realm.")
     String deleteRealmRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,

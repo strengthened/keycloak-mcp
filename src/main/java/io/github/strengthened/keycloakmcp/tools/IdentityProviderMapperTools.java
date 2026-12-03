@@ -30,7 +30,7 @@ public class IdentityProviderMapperTools {
     @Inject
     IdentityProviderMapperService mappers;
 
-    @Tool(description = "List the mapper types an identity provider can use, which depend on its type (oidc, saml, google, ...): type id, name, category, help text, and the config keys (properties) a mapper of that type takes, with label, type, default value and options. getIdentityProvider shows the provider's mappers.")
+    @Tool(title = "List identity provider mapper types", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the mapper types an identity provider can use, which depend on its type (oidc, saml, google, ...): type id, name, category, help text, and the config keys (properties) a mapper of that type takes, with label, type, default value and options. getIdentityProvider shows the provider's mappers.")
     List<ProtocolMapperType> listIdentityProviderMapperTypes(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Identity provider alias") @NotBlank String alias) {
@@ -38,7 +38,7 @@ public class IdentityProviderMapperTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Add a mapper to an identity provider, so sign-ins through it copy data (attributes, roles, groups, username, session notes) into the local user. The mapper type and config keys must be ones listIdentityProviderMapperTypes shows for this provider; others are refused. Returns the provider as getIdentityProvider does. Refused for the master realm.")
+    @Tool(title = "Add identity provider mapper", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Add a mapper to an identity provider, so sign-ins through it copy data (attributes, roles, groups, username, session notes) into the local user. The mapper type and config keys must be ones listIdentityProviderMapperTypes shows for this provider; others are refused. Returns the provider as getIdentityProvider does. Refused for the master realm.")
     IdentityProviderDetail addIdentityProviderMapper(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Identity provider alias") @NotBlank String alias,
@@ -50,7 +50,7 @@ public class IdentityProviderMapperTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Update a mapper of an identity provider: supplied config keys change, every other key keeps its value, and the sync mode changes only when given. The name and type cannot change. Config keys must be ones listIdentityProviderMapperTypes shows for the mapper's type. Returns the provider as getIdentityProvider does. Refused for the master realm.")
+    @Tool(title = "Update identity provider mapper", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update a mapper of an identity provider: supplied config keys change, every other key keeps its value, and the sync mode changes only when given. The name and type cannot change. Config keys must be ones listIdentityProviderMapperTypes shows for the mapper's type. Returns the provider as getIdentityProvider does. Refused for the master realm.")
     IdentityProviderDetail updateIdentityProviderMapper(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Identity provider alias") @NotBlank String alias,
@@ -61,7 +61,7 @@ public class IdentityProviderMapperTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete a mapper from an identity provider. Later sign-ins through the provider no longer apply it; data it already wrote to users stays. "
+    @Tool(title = "Delete identity provider mapper", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete a mapper from an identity provider. Later sign-ins through the provider no longer apply it; data it already wrote to users stays. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String deleteIdentityProviderMapper(
             @ToolArg(description = "Realm name") @NotBlank String realm,

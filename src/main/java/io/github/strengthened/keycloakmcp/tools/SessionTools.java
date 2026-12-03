@@ -29,14 +29,14 @@ public class SessionTools {
     @Inject
     Confirmation confirmation;
 
-    @Tool(description = "List every session of one user: REGULAR sessions (browser or app sign-ins) first, then OFFLINE sessions (behind offline tokens, which survive logout of the regular session). Each shows id, type, IP address, start and lastAccess (epoch milliseconds), rememberMe, and the clientIds it covers.")
+    @Tool(title = "List user sessions", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List every session of one user: REGULAR sessions (browser or app sign-ins) first, then OFFLINE sessions (behind offline tokens, which survive logout of the regular session). Each shows id, type, IP address, start and lastAccess (epoch milliseconds), rememberMe, and the clientIds it covers.")
     List<SessionInfo> listUserSessions(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId) {
         return sessions.forUser(realm, userId);
     }
 
-    @Tool(description = "List the sessions of one client, of one type, as listUserSessions shows them. Returns at most `max` sessions starting at `first`.")
+    @Tool(title = "List client sessions", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the sessions of one client, of one type, as listUserSessions shows them. Returns at most `max` sessions starting at `first`.")
     List<SessionInfo> listClientSessions(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id, for example account-console") @NotBlank String clientId,
@@ -46,14 +46,14 @@ public class SessionTools {
         return sessions.forClient(realm, clientId, type, first, max);
     }
 
-    @Tool(description = "Count the sessions of each client in a realm that has any: clientId, active (regular) sessions, offline sessions.")
+    @Tool(title = "Get session stats", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Count the sessions of each client in a realm that has any: clientId, active (regular) sessions, offline sessions.")
     List<SessionStat> getSessionStats(
             @ToolArg(description = "Realm name") @NotBlank String realm) {
         return sessions.stats(realm);
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "End one session by id, as listUserSessions or listClientSessions show it. Its refresh tokens stop working; the user can sign in again. Set offline=true for an OFFLINE session; a wrong value ends nothing and the error says which value to use. Refused for the master realm.")
+    @Tool(title = "Delete session", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "End one session by id, as listUserSessions or listClientSessions show it. Its refresh tokens stop working; the user can sign in again. Set offline=true for an OFFLINE session; a wrong value ends nothing and the error says which value to use. Refused for the master realm.")
     String deleteSession(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Session id") @NotBlank String sessionId,
@@ -63,7 +63,7 @@ public class SessionTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Log out one user: end all their regular and offline sessions; Keycloak also rejects the user's tokens issued before now. The user must sign in again on every device. "
+    @Tool(title = "Log out user", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false), description = "Log out one user: end all their regular and offline sessions; Keycloak also rejects the user's tokens issued before now. The user must sign in again on every device. "
             + Confirmation.ASKS + " Returns how many sessions ended. Refused for the master realm.")
     String logoutUser(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -75,7 +75,7 @@ public class SessionTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Log out every user in a realm: end every regular and offline session; Keycloak also rejects every token issued before now, so every user and app must sign in again. "
+    @Tool(title = "Log out realm", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false), description = "Log out every user in a realm: end every regular and offline session; Keycloak also rejects every token issued before now, so every user and app must sign in again. "
             + Confirmation.ASKS + " Returns the session counts read before the logout. Refused for the master realm.")
     String logoutRealm(
             @ToolArg(description = "Realm name") @NotBlank String realm,

@@ -30,19 +30,19 @@ public class ClientScopeTools {
     @Inject
     ClientScopeService scopes;
 
-    @Tool(description = "List the client scopes of a realm, OpenID Connect and SAML, with realmDefault telling whether new clients get each one as default, optional or not at all (none).")
+    @Tool(title = "List client scopes", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the client scopes of a realm, OpenID Connect and SAML, with realmDefault telling whether new clients get each one as default, optional or not at all (none).")
     List<ClientScopeSummary> listClientScopes(@ToolArg(description = "Realm name") @NotBlank String realm) {
         return scopes.list(realm);
     }
 
-    @Tool(description = "Get a client scope by name: its settings, protocol mapper names and types, and the realm and client roles mapped to it (client roles keyed by clientId).")
+    @Tool(title = "Get client scope", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a client scope by name: its settings, protocol mapper names and types, and the realm and client roles mapped to it (client roles keyed by clientId).")
     ClientScopeDetail getClientScope(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client scope name, for example profile") @NotBlank String name) {
         return scopes.get(realm, name);
     }
 
-    @Tool(description = "List the default and optional client scopes of a client, by scope name. Default scopes are always in its tokens; optional ones only when the client requests them with the scope parameter.")
+    @Tool(title = "Get client's scopes", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the default and optional client scopes of a client, by scope name. Default scopes are always in its tokens; optional ones only when the client requests them with the scope parameter.")
     ClientClientScopes getClientClientScopes(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId) {
@@ -50,7 +50,7 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Create an OpenID Connect client scope. Clients request it by name, so pick the name carefully: it cannot be changed later. Refused for the master realm.")
+    @Tool(title = "Create client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Create an OpenID Connect client scope. Clients request it by name, so pick the name carefully: it cannot be changed later. Refused for the master realm.")
     ClientScopeDetail createClientScope(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Scope name, unique in the realm, for example billing:read") @NotBlank String name,
@@ -62,7 +62,7 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Update an OpenID Connect client scope by name. Only the supplied fields change; the name cannot. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Update client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update an OpenID Connect client scope by name. Only the supplied fields change; the name cannot. Refused for the master realm and for SAML scopes.")
     ClientScopeDetail updateClientScope(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client scope name") @NotBlank String name,
@@ -74,7 +74,7 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete an OpenID Connect client scope by name. Irreversible: every client that had it loses it, and its claims leave their tokens. "
+    @Tool(title = "Delete client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete an OpenID Connect client scope by name. Irreversible: every client that had it loses it, and its claims leave their tokens. "
             + Confirmation.ASKS + " Refused for the master realm, for SAML scopes and for Keycloak's built-in scopes.")
     String deleteClientScope(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -88,7 +88,7 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Add an OpenID Connect client scope to a client as default (always in its tokens) or optional (only when the client requests it with the scope parameter). A scope the client already has as the other type is moved. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Add client scope to client", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Add an OpenID Connect client scope to a client as default (always in its tokens) or optional (only when the client requests it with the scope parameter). A scope the client already has as the other type is moved. Refused for the master realm and for SAML scopes.")
     ClientClientScopes addClientScopeToClient(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId,
@@ -98,7 +98,7 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Remove a client scope from a client, whether it had it as default or optional; succeeds without change if the client does not have it. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Remove client scope from client", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a client scope from a client, whether it had it as default or optional; succeeds without change if the client does not have it. Refused for the master realm and for SAML scopes.")
     ClientClientScopes removeClientScopeFromClient(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId,
@@ -107,7 +107,7 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Set whether every client created from now on in the realm gets an OpenID Connect client scope as default, as optional, or not at all (none). Existing clients keep their scopes. Realm-wide change. "
+    @Tool(title = "Set realm default client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set whether every client created from now on in the realm gets an OpenID Connect client scope as default, as optional, or not at all (none). Existing clients keep their scopes. Realm-wide change. "
             + Confirmation.ASKS + " Refused for the master realm and for SAML scopes.")
     ClientScopeSummary setRealmDefaultClientScope(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -122,7 +122,7 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Map a role to an OpenID Connect client scope: a realm role, or a client role when clientId is given. A client that uses the scope can then carry that role in its tokens. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Add role to client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Map a role to an OpenID Connect client scope: a realm role, or a client role when clientId is given. A client that uses the scope can then carry that role in its tokens. Refused for the master realm and for SAML scopes.")
     ClientScopeDetail addClientScopeRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client scope name") @NotBlank String name,
@@ -132,7 +132,7 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Remove a role mapping from an OpenID Connect client scope: a realm role, or a client role when clientId is given. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Remove role from client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a role mapping from an OpenID Connect client scope: a realm role, or a client role when clientId is given. Refused for the master realm and for SAML scopes.")
     ClientScopeDetail removeClientScopeRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client scope name") @NotBlank String name,

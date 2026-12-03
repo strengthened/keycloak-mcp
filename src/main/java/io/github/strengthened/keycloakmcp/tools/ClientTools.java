@@ -30,19 +30,19 @@ public class ClientTools {
     @Inject
     ClientService clients;
 
-    @Tool(description = "List the clients of a realm, including built-in ones such as account and admin-cli.")
+    @Tool(title = "List clients", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the clients of a realm, including built-in ones such as account and admin-cli.")
     List<ClientSummary> listClients(@ToolArg(description = "Realm name") @NotBlank String realm) {
         return clients.list(realm);
     }
 
-    @Tool(description = "Get a client's settings by clientId: flows (including implicit), full scope allowed, client authenticator, URLs, redirect URIs, web origins, selected OIDC and SAML attributes, the client's own protocol mappers and its role scope mappings. Never includes secrets, certificates or keys.")
+    @Tool(title = "Get client", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a client's settings by clientId: flows (including implicit), full scope allowed, client authenticator, URLs, redirect URIs, web origins, selected OIDC and SAML attributes, the client's own protocol mappers and its role scope mappings. Never includes secrets, certificates or keys.")
     ClientDetail getClient(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id as shown in the admin console, for example billing-api (not the internal UUID)") @NotBlank String clientId) {
         return clients.get(realm, clientId);
     }
 
-    @Tool(description = "Get a client's service account user: user id, username, the realm and client roles mapped to it"
+    @Tool(title = "Get service account", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a client's service account user: user id, username, the realm and client roles mapped to it"
             + " directly (client roles keyed by clientId), its effective realm roles (through groups and composite roles)"
             + " and its groups with their paths. Fails for a client without a service account.")
     ServiceAccountDetail getServiceAccount(
@@ -52,7 +52,7 @@ public class ClientTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Create an OpenID Connect client. Confidential unless publicClient=true; Keycloak generates the secret, which is never returned. Refused for the master realm.")
+    @Tool(title = "Create client", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Create an OpenID Connect client. Confidential unless publicClient=true; Keycloak generates the secret, which is never returned. Refused for the master realm.")
     ClientDetail createClient(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id, unique in the realm, for example billing-api") @NotBlank String clientId,
@@ -68,7 +68,7 @@ public class ClientTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(description = "Update a client by clientId. Only the supplied fields change; lists replace the existing ones. Refused for the master realm.")
+    @Tool(title = "Update client", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update a client by clientId. Only the supplied fields change; lists replace the existing ones. Refused for the master realm.")
     ClientDetail updateClient(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId,
@@ -84,7 +84,8 @@ public class ClientTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(description = "Delete a client by clientId. Irreversible: apps using it can no longer log in. " + Confirmation.ASKS
+    @Tool(title = "Delete client", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete a client by clientId. Irreversible: apps using it can no longer log in. "
+            + Confirmation.ASKS
             + " Refused for the master realm.")
     String deleteClient(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -100,7 +101,7 @@ public class ClientTools {
     static final String GET_CLIENT_SECRET = "getClientSecret";
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(name = GET_CLIENT_SECRET, description = "Read a confidential client's secret. The result is a live credential: anyone who sees it can authenticate as the client. "
+    @Tool(title = "Get client secret", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), name = GET_CLIENT_SECRET, description = "Read a confidential client's secret. The result is a live credential: anyone who sees it can authenticate as the client. "
             + Confirmation.ASKS
             + " Refused for the master realm and for public or bearer-only clients. Available only when the server runs with MCP_CLIENT_SECRETS_ENABLED=true.")
     ClientSecret getClientSecret(
@@ -116,7 +117,7 @@ public class ClientTools {
     static final String REGENERATE_CLIENT_SECRET = "regenerateClientSecret";
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(name = REGENERATE_CLIENT_SECRET, description = "Replace a confidential client's secret with a new one generated by Keycloak and return it. The old secret stops working at once, so every app still using it fails to authenticate until it gets the new one. The result is a live credential. "
+    @Tool(title = "Regenerate client secret", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = false), name = REGENERATE_CLIENT_SECRET, description = "Replace a confidential client's secret with a new one generated by Keycloak and return it. The old secret stops working at once, so every app still using it fails to authenticate until it gets the new one. The result is a live credential. "
             + Confirmation.ASKS
             + " Refused for the master realm and for public or bearer-only clients. Available only when the server runs with MCP_CLIENT_SECRETS_ENABLED=true.")
     ClientSecret regenerateClientSecret(
