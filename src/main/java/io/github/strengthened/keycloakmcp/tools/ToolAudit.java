@@ -50,7 +50,8 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
     public enum Outcome {
         OK("ok"),
         TOOL_ERROR("tool_error"),
-        DECLINED("declined");
+        DECLINED("declined"),
+        LIMITED("limited");
 
         final String value;
 
@@ -83,17 +84,22 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
     private final Map<Key, Entry> calls = new ConcurrentHashMap<>();
 
     // The tools are blocking, so the input side, the refusal and the output side of one call run on one worker thread
-    private static final ThreadLocal<Boolean> DECLINED = new ThreadLocal<>();
+    private static final ThreadLocal<Outcome> MARKED = new ThreadLocal<>();
 
     /** Marks the current call as declined: the confirmation was refused, or {@code confirm=true} was missing. */
     public static void declined() {
-        DECLINED.set(Boolean.TRUE);
+        MARKED.set(Outcome.DECLINED);
+    }
+
+    /** Marks the current call as refused by the per-user rate limit. */
+    static void limited() {
+        MARKED.set(Outcome.LIMITED);
     }
 
     @Override
     public void apply(ToolInputContext context) {
         long now = System.nanoTime();
-        DECLINED.remove();
+        MARKED.remove();
         sweep(calls, now);
         Object realm = context.getArguments().getValue("realm");
         Caller caller = caller();
@@ -106,12 +112,12 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
     @Override
     public void apply(ToolOutputContext context) {
         Entry entry = calls.remove(new Key(context.getConnection().id(), context.getRequestId()));
-        boolean declined = Boolean.TRUE.equals(DECLINED.get());
-        DECLINED.remove();
+        Outcome marked = MARKED.get();
+        MARKED.remove();
         if (entry == null) {
             return;
         }
-        Outcome outcome = declined ? Outcome.DECLINED
+        Outcome outcome = marked != null ? marked
                 : context.getResponse().isError() ? Outcome.TOOL_ERROR : Outcome.OK;
         String tool = context.getTool().name();
         Line line = new Line(tool, entry.realm(), entry.caller(), entry.callerName(), outcome,
