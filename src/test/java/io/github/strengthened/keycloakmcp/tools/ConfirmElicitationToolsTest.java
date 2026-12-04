@@ -600,10 +600,27 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void logoutUserMismatchSendsNoDialog() {
+        String userId = signedInUser(tmp());
+        McpStreamableTestClient client = elicitingClient();
+
+        client.when()
+                .toolsCall("logoutUser", Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).endsWith(", not jdoe. Nothing was changed."), text(response));
+                })
+                .thenAssertResults();
+
+        assertEquals(List.of(), client.snapshot().requests());
+        client.disconnect();
+        assertEquals(1, acme().users().get(userId).getUserSessions().size());
+    }
+
+    @Test
     void logoutUserDeclinedThenAccepted() {
         String username = tmp();
         String userId = signedInUser(username);
-        Map<String, Object> args = Map.of("realm", "acme", "userId", userId);
+        Map<String, Object> args = Map.of("realm", "acme", "userId", userId, "expectedUsername", username);
 
         declines("logoutUser", args, username, "acme", "1 regular and 0 offline");
         assertEquals(1, acme().users().get(userId).getUserSessions().size());

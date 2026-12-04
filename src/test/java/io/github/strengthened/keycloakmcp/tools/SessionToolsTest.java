@@ -374,7 +374,7 @@ class SessionToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("logoutUser", Map.of("realm", "acme", "userId", aliceId), response -> {
+                .toolsCall("logoutUser", Map.of("realm", "acme", "userId", aliceId, "expectedUsername", ALICE), response -> {
                     assertTrue(response.isError(), text(response));
                     assertTrue(text(response).contains("confirm=true"), text(response));
                 })
@@ -382,10 +382,11 @@ class SessionToolsTest {
         assertEquals(3, listedIds(aliceId).size());
 
         client.when()
-                .toolsCall("logoutUser", Map.of("realm", "acme", "userId", aliceId, "confirm", true), response -> {
-                    assertFalse(response.isError(), text(response));
-                    assertTrue(text(response).contains("2 regular and 1 offline session."), text(response));
-                })
+                .toolsCall("logoutUser", Map.of("realm", "acme", "userId", aliceId, "expectedUsername", ALICE, "confirm", true),
+                        response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertTrue(text(response).contains("2 regular and 1 offline session."), text(response));
+                        })
                 .thenAssertResults();
         client.disconnect();
 
@@ -441,8 +442,10 @@ class SessionToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("logoutUser", Map.of("realm", "acme", "userId", "00000000-0000-0000-0000-000000000000",
-                        "confirm", true), response -> {
+                .toolsCall("logoutUser",
+                        Map.of("realm", "acme", "userId", "00000000-0000-0000-0000-000000000000", "expectedUsername", "nobody",
+                                "confirm", true),
+                        response -> {
                             assertTrue(response.isError(), text(response));
                             assertTrue(text(response).contains(
                                     "User 00000000-0000-0000-0000-000000000000 not found in realm acme"),
@@ -452,7 +455,8 @@ class SessionToolsTest {
                     assertTrue(response.isError(), text(response));
                     assertTrue(text(response).contains("404"), text(response));
                 })
-                .toolsCall("logoutUser", Map.of("realm", "master", "userId", aliceId, "confirm", true),
+                .toolsCall("logoutUser",
+                        Map.of("realm", "master", "userId", aliceId, "expectedUsername", ALICE, "confirm", true),
                         response -> {
                             assertTrue(response.isError(), text(response));
                             assertTrue(text(response).contains("refused for the master realm"), text(response));

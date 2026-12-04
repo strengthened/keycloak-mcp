@@ -15,6 +15,7 @@ import io.github.strengthened.keycloakmcp.model.SessionInfo;
 import io.github.strengthened.keycloakmcp.model.SessionStat;
 import io.github.strengthened.keycloakmcp.model.SessionType;
 import io.github.strengthened.keycloakmcp.service.SessionService;
+import io.github.strengthened.keycloakmcp.service.UserService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -68,9 +69,10 @@ public class SessionTools {
     String logoutUser(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
             @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
             Elicitation elicitation) {
-        return sessions.logoutUser(realm, userId,
+        return sessions.logoutUser(realm, userId, expectedUsername,
                 question -> confirmation.require("logoutUser", elicitation, confirm, question));
     }
 
