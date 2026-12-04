@@ -11,6 +11,14 @@ All notable changes to keycloak-mcp are listed here. The format follows
 - Every tool has a title and the MCP behavior hints `readOnlyHint`, `destructiveHint`, `idempotentHint` and
   `openWorldHint`, so clients can tell reads from changes. The [Tools](docs/tools.md) page shows each tool's effect.
 
+### Changed
+
+- `assignRealmRole` and `addUserToGroup` ask for a [confirmation](docs/configuration.md#confirmations) when the grant
+  carries roles of the realm's `realm-management` client (admin rights), directly, through nested composite roles or
+  through a parent group, and the dialog names those roles. With `MCP_CONFIRM_MODE=flag` they then need
+  `confirm=true`. When the server may not read the realm's clients, they ask for every grant that reaches a client
+  role.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added
