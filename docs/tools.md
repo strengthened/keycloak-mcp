@@ -33,6 +33,11 @@ changes these settings.
 
 ## Users
 
+Every tool that changes a user picked by id takes the username too, as `expectedUsername`: `updateUser`,
+`resetPassword`, `deleteUser`, `logoutUser`, `assignRealmRole`, `unassignRealmRole`, `addUserToGroup` and
+`removeUserFromGroup`. The server reads the user first and refuses the call, changing nothing, when the id names
+someone else; the comparison ignores case. Dialogs name the user as `user jdoe (<id>)`.
+
 | Tool | Effect | Example prompt |
 |---|---|---|
 | `searchUsers` | read-only | "List users in realm acme whose email ends with @corp.com." |

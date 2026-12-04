@@ -18,6 +18,10 @@ All notable changes to keycloak-mcp are listed here. The format follows
   through a parent group, and the dialog names those roles. With `MCP_CONFIRM_MODE=flag` they then need
   `confirm=true`. When the server may not read the realm's clients, they ask for every grant that reaches a client
   role.
+- **Breaking:** `updateUser`, `resetPassword`, `deleteUser`, `logoutUser`, `assignRealmRole`, `unassignRealmRole`,
+  `addUserToGroup` and `removeUserFromGroup` require `expectedUsername`, the username of the user named by `userId`.
+  The server refuses the call, changing nothing, when the id names someone else. Dialogs name the user as
+  `user <username> (<id>)` instead of the id alone.
 
 ## [0.5.0] - 2026-12-02
 

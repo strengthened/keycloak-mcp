@@ -19,6 +19,8 @@ The risks to know about:
   what; turning event recording off loses the events from then on.
 - **The model can get it wrong.** An AI client may misread a request, pick the wrong realm or object, or call a tool
   you did not expect. The confirmation dialog and the `master` realm guard reduce this risk but do not remove it.
+  Tools that change a user refuse an id whose username differs from the one the model sends, which catches a stale
+  or misread id, but the model supplies both and can still pick the wrong user.
   The dialog names the action, the target and the realm; read it before you accept. A client can answer dialogs
   without asking you, for example through a Claude Code `Elicitation` hook. With `MCP_CONFIRM_MODE=flag` the client
   itself sets `confirm=true`, so the model can confirm a destructive call on its own. Review each call before you

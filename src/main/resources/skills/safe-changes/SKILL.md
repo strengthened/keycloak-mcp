@@ -15,6 +15,8 @@ them.
 Read the object you are about to change with the matching read tool, for
 example `getClient` before `updateClient`, `getUserRoles` before
 `assignRealmRole`, or `getAuthenticationFlow` before any flow change. Keep what you read: it is the way back.
+Tools that change a user take its username next to its id: pass the username you read with the id, never a
+guess.
 
 When the request names something that does not exist, or matches more than
 one object (two users found by `searchUsers`, for example), stop and ask the
