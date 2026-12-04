@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.service;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
@@ -13,6 +14,8 @@ import jakarta.inject.Singleton;
 
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
+import org.keycloak.representations.idm.GroupRepresentation;
+import org.keycloak.representations.idm.MappingsRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 
 /**
@@ -46,6 +49,30 @@ public class AdminGrants {
         return KeycloakErrors.call(() -> {
             RealmResource resource = keycloak.realm(realm);
             return new Check(adminRoles(resource, List.of(resource.roles().get(role).toRepresentation())));
+        });
+    }
+
+    /**
+     * The admin roles that joining the group at {@code path} carries: the roles mapped to the group and to every
+     * parent group, since members inherit those too.
+     */
+    public Check ofGroup(String realm, String path) {
+        return KeycloakErrors.call(() -> {
+            RealmResource resource = keycloak.realm(realm);
+            List<RoleRepresentation> mapped = new ArrayList<>();
+            GroupRepresentation group = resource.getGroupByPath(path);
+            while (group != null) {
+                MappingsRepresentation mappings = resource.groups().group(group.getId()).roles().getAll();
+                if (mappings.getRealmMappings() != null) {
+                    mapped.addAll(mappings.getRealmMappings());
+                }
+                if (mappings.getClientMappings() != null) {
+                    mappings.getClientMappings().values().forEach(client -> mapped.addAll(client.getMappings()));
+                }
+                group = group.getParentId() == null ? null
+                        : resource.groups().group(group.getParentId()).toRepresentation();
+            }
+            return new Check(adminRoles(resource, mapped));
         });
     }
 
