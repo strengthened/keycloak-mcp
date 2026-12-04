@@ -112,7 +112,9 @@ class ToolAuditTest {
         List<String> lines;
         try (LogCapture capture = new LogCapture()) {
             McpClients.connected().when()
-                    .toolsCall("deleteUser", Map.of("realm", "acme", "userId", "00000000-0000-0000-0000-000000000000"),
+                    .toolsCall("deleteUser",
+                            Map.of("realm", "acme", "userId", "00000000-0000-0000-0000-000000000000", "expectedUsername",
+                                    "nobody"),
                             r -> assertTrue(r.isError()))
                     .thenAssertResults();
             lines = auditLines(capture);

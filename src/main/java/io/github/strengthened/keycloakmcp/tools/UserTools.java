@@ -113,10 +113,12 @@ public class UserTools {
     String deleteUser(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
             @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
             Elicitation elicitation) {
+        String username = users.expect(realm, userId, expectedUsername);
         confirmation.require("deleteUser", elicitation, confirm,
-                "Delete user " + userId + " in realm " + realm + "? Irreversible.");
+                "Delete " + UserService.label(username, userId) + " in realm " + realm + "? Irreversible.");
         users.delete(realm, userId);
         return "Deleted user " + userId + " in realm " + realm;
     }

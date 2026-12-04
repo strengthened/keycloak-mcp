@@ -59,13 +59,18 @@ class ConfirmAuditTest {
         String id = createThrowawayUser();
         String line;
         try (LogCapture capture = new LogCapture()) {
-            callAnswering("deleteUser", Map.of("realm", "acme", "userId", id), action, confirm,
+            callAnswering("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)), action,
+                    confirm,
                     response -> assertTrue(response.isError()));
             line = onlyAuditLine(capture);
         }
 
         assertTrue(line.contains("tool=\"deleteUser\" realm=\"acme\""), line);
         assertTrue(line.contains("outcome=\"declined\""), line);
+    }
+
+    String username(String id) {
+        return keycloak.realm("acme").users().get(id).toRepresentation().getUsername();
     }
 
     @Test
@@ -75,7 +80,7 @@ class ConfirmAuditTest {
         try (LogCapture capture = new LogCapture()) {
             McpStreamableTestClient client = elicitingClient();
             var pending = client.when()
-                    .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id),
+                    .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)),
                             response -> assertTrue(response.isError()));
             awaitElicitation(client);
             pending.thenAssertResults();
@@ -92,7 +97,8 @@ class ConfirmAuditTest {
         String line;
         try (LogCapture capture = new LogCapture()) {
             McpClients.connected().when()
-                    .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "confirm", true),
+                    .toolsCall("deleteUser",
+                            Map.of("realm", "acme", "userId", id, "expectedUsername", username(id), "confirm", true),
                             response -> assertTrue(response.isError()))
                     .thenAssertResults();
             line = onlyAuditLine(capture);
@@ -106,7 +112,7 @@ class ConfirmAuditTest {
         String id = createThrowawayUser();
         String line;
         try (LogCapture capture = new LogCapture()) {
-            callAnswering("deleteUser", Map.of("realm", "acme", "userId", id), "accept", true,
+            callAnswering("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)), "accept", true,
                     response -> assertTrue(!response.isError()));
             line = onlyAuditLine(capture);
         }

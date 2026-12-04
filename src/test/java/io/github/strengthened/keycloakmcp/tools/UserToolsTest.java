@@ -12,6 +12,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -88,15 +89,17 @@ class UserToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "confirm", false), response -> {
+                .toolsCall("deleteUser",
+                        Map.of("realm", "acme", "userId", id, "expectedUsername", username(id), "confirm", false), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("confirm=true"), text(response));
+                        })
+                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)), response -> {
                     assertTrue(response.isError());
                     assertTrue(text(response).contains("confirm=true"), text(response));
                 })
-                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id), response -> {
-                    assertTrue(response.isError());
-                    assertTrue(text(response).contains("confirm=true"), text(response));
-                })
-                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "confirm", "true"),
+                .toolsCall("deleteUser",
+                        Map.of("realm", "acme", "userId", id, "expectedUsername", username(id), "confirm", "true"),
                         response -> assertTrue(response.isError()))
                 .thenAssertResults();
 
@@ -110,10 +113,11 @@ class UserToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "confirm", true), response -> {
-                    assertFalse(response.isError(), text(response));
-                    assertEquals("Deleted user " + id + " in realm acme", text(response));
-                })
+                .toolsCall("deleteUser",
+                        Map.of("realm", "acme", "userId", id, "expectedUsername", username(id), "confirm", true), response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertEquals("Deleted user " + id + " in realm acme", text(response));
+                        })
                 .thenAssertResults();
 
         client.disconnect();
@@ -126,7 +130,8 @@ class UserToolsTest {
 
         client.when()
                 .toolsCall("deleteUser",
-                        Map.of("realm", "acme", "userId", "00000000-0000-0000-0000-000000000000", "confirm", true),
+                        Map.of("realm", "acme", "userId", "00000000-0000-0000-0000-000000000000", "expectedUsername", "nobody",
+                                "confirm", true),
                         response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("404"), text(response));
@@ -134,6 +139,43 @@ class UserToolsTest {
                 .thenAssertResults();
 
         client.disconnect();
+    }
+
+    String username(String id) {
+        return keycloak.realm("acme").users().get(id).toRepresentation().getUsername();
+    }
+
+    @Test
+    void deleteUserRefusesAnotherUsersId() {
+        String id = createThrowawayUser();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername", "jdoe", "confirm", true),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertEquals("User " + id + " in realm acme is " + username(id)
+                                    + ", not jdoe. Nothing was changed.", text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertTrue(userExists(id));
+    }
+
+    @Test
+    void deleteUserMatchesTheUsernameInAnyCase() {
+        String id = createThrowawayUser();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername",
+                        username(id).toUpperCase(Locale.ROOT), "confirm", true),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+
+        client.disconnect();
+        assertFalse(userExists(id));
     }
 
     static List<String> usernames(ToolResponse response) {
@@ -361,10 +403,12 @@ class UserToolsTest {
                     assertTrue(response.isError());
                     assertTrue(text(response).contains("master"), text(response));
                 })
-                .toolsCall("deleteUser", Map.of("realm", "master", "userId", adminId, "confirm", true), response -> {
-                    assertTrue(response.isError());
-                    assertTrue(text(response).contains("master"), text(response));
-                })
+                .toolsCall("deleteUser",
+                        Map.of("realm", "master", "userId", adminId, "expectedUsername", "admin", "confirm", true),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("master"), text(response));
+                        })
                 .thenAssertResults();
 
         client.disconnect();
