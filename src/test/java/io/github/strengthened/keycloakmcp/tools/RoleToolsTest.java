@@ -175,6 +175,46 @@ class RoleToolsTest {
         client.disconnect();
     }
 
+    /** A realm role that holds a realm role that holds the given realm-management role. */
+    String createRoleCarrying(String adminRole) {
+        String inner = createThrowawayRole();
+        String outer = createThrowawayRole();
+        var acme = keycloak.realm("acme");
+        String rm = acme.clients().findByClientId("realm-management").getFirst().getId();
+        acme.roles().get(inner).addComposites(List.of(acme.clients().get(rm).roles().get(adminRole).toRepresentation()));
+        acme.roles().get(outer).addComposites(List.of(acme.roles().get(inner).toRepresentation()));
+        return outer;
+    }
+
+    boolean holds(String userId, String role) {
+        return keycloak.realm("acme").users().get(userId).roles().realmLevel().listAll().stream()
+                .anyMatch(r -> r.getName().equals(role));
+    }
+
+    @Test
+    void assignRoleCarryingAdminRolesNeedsConfirm() {
+        String role = createRoleCarrying("manage-users");
+        String userId = jdoeId();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role), response -> {
+                    assertTrue(response.isError(), text(response));
+                    assertTrue(text(response).contains("manage-users"), text(response));
+                    assertTrue(text(response).contains("confirm=true"), text(response));
+                })
+                .thenAssertResults();
+        assertFalse(holds(userId, role));
+
+        client.when()
+                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role, "confirm", true),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+        assertTrue(holds(userId, role));
+
+        client.disconnect();
+    }
+
     @Test
     void assignUnknownRealmRole() {
         McpStreamableTestClient client = McpClients.connected();

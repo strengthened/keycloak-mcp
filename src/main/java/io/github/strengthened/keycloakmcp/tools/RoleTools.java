@@ -14,6 +14,7 @@ import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.RoleDetail;
 import io.github.strengthened.keycloakmcp.model.RoleSummary;
+import io.github.strengthened.keycloakmcp.service.AdminGrants;
 import io.github.strengthened.keycloakmcp.service.RoleService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
@@ -28,6 +29,9 @@ public class RoleTools {
 
     @Inject
     RoleService roles;
+
+    @Inject
+    AdminGrants adminGrants;
 
     @Tool(title = "List realm roles", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the realm roles of a realm, including built-in ones such as offline_access.")
     List<RoleSummary> listRealmRoles(@ToolArg(description = "Realm name") @NotBlank String realm) {
@@ -63,11 +67,22 @@ public class RoleTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Assign realm role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Grant a realm role to a user. Refused for the master realm.")
+    @Tool(title = "Assign realm role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Grant a realm role to a user. When the role"
+            + " carries roles of the realm-management client (admin rights), directly or through composites, "
+            + Confirmation.ASKS_LOWER + " Refused for the master realm.")
     String assignRealmRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
-            @ToolArg(description = "Realm role name") @NotBlank String role) {
+            @ToolArg(description = "Realm role name") @NotBlank String role,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        AdminGrants.Check check = adminGrants.ofRealmRole(realm, role);
+        if (check.needsConfirmation()) {
+            confirmation.require("assignRealmRole", elicitation, confirm, "Grant realm role " + role + " to user "
+                    + userId + " in realm " + realm + "? " + check.consequence(),
+                    "Realm role " + role + " grants admin rights in realm " + realm + ". " + check.consequence()
+                            + " Call again with confirm=true to proceed.");
+        }
         roles.assignRealmRole(realm, userId, role);
         return "Assigned realm role " + role + " to user " + userId + " in realm " + realm;
     }
