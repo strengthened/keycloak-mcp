@@ -57,6 +57,13 @@ confirmMode: ""
 # -- Enables the client secret tools, which return live credentials (MCP_CLIENT_SECRETS_ENABLED)
 clientSecretsEnabled: false
 
+# Tool calls per user, counted in memory on each replica: with replicaCount N a user can reach N times the rate
+rateLimit:
+  # -- Tool calls each user may make per period (MCP_RATE_LIMIT_CALLS); 0 means no limit
+  calls: 0
+  # -- The period, e.g. 30s, 1m or 1h (MCP_RATE_LIMIT_PERIOD); empty means 1m
+  period: ""
+
 # Keycloak documentation for the doc tools, read from GitHub (keycloak/keycloak) or a mirror. With networkPolicy.egress
 # set, allow port 443 to api.github.com and raw.githubusercontent.com, the mirror or the proxy, unless docs are off
 docs:

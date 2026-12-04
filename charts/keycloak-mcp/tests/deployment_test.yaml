@@ -186,6 +186,35 @@ tests:
             name: MCP_DOCS_ENABLED
             value: "true"
 
+  - it: maps the rate limit values to env vars
+    set:
+      rateLimit.calls: 30
+      rateLimit.period: 1m
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_RATE_LIMIT_CALLS
+            value: "30"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_RATE_LIMIT_PERIOD
+            value: 1m
+
+  - it: leaves the rate limit to the server default when unset
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_RATE_LIMIT_CALLS
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_RATE_LIMIT_PERIOD
+          any: true
+
   - it: sets the log format
     set:
       logs.format: text

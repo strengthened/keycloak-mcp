@@ -114,6 +114,19 @@
     "clientSecretsEnabled": {
       "type": "boolean"
     },
+    "rateLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "period": {
+          "type": "string"
+        }
+      }
+    },
     "docs": {
       "type": "object",
       "additionalProperties": false,

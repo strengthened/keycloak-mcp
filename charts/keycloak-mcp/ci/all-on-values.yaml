@@ -40,6 +40,9 @@ networkPolicy:
     - ports:
         - port: 443
           protocol: TCP
+rateLimit:
+  calls: 60
+  period: 1m
 docs:
   enabled: true
   apiUrl: https://git.example.com/api/v3/repos/keycloak/keycloak

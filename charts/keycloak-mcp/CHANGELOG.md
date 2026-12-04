@@ -8,6 +8,12 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+### Added
+
+- `rateLimit.calls` and `rateLimit.period` set `MCP_RATE_LIMIT_CALLS` and `MCP_RATE_LIMIT_PERIOD`, a limit on tool
+  calls per user; each renders only when set. The count lives in each replica, so with `replicaCount` N a user can
+  reach N times the rate. They need a server with the rate limit.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added
