@@ -423,10 +423,12 @@ class UserToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("updateUser", Map.of("realm", "acme", "userId", id, "firstName", "Changed"), response -> {
-                    assertFalse(response.isError(), text(response));
-                    assertEquals("Changed", readTree(text(response)).get("firstName").asText());
-                })
+                .toolsCall("updateUser",
+                        Map.of("realm", "acme", "userId", id, "expectedUsername", username(id), "firstName", "Changed"),
+                        response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertEquals("Changed", readTree(text(response)).get("firstName").asText());
+                        })
                 .thenAssertResults();
 
         client.disconnect();
@@ -438,6 +440,41 @@ class UserToolsTest {
     }
 
     @Test
+    void updateUserRefusesAnotherUsersId() {
+        String id = createThrowawayUser();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("updateUser", Map.of("realm", "acme", "userId", id, "expectedUsername", "jdoe", "firstName",
+                        "Changed"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).endsWith(", not jdoe. Nothing was changed."), text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals("Temp", keycloak.realm("acme").users().get(id).toRepresentation().getFirstName());
+    }
+
+    @Test
+    void resetPasswordRefusesAnotherUsersId() throws Exception {
+        String id = createThrowawayUser();
+        String password = "Pw-" + UUID.randomUUID();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("resetPassword", Map.of("realm", "acme", "userId", id, "expectedUsername", "jdoe", "password",
+                        password, "temporary", false), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).endsWith(", not jdoe. Nothing was changed."), text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertTrue(keycloak.realm("acme").users().get(id).credentials().isEmpty());
+    }
+
+    @Test
     void resetPasswordPermanent() throws Exception {
         String id = createThrowawayUser();
         String username = keycloak.realm("acme").users().get(id).toRepresentation().getUsername();
@@ -445,7 +482,9 @@ class UserToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("resetPassword", Map.of("realm", "acme", "userId", id, "password", password, "temporary", false),
+                .toolsCall("resetPassword",
+                        Map.of("realm", "acme", "userId", id, "expectedUsername", username, "password", password, "temporary",
+                                false),
                         response -> {
                             assertFalse(response.isError(), text(response));
                             assertFalse(text(response).contains(password), text(response));
@@ -463,10 +502,12 @@ class UserToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("resetPassword", Map.of("realm", "acme", "userId", id, "password", password), response -> {
-                    assertFalse(response.isError(), text(response));
-                    assertFalse(text(response).contains(password), text(response));
-                })
+                .toolsCall("resetPassword",
+                        Map.of("realm", "acme", "userId", id, "expectedUsername", username(id), "password", password),
+                        response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertFalse(text(response).contains(password), text(response));
+                        })
                 .thenAssertResults();
 
         client.disconnect();

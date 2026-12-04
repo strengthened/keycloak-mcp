@@ -97,14 +97,16 @@ public class SessionService {
      * Logs a user out: Keycloak's user logout ends the regular sessions and rejects older tokens but leaves the offline
      * sessions listed, so they are deleted too.
      *
+     * @param expectedUsername the username {@code userId} must have; a mismatch is refused before the question
      * @param confirm takes the question with the session counts read just before; it throws to refuse
      * @return what ended
      */
-    public String logoutUser(String realm, String userId, Consumer<String> confirm) {
+    public String logoutUser(String realm, String userId, String expectedUsername, Consumer<String> confirm) {
         List<SessionInfo> sessions = forUser(realm, userId);
         return KeycloakErrors.call(() -> {
             UserResource user = keycloak.realm(realm).users().get(userId);
-            String username = user.toRepresentation().getUsername();
+            String username = UserService.requireExpected(realm, userId, user.toRepresentation().getUsername(),
+                    expectedUsername);
             long regular = sessions.stream().filter(s -> s.type() == SessionType.REGULAR).count();
             List<String> offline = sessions.stream().filter(s -> s.type() == SessionType.OFFLINE)
                     .map(SessionInfo::id).toList();

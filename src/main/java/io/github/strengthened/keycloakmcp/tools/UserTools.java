@@ -82,11 +82,13 @@ public class UserTools {
     UserDetail updateUser(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
             @ToolArg(description = "Email address") Optional<@Email String> email,
             @ToolArg(description = "First name") Optional<String> firstName,
             @ToolArg(description = "Last name") Optional<String> lastName,
             @ToolArg(description = "Whether the user can log in") Optional<Boolean> enabled,
             @ToolArg(description = "Attributes to set, each a list of values, e.g. {\"department\": [\"finance\"]}") Optional<Map<String, List<String>>> attributes) {
+        users.expect(realm, userId, expectedUsername);
         return users.update(realm, userId, input(email, firstName, lastName, enabled, attributes));
     }
 
@@ -95,8 +97,10 @@ public class UserTools {
     String resetPassword(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
             @ToolArg(description = "New password") @NotBlank String password,
             @ToolArg(description = "Whether the user must change it at next login", defaultValue = "true") boolean temporary) {
+        users.expect(realm, userId, expectedUsername);
         users.resetPassword(realm, userId, password, temporary);
         return "Password set for user " + userId + " in realm " + realm + (temporary ? "; change required at next login" : "");
     }

@@ -60,6 +60,11 @@ public class UserService {
      */
     public String expect(String realm, String userId, String expectedUsername) {
         String username = KeycloakErrors.call(() -> user(realm, userId).toRepresentation().getUsername());
+        return requireExpected(realm, userId, username, expectedUsername);
+    }
+
+    /** The comparison of {@link #expect}, for callers that already read the user. */
+    public static String requireExpected(String realm, String userId, String username, String expectedUsername) {
         if (!username.equalsIgnoreCase(expectedUsername)) {
             throw new ToolCallException("User " + userId + " in realm " + realm + " is " + username + ", not "
                     + expectedUsername + ". Nothing was changed.");
