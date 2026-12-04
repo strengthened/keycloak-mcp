@@ -103,7 +103,8 @@ class ConfirmElicitationTest {
 
     /** Calls deleteUser, answers its dialog with {@code action} and {@code confirm}, and checks the tool response. */
     void deleteUserAnswering(String id, String action, Boolean confirm, Consumer<ToolResponse> check) {
-        callAnswering("deleteUser", Map.of("realm", "acme", "userId", id), action, confirm, check);
+        callAnswering("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)), action, confirm,
+                check);
     }
 
     /** Calls a tool, declines its dialog, checks the refusal, and checks that the message names each of {@code named}. */
@@ -122,12 +123,42 @@ class ConfirmElicitationTest {
         callAnswering(tool, args, "accept", true, response -> assertFalse(response.isError(), text(response)));
     }
 
+    String username(String id) {
+        return keycloak.realm("acme").users().get(id).toRepresentation().getUsername();
+    }
+
+    @Test
+    void deleteUserDialogNamesTheUser() {
+        String id = createThrowawayUser();
+        String message = callAnswering("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername",
+                username(id)), "decline", null, response -> assertTrue(response.isError()));
+
+        assertTrue(message.contains("user " + username(id) + " (" + id + ")"), message);
+    }
+
+    @Test
+    void deleteUserMismatchSendsNoDialog() {
+        String id = createThrowawayUser();
+        McpStreamableTestClient client = elicitingClient();
+
+        client.when()
+                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername", "jdoe"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).contains(", not jdoe. Nothing was changed."), text(response));
+                })
+                .thenAssertResults();
+
+        assertEquals(List.of(), client.snapshot().requests());
+        client.disconnect();
+        assertTrue(userExists(id));
+    }
+
     @Test
     void deleteUserAsksWithACheckbox() {
         String id = createThrowawayUser();
         McpStreamableTestClient client = elicitingClient();
         var pending = client.when()
-                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id), response -> {
+                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)), response -> {
                 });
         JsonObject params = awaitElicitation(client).getJsonObject("params");
         answer(client, client.snapshot().requests().getFirst(), "decline", null);
@@ -198,7 +229,7 @@ class ConfirmElicitationTest {
         McpStreamableTestClient client = elicitingClient();
 
         var pending = client.when()
-                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id), response -> {
+                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)), response -> {
                     assertTrue(response.isError());
                     assertTrue(text(response).contains("no answer within 2 s"), text(response));
                     assertTrue(text(response).endsWith("Nothing was changed."), text(response));
@@ -216,11 +247,12 @@ class ConfirmElicitationTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("deleteUser", Map.of("realm", "acme", "userId", id, "confirm", true), response -> {
-                    assertTrue(response.isError());
-                    assertTrue(text(response).contains("MCP_CONFIRM_MODE=flag"), text(response));
-                    assertTrue(text(response).endsWith("Nothing was changed."), text(response));
-                })
+                .toolsCall("deleteUser",
+                        Map.of("realm", "acme", "userId", id, "expectedUsername", username(id), "confirm", true), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("MCP_CONFIRM_MODE=flag"), text(response));
+                            assertTrue(text(response).endsWith("Nothing was changed."), text(response));
+                        })
                 .thenAssertResults();
         client.disconnect();
 
@@ -252,7 +284,7 @@ class ConfirmElicitationTest {
 
         client.when()
                 .toolsCall("deleteUser")
-                .withArguments(Map.of("realm", "acme", "userId", id))
+                .withArguments(Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)))
                 .withRawAssert(raw -> {
                     JsonObject result = raw.getJsonObject("result");
                     assertEquals("input_required", result.getString("resultType"), raw.encode());
@@ -275,7 +307,7 @@ class ConfirmElicitationTest {
 
         client.when()
                 .toolsCall("deleteUser")
-                .withArguments(Map.of("realm", "acme", "userId", id))
+                .withArguments(Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)))
                 .withInputResponses(elicitationAnswer("accept", true))
                 .withAssert(response -> {
                     assertFalse(response.isError(), text(response));
@@ -295,7 +327,7 @@ class ConfirmElicitationTest {
 
         client.when()
                 .toolsCall("deleteUser")
-                .withArguments(Map.of("realm", "acme", "userId", id))
+                .withArguments(Map.of("realm", "acme", "userId", id, "expectedUsername", username(id)))
                 .withInputResponses(elicitationAnswer("decline", null))
                 .withAssert(response -> {
                     assertTrue(response.isError());
@@ -314,10 +346,11 @@ class ConfirmElicitationTest {
         McpStreamableTestClient client = elicitingClient();
 
         client.when()
-                .toolsCall("deleteUser", Map.of("realm", "master", "userId", adminId), response -> {
-                    assertTrue(response.isError());
-                    assertTrue(text(response).contains("master"), text(response));
-                })
+                .toolsCall("deleteUser", Map.of("realm", "master", "userId", adminId, "expectedUsername", "admin"),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("master"), text(response));
+                        })
                 .thenAssertResults();
 
         assertEquals(List.of(), client.snapshot().requests());

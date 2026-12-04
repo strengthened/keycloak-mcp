@@ -21,6 +21,7 @@ import io.github.strengthened.keycloakmcp.model.UserDetail;
 import io.github.strengthened.keycloakmcp.model.UserInput;
 import io.github.strengthened.keycloakmcp.model.RoleMappings;
 import io.github.strengthened.keycloakmcp.model.UserSummary;
+import io.quarkiverse.mcp.server.ToolCallException;
 
 @Singleton
 public class UserService {
@@ -47,6 +48,28 @@ public class UserService {
 
     public RoleMappings roles(String realm, String userId) {
         return KeycloakErrors.call(() -> roles(user(realm, userId).roles().getAll()));
+    }
+
+    /** Description of the {@code expectedUsername} argument. */
+    public static final String EXPECTED_ARG = "Username of that user, as read with getUser or searchUsers; the call is"
+            + " refused if the id names someone else";
+
+    /**
+     * Reads the user and returns its username, or refuses when it is not {@code expectedUsername}. Keycloak stores
+     * usernames in lower case, so the comparison ignores case.
+     */
+    public String expect(String realm, String userId, String expectedUsername) {
+        String username = KeycloakErrors.call(() -> user(realm, userId).toRepresentation().getUsername());
+        if (!username.equalsIgnoreCase(expectedUsername)) {
+            throw new ToolCallException("User " + userId + " in realm " + realm + " is " + username + ", not "
+                    + expectedUsername + ". Nothing was changed.");
+        }
+        return username;
+    }
+
+    /** How a dialog names a user: readable for the person, exact for the record. */
+    public static String label(String username, String userId) {
+        return "user " + username + " (" + userId + ")";
     }
 
     public void delete(String realm, String userId) {
