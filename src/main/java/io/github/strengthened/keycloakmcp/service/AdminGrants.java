@@ -8,9 +8,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
@@ -31,25 +34,31 @@ public class AdminGrants {
     @Caller
     Keycloak keycloak;
 
-    /** The admin roles a grant carries; empty when it carries none. */
-    public record Check(List<String> roles) {
+    /**
+     * The admin roles a grant carries, empty when it carries none; {@code unchecked} when Keycloak refused (403) a
+     * read the check needs, so the grant may carry any.
+     */
+    public record Check(List<String> roles, boolean unchecked) {
+
+        static final Check UNCHECKED = new Check(List.of(), true);
 
         public boolean needsConfirmation() {
-            return !roles.isEmpty();
+            return unchecked || !roles.isEmpty();
         }
 
         /** The sentence for the dialog and the flag refusal. */
         public String consequence() {
-            return "It carries admin roles of " + CLIENT + ": " + String.join(", ", roles) + ".";
+            return unchecked
+                    ? "The server could not check whether it carries admin roles of " + CLIENT
+                            + " (missing read permission)."
+                    : "It carries admin roles of " + CLIENT + ": " + String.join(", ", roles) + ".";
         }
     }
 
     /** The admin roles that granting the realm role {@code role} carries. */
     public Check ofRealmRole(String realm, String role) {
-        return KeycloakErrors.call(() -> {
-            RealmResource resource = keycloak.realm(realm);
-            return new Check(adminRoles(resource, List.of(resource.roles().get(role).toRepresentation())));
-        });
+        RealmResource resource = keycloak.realm(realm);
+        return unlessForbidden(() -> adminRoles(resource, List.of(resource.roles().get(role).toRepresentation())));
     }
 
     /**
@@ -57,8 +66,8 @@ public class AdminGrants {
      * parent group, since members inherit those too.
      */
     public Check ofGroup(String realm, String path) {
-        return KeycloakErrors.call(() -> {
-            RealmResource resource = keycloak.realm(realm);
+        RealmResource resource = keycloak.realm(realm);
+        return unlessForbidden(() -> {
             List<RoleRepresentation> mapped = new ArrayList<>();
             GroupRepresentation group = resource.getGroupByPath(path);
             while (group != null) {
@@ -72,16 +81,31 @@ public class AdminGrants {
                 group = group.getParentId() == null ? null
                         : resource.groups().group(group.getParentId()).toRepresentation();
             }
-            return new Check(adminRoles(resource, mapped));
+            return adminRoles(resource, mapped);
+        });
+    }
+
+    /** Runs the check; a 403 makes it {@link Check#UNCHECKED}, other failures keep their messages. */
+    private static Check unlessForbidden(Supplier<List<String>> roles) {
+        return KeycloakErrors.call(() -> {
+            try {
+                return new Check(roles.get(), false);
+            } catch (WebApplicationException e) {
+                if (e.getResponse().getStatus() == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return Check.UNCHECKED;
+                }
+                throw e;
+            }
         });
     }
 
     /**
      * Walks the composites breadth first. An admin role counts by name and is not expanded, so the dialog names
-     * {@code realm-admin} rather than the 20 roles it holds.
+     * {@code realm-admin} rather than the 20 roles it holds. The client is looked up only once a client role shows
+     * up, so a caller who may not read clients is asked only for grants that reach one.
      */
     private List<String> adminRoles(RealmResource realm, Collection<RoleRepresentation> granted) {
-        List<String> clients = realm.clients().findByClientId(CLIENT).stream().map(c -> c.getId()).toList();
+        List<String> clients = null;
         Set<String> admin = new TreeSet<>();
         Set<String> seen = new HashSet<>();
         Deque<RoleRepresentation> todo = new ArrayDeque<>(granted);
@@ -90,9 +114,16 @@ public class AdminGrants {
             if (!seen.add(role.getId())) {
                 continue;
             }
-            if (clients.contains(role.getContainerId())) {
-                admin.add(role.getName());
-            } else if (Boolean.TRUE.equals(role.isComposite())) {
+            if (Boolean.TRUE.equals(role.getClientRole())) {
+                if (clients == null) {
+                    clients = realm.clients().findByClientId(CLIENT).stream().map(c -> c.getId()).toList();
+                }
+                if (clients.contains(role.getContainerId())) {
+                    admin.add(role.getName());
+                    continue;
+                }
+            }
+            if (Boolean.TRUE.equals(role.isComposite())) {
                 todo.addAll(realm.rolesById().getRoleComposites(role.getId()));
             }
         }
