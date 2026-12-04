@@ -25,6 +25,10 @@ The risks to know about:
   without asking you, for example through a Claude Code `Elicitation` hook. With `MCP_CONFIRM_MODE=flag` the client
   itself sets `confirm=true`, so the model can confirm a destructive call on its own. Review each call before you
   approve it.
+- **A client can loop.** A model that retries or repeats itself can send tool calls as fast as it likes, and each one
+  reaches Keycloak as the signed-in user. On the HTTP server, `MCP_RATE_LIMIT_CALLS` caps the calls per user (see
+  [Rate limit](configuration.md#rate-limit)); it is off by default, and each replica counts on its own, so N replicas
+  allow N times the rate. Over stdio nothing limits the calls.
 - **The server can do whatever the Keycloak identity it acts as can do.** Over stdio that is its admin account: give it
   only the roles it needs, and only in the realms it must manage. Over HTTP it acts as each signed-in user, so every
   user with the `mcp-admin` role can do through the MCP client whatever their own Keycloak admin roles allow; grant
