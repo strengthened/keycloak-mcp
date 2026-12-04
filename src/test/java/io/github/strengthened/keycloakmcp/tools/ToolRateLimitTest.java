@@ -78,6 +78,20 @@ class ToolRateLimitTest {
     }
 
     @Test
+    void stdioLetsEveryCallPass() {
+        ToolRateLimit limit = new ToolRateLimit(1, Duration.ofMinutes(1), true);
+        assertEquals(0, limit.acquire("alice"));
+        assertEquals(0, limit.acquire("alice"));
+    }
+
+    @Test
+    void negativeCallsAreRefusedOverStdioToo() {
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> new ToolRateLimit(-1, Duration.ofMinutes(1), true));
+        assertTrue(error.getMessage().startsWith("MCP_RATE_LIMIT_CALLS"), error.getMessage());
+    }
+
+    @Test
     void negativeCallsAreRefused() {
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> limit(-1, Duration.ofMinutes(1)));
