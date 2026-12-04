@@ -43,7 +43,9 @@ every value with its comment.
 `oidc.url`, `oidc.audience`, `oidc.clientId`, `oidc.role` and `oidc.scope` set the `MCP_OIDC_*` variables of
 [HTTP authentication](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md#http-authentication);
 when empty, the server defaults apply. `corsOrigins`, `confirmMode` and `clientSecretsEnabled` set
-`MCP_CORS_ORIGINS`, `MCP_CONFIRM_MODE` and `MCP_CLIENT_SECRETS_ENABLED`. `docs.enabled`, `docs.apiUrl`,
+`MCP_CORS_ORIGINS`, `MCP_CONFIRM_MODE` and `MCP_CLIENT_SECRETS_ENABLED`. `rateLimit.calls` and `rateLimit.period` set
+`MCP_RATE_LIMIT_CALLS` and `MCP_RATE_LIMIT_PERIOD`, a limit on tool calls per user that each replica counts on its own.
+`docs.enabled`, `docs.apiUrl`,
 `docs.rawUrl`, `docs.proxy` and `docs.noProxy` set the `MCP_DOCS_*` variables of the
 [doc tools](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md); `docs.enabled=false` turns
 them off and stops every call to GitHub. The chart has no value for a docs mirror's CA, so such a CA must already be in

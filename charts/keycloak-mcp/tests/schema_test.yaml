@@ -30,6 +30,13 @@ tests:
       - failedTemplate:
           errorPattern: metrics/monitor/kind
 
+  - it: rejects a negative rate limit
+    set:
+      rateLimit.calls: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: rateLimit/calls
+
   - it: rejects a non-boolean docs.enabled
     set:
       docs.enabled: "no"

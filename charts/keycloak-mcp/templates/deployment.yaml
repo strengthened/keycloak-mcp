@@ -81,6 +81,14 @@ spec:
             {{- end }}
             - name: MCP_CLIENT_SECRETS_ENABLED
               value: {{ .Values.clientSecretsEnabled | quote }}
+            {{- with .Values.rateLimit.calls }}
+            - name: MCP_RATE_LIMIT_CALLS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.rateLimit.period }}
+            - name: MCP_RATE_LIMIT_PERIOD
+              value: {{ . | quote }}
+            {{- end }}
             {{- if eq .Values.docs.enabled false }}
             - name: MCP_DOCS_ENABLED
               value: "false"
