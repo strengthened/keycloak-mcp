@@ -176,21 +176,24 @@ class UserIdentityTest {
         McpStreamableTestClient client = McpClients.connected(createUserManager());
 
         client.when()
-                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role), response -> {
-                    assertTrue(response.isError());
-                    assertTrue(text(response).contains(UNCHECKED), text(response));
-                    assertTrue(text(response).contains("confirm=true"), text(response));
-                })
-                .toolsCall("addUserToGroup", Map.of("realm", "acme", "userId", userId, "path", path), response -> {
-                    assertTrue(response.isError());
-                    assertTrue(text(response).contains(UNCHECKED), text(response));
-                })
+                .toolsCall("assignRealmRole",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains(UNCHECKED), text(response));
+                            assertTrue(text(response).contains("confirm=true"), text(response));
+                        })
+                .toolsCall("addUserToGroup",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "path", path), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains(UNCHECKED), text(response));
+                        })
                 .thenAssertResults();
         assertTrue(acme().users().get(userId).roles().realmLevel().listAll().stream()
                 .noneMatch(r -> r.getName().equals(role)));
 
         client.when()
-                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role, "confirm", true),
+                .toolsCall("assignRealmRole",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role, "confirm", true),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
         client.disconnect();
@@ -202,10 +205,11 @@ class UserIdentityTest {
         String role = createAdminRole();
 
         McpClients.connected(McpClients.VIEWER_USER).when()
-                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", jdoeId(), "role", role), response -> {
-                    assertTrue(response.isError());
-                    assertTrue(text(response).startsWith(FORBIDDEN), text(response));
-                })
+                .toolsCall("assignRealmRole",
+                        Map.of("realm", "acme", "userId", jdoeId(), "expectedUsername", "jdoe", "role", role), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith(FORBIDDEN), text(response));
+                        })
                 .thenAssertResults();
     }
 
@@ -216,7 +220,8 @@ class UserIdentityTest {
         acme().roles().create(role);
 
         McpClients.connected(McpClients.VIEWER_USER).when()
-                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", jdoeId(), "role", username),
+                .toolsCall("assignRealmRole",
+                        Map.of("realm", "acme", "userId", jdoeId(), "expectedUsername", "jdoe", "role", username),
                         response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).startsWith(FORBIDDEN), text(response));

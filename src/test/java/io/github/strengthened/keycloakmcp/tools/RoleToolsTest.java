@@ -156,7 +156,8 @@ class RoleToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role),
+                .toolsCall("assignRealmRole",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
         client.when()
@@ -164,7 +165,8 @@ class RoleToolsTest {
                         response -> assertTrue(text(response).contains("\"" + role + "\""), text(response)))
                 .thenAssertResults();
         client.when()
-                .toolsCall("unassignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role),
+                .toolsCall("unassignRealmRole",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
         client.when()
@@ -198,16 +200,18 @@ class RoleToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role), response -> {
-                    assertTrue(response.isError(), text(response));
-                    assertTrue(text(response).contains("manage-users"), text(response));
-                    assertTrue(text(response).contains("confirm=true"), text(response));
-                })
+                .toolsCall("assignRealmRole",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role), response -> {
+                            assertTrue(response.isError(), text(response));
+                            assertTrue(text(response).contains("manage-users"), text(response));
+                            assertTrue(text(response).contains("confirm=true"), text(response));
+                        })
                 .thenAssertResults();
         assertFalse(holds(userId, role));
 
         client.when()
-                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role, "confirm", true),
+                .toolsCall("assignRealmRole",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role, "confirm", true),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
         assertTrue(holds(userId, role));
@@ -216,14 +220,55 @@ class RoleToolsTest {
     }
 
     @Test
+    void assignRealmRoleRefusesAnotherUsersIdBeforeTheAdminCheck() {
+        String role = createRoleCarrying("manage-users");
+        String userId = jdoeId();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "expectedUsername", "alice", "role",
+                        role), response -> {
+                            assertTrue(response.isError());
+                            assertEquals("User " + userId + " in realm acme is jdoe, not alice. Nothing was changed.",
+                                    text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertFalse(holds(userId, role));
+    }
+
+    @Test
+    void unassignRealmRoleRefusesAnotherUsersId() {
+        String role = createThrowawayRole();
+        String userId = jdoeId();
+        var acme = keycloak.realm("acme");
+        acme.users().get(userId).roles().realmLevel().add(List.of(acme.roles().get(role).toRepresentation()));
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("unassignRealmRole", Map.of("realm", "acme", "userId", userId, "expectedUsername", "alice",
+                        "role", role), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).endsWith("is jdoe, not alice. Nothing was changed."),
+                                    text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertTrue(holds(userId, role));
+    }
+
+    @Test
     void assignUnknownRealmRole() {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", jdoeId(), "role", "nope"), response -> {
-                    assertTrue(response.isError());
-                    assertTrue(text(response).contains("404"), text(response));
-                })
+                .toolsCall("assignRealmRole",
+                        Map.of("realm", "acme", "userId", jdoeId(), "expectedUsername", "jdoe", "role", "nope"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("404"), text(response));
+                        })
                 .thenAssertResults();
 
         client.disconnect();
@@ -239,10 +284,12 @@ class RoleToolsTest {
                     assertTrue(response.isError());
                     assertTrue(text(response).contains("master"), text(response));
                 })
-                .toolsCall("unassignRealmRole", Map.of("realm", "master", "userId", adminId, "role", "admin"), response -> {
-                    assertTrue(response.isError());
-                    assertTrue(text(response).contains("master"), text(response));
-                })
+                .toolsCall("unassignRealmRole",
+                        Map.of("realm", "master", "userId", adminId, "expectedUsername", "admin", "role", "admin"),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("master"), text(response));
+                        })
                 .thenAssertResults();
 
         client.disconnect();

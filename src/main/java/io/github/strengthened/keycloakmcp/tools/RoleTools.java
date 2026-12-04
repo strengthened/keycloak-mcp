@@ -15,6 +15,7 @@ import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.RoleDetail;
 import io.github.strengthened.keycloakmcp.model.RoleSummary;
 import io.github.strengthened.keycloakmcp.service.AdminGrants;
+import io.github.strengthened.keycloakmcp.service.UserService;
 import io.github.strengthened.keycloakmcp.service.RoleService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
@@ -32,6 +33,9 @@ public class RoleTools {
 
     @Inject
     AdminGrants adminGrants;
+
+    @Inject
+    UserService users;
 
     @Tool(title = "List realm roles", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the realm roles of a realm, including built-in ones such as offline_access.")
     List<RoleSummary> listRealmRoles(@ToolArg(description = "Realm name") @NotBlank String realm) {
@@ -73,13 +77,15 @@ public class RoleTools {
     String assignRealmRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
             @ToolArg(description = "Realm role name") @NotBlank String role,
             @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
             Elicitation elicitation) {
+        String username = users.expect(realm, userId, expectedUsername);
         AdminGrants.Check check = adminGrants.ofRealmRole(realm, role);
         if (check.needsConfirmation()) {
-            confirmation.require("assignRealmRole", elicitation, confirm, "Grant realm role " + role + " to user "
-                    + userId + " in realm " + realm + "? " + check.consequence(),
+            confirmation.require("assignRealmRole", elicitation, confirm, "Grant realm role " + role + " to "
+                    + UserService.label(username, userId) + " in realm " + realm + "? " + check.consequence(),
                     "Granting realm role " + role + " in realm " + realm + " needs confirm=true. "
                             + check.consequence() + " Call again with confirm=true to proceed.");
         }
@@ -92,7 +98,9 @@ public class RoleTools {
     String unassignRealmRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
             @ToolArg(description = "Realm role name") @NotBlank String role) {
+        users.expect(realm, userId, expectedUsername);
         roles.unassignRealmRole(realm, userId, role);
         return "Removed realm role " + role + " from user " + userId + " in realm " + realm;
     }
