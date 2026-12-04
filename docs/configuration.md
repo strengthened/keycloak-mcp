@@ -138,7 +138,7 @@ without a token. Port 8080 doesn't serve them, and the `stdio` profile opens no 
 
 | Metric | Tags | Meaning |
 |---|---|---|
-| `keycloak_mcp_tool_calls_total` | `tool`, `outcome` (`ok`, `tool_error`, `declined`) | Tool calls by how they ended |
+| `keycloak_mcp_tool_calls_total` | `tool`, `outcome` (`ok`, `tool_error`, `declined`, `limited`) | Tool calls by how they ended |
 | `keycloak_mcp_admin_requests_seconds` | `method`, `route`, `status` | Keycloak Admin API calls; `route` is a template such as `/admin/realms/{realm}/users/{id}` |
 | `mcp_server_requests_<method>_seconds` | `mcp_server`, `failure`, plus `tool_name`, `resource_uri` or `prompt_name` | Every MCP request, for example `mcp_server_requests_tools_call_seconds` |
 | `mcp_server_connections_active` | | Open MCP connections |
@@ -193,7 +193,7 @@ tool="getUser" realm="acme" caller="154ea35c-eb61-4e2a-b029-df5cfe56a0c0" outcom
 | `realm` | The call's `realm` argument, when the tool has one; quoted, escaped and cut at 128 characters |
 | `caller` | The token's `sub`, the same id Keycloak's admin events record; over stdio, the configured username or client id |
 | `callerName` | The token's `preferred_username`, only with `MCP_AUDIT_CALLER=username` and only when the token carries it |
-| `outcome` | `ok`, `tool_error`, or `declined` (a confirmation was refused, or `confirm=true` was missing) |
+| `outcome` | `ok`, `tool_error`, `declined` (a confirmation was refused, or `confirm=true` was missing), or `limited` (refused by the [rate limit](#rate-limit)) |
 | `durationMs` | Time from the call to its answer |
 | `session` | The first 16 hex characters of the SHA-256 of the MCP session id: it groups one session's calls without revealing the id. Absent for stateless requests (protocol `2026-07-28` and later), which have no session |
 
@@ -259,6 +259,28 @@ flowchart TD
 - The secret does reach the MCP client and ends up in its conversation history. Turn the variable on only where that
   history may hold credentials, and leave it off on shared HTTP deployments unless every `mcp-admin` user may see
   every client secret of the target Keycloak.
+
+## Rate limit
+
+The HTTP server can cap how many tool calls each user makes, so a client stuck in a loop can't flood Keycloak. It is
+off by default.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MCP_RATE_LIMIT_CALLS` | `0` | Tool calls each user may make per period; `0` turns the limit off |
+| `MCP_RATE_LIMIT_PERIOD` | `1m` | The period: a number followed by `ms`, `s`, `m`, `h` or `d`, such as `30s` or `1h`; a bare number means seconds |
+
+- Each user, named by the token's `sub`, may make up to `MCP_RATE_LIMIT_CALLS` calls at once, and gets them back
+  gradually at `MCP_RATE_LIMIT_CALLS` per period. With `60` and `1m`, a user can make 60 calls in a burst and then
+  one call a second.
+- A call over the limit fails as a tool error before the server exchanges a token or calls Keycloak:
+  `Too many tool calls: the limit is 60 per 60 s for each user. Retry in 1 s. Nothing was changed.` The model reads
+  the wait and can retry later. The [audit line](#logs) and `keycloak_mcp_tool_calls_total` show `outcome="limited"`.
+- Only tool calls count. Resource reads, prompts and the other MCP requests don't.
+- Each replica counts on its own, in memory: behind a load balancer with N replicas, a user can reach N times the
+  rate. A restart resets the counts.
+- Over stdio the limit doesn't apply. The server still refuses to start when `MCP_RATE_LIMIT_CALLS` is negative or
+  `MCP_RATE_LIMIT_PERIOD` is not positive.
 
 ## Keycloak documentation
 

@@ -10,6 +10,10 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 - Every tool has a title and the MCP behavior hints `readOnlyHint`, `destructiveHint`, `idempotentHint` and
   `openWorldHint`, so clients can tell reads from changes. The [Tools](docs/tools.md) page shows each tool's effect.
+- The HTTP server can limit tool calls per user: `MCP_RATE_LIMIT_CALLS` calls per `MCP_RATE_LIMIT_PERIOD` (default
+  `1m`), counted on each replica. A call over the limit fails as a tool error before it reaches Keycloak, and the
+  audit line and `keycloak_mcp_tool_calls_total` show `outcome="limited"`. Off by default. See
+  [Rate limit](docs/configuration.md#rate-limit).
 
 ### Changed
 
