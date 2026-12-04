@@ -49,20 +49,25 @@ public class ToolRateLimit implements ToolInputGuardrail {
     ToolRateLimit(@ConfigProperty(name = "keycloak-mcp.rate-limit.calls") int calls,
             @ConfigProperty(name = "keycloak-mcp.rate-limit.period") Duration period,
             @ConfigProperty(name = "quarkus.mcp.server.stdio.enabled") boolean stdio) {
-        this(stdio ? 0 : calls, period, System::nanoTime);
+        this(calls, period, System::nanoTime, stdio);
     }
 
     ToolRateLimit(int calls, Duration period, LongSupplier clock) {
+        this(calls, period, clock, false);
+    }
+
+    // The settings are checked in every mode, so a typo fails at once; stdio only turns the limit off
+    private ToolRateLimit(int calls, Duration period, LongSupplier clock, boolean stdio) {
         if (calls < 0) {
             throw new IllegalStateException("MCP_RATE_LIMIT_CALLS must be 0 (off) or more, got " + calls);
         }
         if (period.isNegative() || period.isZero()) {
             throw new IllegalStateException("MCP_RATE_LIMIT_PERIOD must be positive, got " + period);
         }
-        this.calls = calls;
+        this.calls = stdio ? 0 : calls;
         this.period = period.toNanos();
-        this.interval = calls == 0 ? 0 : Math.max(1, this.period / calls);
-        this.burst = calls == 0 ? 0 : (calls - 1) * interval;
+        this.interval = this.calls == 0 ? 0 : Math.max(1, this.period / this.calls);
+        this.burst = this.calls == 0 ? 0 : (this.calls - 1) * interval;
         this.clock = clock;
         this.lastSweep = clock.getAsLong();
     }
