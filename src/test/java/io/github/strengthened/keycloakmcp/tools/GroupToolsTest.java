@@ -232,7 +232,8 @@ class GroupToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("addUserToGroup", Map.of("realm", "acme", "userId", userId, "path", path),
+                .toolsCall("addUserToGroup",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "path", path),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
         client.when()
@@ -244,7 +245,8 @@ class GroupToolsTest {
                         response -> assertTrue(text(response).contains(path), text(response)))
                 .thenAssertResults();
         client.when()
-                .toolsCall("removeUserFromGroup", Map.of("realm", "acme", "userId", userId, "path", path),
+                .toolsCall("removeUserFromGroup",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "path", path),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
         client.when()
@@ -275,21 +277,62 @@ class GroupToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("addUserToGroup", Map.of("realm", "acme", "userId", userId, "path", path), response -> {
-                    assertTrue(response.isError(), text(response));
-                    assertTrue(text(response).contains("realm-admin"), text(response));
-                    assertTrue(text(response).contains("confirm=true"), text(response));
-                })
+                .toolsCall("addUserToGroup",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "path", path), response -> {
+                            assertTrue(response.isError(), text(response));
+                            assertTrue(text(response).contains("realm-admin"), text(response));
+                            assertTrue(text(response).contains("confirm=true"), text(response));
+                        })
                 .thenAssertResults();
         assertFalse(isMember(userId, path));
 
         client.when()
-                .toolsCall("addUserToGroup", Map.of("realm", "acme", "userId", userId, "path", path, "confirm", true),
+                .toolsCall("addUserToGroup",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "path", path, "confirm", true),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
         assertTrue(isMember(userId, path));
 
         client.disconnect();
+    }
+
+    @Test
+    void addUserToGroupRefusesAnotherUsersId() {
+        String path = createThrowawayGroup();
+        String userId = jdoeId();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("addUserToGroup", Map.of("realm", "acme", "userId", userId, "expectedUsername", "alice",
+                        "path", path), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).endsWith("is jdoe, not alice. Nothing was changed."),
+                                    text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertFalse(isMember(userId, path));
+    }
+
+    @Test
+    void removeUserFromGroupRefusesAnotherUsersId() {
+        String path = createThrowawayGroup();
+        String userId = jdoeId();
+        keycloak.realm("acme").users().get(userId).joinGroup(keycloak.realm("acme").getGroupByPath(path).getId());
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("removeUserFromGroup", Map.of("realm", "acme", "userId", userId, "expectedUsername", "alice",
+                        "path", path), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).endsWith("is jdoe, not alice. Nothing was changed."),
+                                    text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertTrue(isMember(userId, path));
     }
 
     @Test

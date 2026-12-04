@@ -239,13 +239,28 @@ class ConfirmElicitationToolsTest {
     void assignRoleCarryingAdminRolesDeclinedThenAccepted() {
         String role = createRoleCarrying("realm-admin");
         String userId = jdoeId();
-        Map<String, Object> args = Map.of("realm", "acme", "userId", userId, "role", role);
+        Map<String, Object> args = Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role);
 
         declines("assignRealmRole", args, role, userId, "acme", "realm-admin");
         assertFalse(holds(userId, role));
 
         accepts("assignRealmRole", args);
         assertTrue(holds(userId, role));
+    }
+
+    @Test
+    void grantDialogsNameTheUser() {
+        String role = createRoleCarrying("manage-users");
+        String path = createGroup();
+        acme().groups().group(acme().getGroupByPath(path).getId()).roles().realmLevel()
+                .add(List.of(acme().roles().get(role).toRepresentation()));
+        String userId = jdoeId();
+        String user = "user jdoe (" + userId + ")";
+
+        declines("assignRealmRole", Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role),
+                user);
+        declines("addUserToGroup", Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "path", path),
+                user);
     }
 
     @Test
@@ -257,7 +272,8 @@ class ConfirmElicitationToolsTest {
         McpStreamableTestClient client = elicitingClient();
 
         client.when()
-                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role.getName()),
+                .toolsCall("assignRealmRole",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role.getName()),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
 
@@ -284,7 +300,7 @@ class ConfirmElicitationToolsTest {
         acme().groups().group(acme().getGroupByPath(path).getId()).roles().realmLevel()
                 .add(List.of(acme().roles().get(role).toRepresentation()));
         String userId = jdoeId();
-        Map<String, Object> args = Map.of("realm", "acme", "userId", userId, "path", path);
+        Map<String, Object> args = Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "path", path);
 
         declines("addUserToGroup", args, path, userId, "acme", "manage-users");
         assertFalse(isMember(userId, path));
@@ -300,7 +316,8 @@ class ConfirmElicitationToolsTest {
         McpStreamableTestClient client = elicitingClient();
 
         client.when()
-                .toolsCall("addUserToGroup", Map.of("realm", "acme", "userId", userId, "path", path),
+                .toolsCall("addUserToGroup",
+                        Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "path", path),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
 

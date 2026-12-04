@@ -16,6 +16,7 @@ import io.github.strengthened.keycloakmcp.model.GroupDetail;
 import io.github.strengthened.keycloakmcp.model.GroupSummary;
 import io.github.strengthened.keycloakmcp.model.UserSummary;
 import io.github.strengthened.keycloakmcp.service.AdminGrants;
+import io.github.strengthened.keycloakmcp.service.UserService;
 import io.github.strengthened.keycloakmcp.service.GroupService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
@@ -33,6 +34,9 @@ public class GroupTools {
 
     @Inject
     AdminGrants adminGrants;
+
+    @Inject
+    UserService users;
 
     @Tool(title = "List groups", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List every group in a realm, subgroups included, each with its full path such as /finance/payables.")
     List<GroupSummary> listGroups(@ToolArg(description = "Realm name") @NotBlank String realm) {
@@ -71,13 +75,16 @@ public class GroupTools {
     String addUserToGroup(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
             @ToolArg(description = "Group path, for example /finance") @NotBlank String path,
             @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
             Elicitation elicitation) {
+        String username = users.expect(realm, userId, expectedUsername);
         AdminGrants.Check check = adminGrants.ofGroup(realm, path);
         if (check.needsConfirmation()) {
-            confirmation.require("addUserToGroup", elicitation, confirm, "Add user " + userId + " to group " + path
-                    + " in realm " + realm + "? " + check.consequence(),
+            confirmation.require("addUserToGroup", elicitation, confirm,
+                    "Add " + UserService.label(username, userId) + " to group " + path
+                            + " in realm " + realm + "? " + check.consequence(),
                     "Adding a user to group " + path + " in realm " + realm + " needs confirm=true. "
                             + check.consequence() + " Call again with confirm=true to proceed.");
         }
@@ -90,7 +97,9 @@ public class GroupTools {
     String removeUserFromGroup(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
             @ToolArg(description = "Group path, for example /finance") @NotBlank String path) {
+        users.expect(realm, userId, expectedUsername);
         groups.removeMember(realm, userId, path);
         return "Removed user " + userId + " from group " + path + " in realm " + realm;
     }
