@@ -210,6 +210,62 @@ class ConfirmElicitationToolsTest {
         assertTrue(acme().roles().list().stream().anyMatch(r -> r.getName().equals(role.getName())));
     }
 
+    String jdoeId() {
+        return acme().users().searchByUsername("jdoe", true).getFirst().getId();
+    }
+
+    /** A realm role that holds a realm role that holds the given realm-management role. */
+    String createRoleCarrying(String adminRole) {
+        RoleRepresentation inner = new RoleRepresentation();
+        inner.setName(tmp());
+        acme().roles().create(inner);
+        RoleRepresentation outer = new RoleRepresentation();
+        outer.setName(tmp());
+        acme().roles().create(outer);
+        String rm = clientUuid("realm-management");
+        acme().roles().get(inner.getName())
+                .addComposites(List.of(acme().clients().get(rm).roles().get(adminRole).toRepresentation()));
+        acme().roles().get(outer.getName())
+                .addComposites(List.of(acme().roles().get(inner.getName()).toRepresentation()));
+        return outer.getName();
+    }
+
+    boolean holds(String userId, String role) {
+        return acme().users().get(userId).roles().realmLevel().listAll().stream()
+                .anyMatch(r -> r.getName().equals(role));
+    }
+
+    @Test
+    void assignRoleCarryingAdminRolesDeclinedThenAccepted() {
+        String role = createRoleCarrying("realm-admin");
+        String userId = jdoeId();
+        Map<String, Object> args = Map.of("realm", "acme", "userId", userId, "role", role);
+
+        declines("assignRealmRole", args, role, userId, "acme", "realm-admin");
+        assertFalse(holds(userId, role));
+
+        accepts("assignRealmRole", args);
+        assertTrue(holds(userId, role));
+    }
+
+    @Test
+    void assigningAnOrdinaryRoleSendsNoDialog() {
+        RoleRepresentation role = new RoleRepresentation();
+        role.setName(tmp());
+        acme().roles().create(role);
+        String userId = jdoeId();
+        McpStreamableTestClient client = elicitingClient();
+
+        client.when()
+                .toolsCall("assignRealmRole", Map.of("realm", "acme", "userId", userId, "role", role.getName()),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+
+        assertEquals(List.of(), client.snapshot().requests());
+        client.disconnect();
+        assertTrue(holds(userId, role.getName()));
+    }
+
     @Test
     void deleteGroupDeclinedThenAccepted() {
         GroupRepresentation group = new GroupRepresentation();
