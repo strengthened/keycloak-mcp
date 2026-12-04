@@ -15,6 +15,7 @@ import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.GroupDetail;
 import io.github.strengthened.keycloakmcp.model.GroupSummary;
 import io.github.strengthened.keycloakmcp.model.UserSummary;
+import io.github.strengthened.keycloakmcp.service.AdminGrants;
 import io.github.strengthened.keycloakmcp.service.GroupService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
@@ -29,6 +30,9 @@ public class GroupTools {
 
     @Inject
     GroupService groups;
+
+    @Inject
+    AdminGrants adminGrants;
 
     @Tool(title = "List groups", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List every group in a realm, subgroups included, each with its full path such as /finance/payables.")
     List<GroupSummary> listGroups(@ToolArg(description = "Realm name") @NotBlank String realm) {
@@ -61,11 +65,22 @@ public class GroupTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Add user to group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Add a user to a group. Refused for the master realm.")
+    @Tool(title = "Add user to group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Add a user to a group. When the group or a"
+            + " parent group maps roles of the realm-management client (admin rights), directly or through composites, "
+            + Confirmation.ASKS_LOWER + " Refused for the master realm.")
     String addUserToGroup(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
-            @ToolArg(description = "Group path, for example /finance") @NotBlank String path) {
+            @ToolArg(description = "Group path, for example /finance") @NotBlank String path,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        AdminGrants.Check check = adminGrants.ofGroup(realm, path);
+        if (check.needsConfirmation()) {
+            confirmation.require("addUserToGroup", elicitation, confirm, "Add user " + userId + " to group " + path
+                    + " in realm " + realm + "? " + check.consequence(),
+                    "Group " + path + " grants admin rights in realm " + realm + ". " + check.consequence()
+                            + " Call again with confirm=true to proceed.");
+        }
         groups.addMember(realm, userId, path);
         return "Added user " + userId + " to group " + path + " in realm " + realm;
     }

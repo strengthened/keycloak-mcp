@@ -266,6 +266,49 @@ class ConfirmElicitationToolsTest {
         assertTrue(holds(userId, role.getName()));
     }
 
+    String createGroup() {
+        GroupRepresentation group = new GroupRepresentation();
+        group.setName(tmp());
+        acme().groups().add(group).close();
+        return "/" + group.getName();
+    }
+
+    boolean isMember(String userId, String path) {
+        return acme().users().get(userId).groups().stream().anyMatch(g -> g.getPath().equals(path));
+    }
+
+    @Test
+    void joiningAGroupWithAnAdminCompositeDeclinedThenAccepted() {
+        String path = createGroup();
+        String role = createRoleCarrying("manage-users");
+        acme().groups().group(acme().getGroupByPath(path).getId()).roles().realmLevel()
+                .add(List.of(acme().roles().get(role).toRepresentation()));
+        String userId = jdoeId();
+        Map<String, Object> args = Map.of("realm", "acme", "userId", userId, "path", path);
+
+        declines("addUserToGroup", args, path, userId, "acme", "manage-users");
+        assertFalse(isMember(userId, path));
+
+        accepts("addUserToGroup", args);
+        assertTrue(isMember(userId, path));
+    }
+
+    @Test
+    void joiningAnOrdinaryGroupSendsNoDialog() {
+        String path = createGroup();
+        String userId = jdoeId();
+        McpStreamableTestClient client = elicitingClient();
+
+        client.when()
+                .toolsCall("addUserToGroup", Map.of("realm", "acme", "userId", userId, "path", path),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+
+        assertEquals(List.of(), client.snapshot().requests());
+        client.disconnect();
+        assertTrue(isMember(userId, path));
+    }
+
     @Test
     void deleteGroupDeclinedThenAccepted() {
         GroupRepresentation group = new GroupRepresentation();

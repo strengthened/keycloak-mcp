@@ -255,6 +255,43 @@ class GroupToolsTest {
         client.disconnect();
     }
 
+    boolean isMember(String userId, String path) {
+        return keycloak.realm("acme").users().get(userId).groups().stream().anyMatch(g -> g.getPath().equals(path));
+    }
+
+    @Test
+    void joiningASubgroupOfAnAdminGroupNeedsConfirm() {
+        String parent = createThrowawayGroup();
+        var acme = keycloak.realm("acme");
+        String parentId = acme.getGroupByPath(parent).getId();
+        String rm = acme.clients().findByClientId("realm-management").getFirst().getId();
+        acme.groups().group(parentId).roles().clientLevel(rm)
+                .add(List.of(acme.clients().get(rm).roles().get("realm-admin").toRepresentation()));
+        GroupRepresentation child = new GroupRepresentation();
+        child.setName("child");
+        acme.groups().group(parentId).subGroup(child).close();
+        String path = parent + "/child";
+        String userId = jdoeId();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("addUserToGroup", Map.of("realm", "acme", "userId", userId, "path", path), response -> {
+                    assertTrue(response.isError(), text(response));
+                    assertTrue(text(response).contains("realm-admin"), text(response));
+                    assertTrue(text(response).contains("confirm=true"), text(response));
+                })
+                .thenAssertResults();
+        assertFalse(isMember(userId, path));
+
+        client.when()
+                .toolsCall("addUserToGroup", Map.of("realm", "acme", "userId", userId, "path", path, "confirm", true),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+        assertTrue(isMember(userId, path));
+
+        client.disconnect();
+    }
+
     @Test
     void groupWritesRefuseMasterRealm() {
         McpStreamableTestClient client = McpClients.connected();
