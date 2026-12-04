@@ -264,6 +264,11 @@ and always asks.
 
 ## Roles
 
+`assignRealmRole` asks you to [confirm](configuration.md#confirmations) when the role carries admin rights: roles of
+the realm's `realm-management` client, held directly or through composite roles nested to any depth. The dialog names
+those roles. When the Keycloak identity of the server may not read the realm's clients, the server cannot check, and
+it asks for every role that reaches a client role.
+
 | Tool | Effect | Example prompt |
 |---|---|---|
 | `listRealmRoles` | read-only | "List the realm roles of acme." |
@@ -271,10 +276,14 @@ and always asks.
 | `getRealmRole` | read-only | "Who holds the viewer role in acme, and which roles does default-roles-acme contain?" |
 | `createRealmRole` | additive | "Create a realm role auditor in acme." |
 | `assignRealmRole` | additive | "Give jdoe the editor role in realm acme." |
+| `assignRealmRole`† (admin rights) | additive | "Give jdoe the helpdesk role in realm acme." |
 | `unassignRealmRole` | destructive | "Remove the editor role from jdoe in realm acme." |
 | `deleteRealmRole`† | destructive | "Delete the realm role auditor from acme." |
 
 ## Groups
+
+`addUserToGroup` asks you to [confirm](configuration.md#confirmations) when the group or one of its parent groups
+maps admin rights, since members inherit those roles. The check and the dialog are the same as for `assignRealmRole`.
 
 | Tool | Effect | Example prompt |
 |---|---|---|
@@ -283,6 +292,7 @@ and always asks.
 | `getGroupMembers` | read-only | "Who is in /finance/payables in realm acme?" |
 | `createGroup` | additive | "Create a group audit under /finance in realm acme." |
 | `addUserToGroup` | additive | "Add user jdoe to group finance in realm acme." |
+| `addUserToGroup`† (admin rights) | additive | "Add jdoe to /it/admins in realm acme." |
 | `removeUserFromGroup` | destructive | "Remove jdoe from /finance in realm acme." |
 | `deleteGroup`† | destructive | "Delete the group /finance/audit in realm acme." |
 
