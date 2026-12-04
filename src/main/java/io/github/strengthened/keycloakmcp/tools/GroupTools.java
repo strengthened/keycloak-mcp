@@ -78,8 +78,8 @@ public class GroupTools {
         if (check.needsConfirmation()) {
             confirmation.require("addUserToGroup", elicitation, confirm, "Add user " + userId + " to group " + path
                     + " in realm " + realm + "? " + check.consequence(),
-                    "Group " + path + " grants admin rights in realm " + realm + ". " + check.consequence()
-                            + " Call again with confirm=true to proceed.");
+                    "Adding a user to group " + path + " in realm " + realm + " needs confirm=true. "
+                            + check.consequence() + " Call again with confirm=true to proceed.");
         }
         groups.addMember(realm, userId, path);
         return "Added user " + userId + " to group " + path + " in realm " + realm;

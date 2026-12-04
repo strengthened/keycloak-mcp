@@ -80,8 +80,8 @@ public class RoleTools {
         if (check.needsConfirmation()) {
             confirmation.require("assignRealmRole", elicitation, confirm, "Grant realm role " + role + " to user "
                     + userId + " in realm " + realm + "? " + check.consequence(),
-                    "Realm role " + role + " grants admin rights in realm " + realm + ". " + check.consequence()
-                            + " Call again with confirm=true to proceed.");
+                    "Granting realm role " + role + " in realm " + realm + " needs confirm=true. "
+                            + check.consequence() + " Call again with confirm=true to proceed.");
         }
         roles.assignRealmRole(realm, userId, role);
         return "Assigned realm role " + role + " to user " + userId + " in realm " + realm;
