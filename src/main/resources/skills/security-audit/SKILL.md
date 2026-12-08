@@ -71,15 +71,6 @@ Write the report in the conversation:
    can look.
 4. What was left out on purpose (skipped areas, clients outside the filter).
 
-The audit itself changes nothing. When the operator wants to fix a realm
-finding, name the tool that changes the setting: `updateRealmTokens`
-(access token lifespan, refresh token revocation and reuse),
-`updateRealmSessions` (session timeouts, offline session maximum),
-`setPasswordPolicy`, `updateBruteForce`, `updateRealmLogin` (self-
-registration, email verification) or `updateEventSettings` (event
-expiry). Make the change only when the operator asks, following the
-safe-changes skill.
-
 Then offer to save the report as a Markdown file. Write the file with the
 host's own file tools, and only when the operator says yes.
 
