@@ -16,7 +16,12 @@ The risks to know about:
   `CONFIGURE_TOTP` while a flow in use requires its step stops users without that credential from signing in.
   `logoutRealm` signs out every user and app of a realm at once, and Keycloak rejects every token issued before then.
   `clearEvents` deletes a realm's stored login or admin events, the audit trail of who signed in and who changed
-  what; turning event recording off loses the events from then on.
+  what; turning event recording off loses the events from then on, and setting or lowering the admin event expiry
+  deletes older admin events. The realm settings tools change a whole realm at once: disabling it stops every
+  sign-in, `sslRequired` `NONE` allows unencrypted sign-ins, turning brute-force protection off or relaxing the
+  password policy weakens every account, shorter session lifespans sign users out sooner, and an `ALL` SSL
+  requirement or a wrong theme can lock out administrators who reach the realm over plain HTTP or need its login
+  page. `displayNameHtml` is stored and shown on the login page as given.
 - **The model can get it wrong.** An AI client may misread a request, pick the wrong realm or object, or call a tool
   you did not expect. The confirmation dialog and the `master` realm guard reduce this risk but do not remove it.
   Tools that change a user refuse an id whose username differs from the one the model sends, which catches a stale

@@ -24,7 +24,8 @@ what the call removes or resets before you make it.
 | `bindRealmFlow` | Which flow every sign-in of that kind runs, at once | Bind the alias it returns |
 | `setClientFlowOverride` | Which flow one client's sign-ins run | Set or clear the override again |
 | `updateRequiredAction` | Asks when disabling an action or changing a default action; users without the matching credential may be unable to sign in | Set it back |
-| `updateEventSettings` | Asks when the change stops recording events or removes a listener | Turn it back on; events not recorded meanwhile are lost |
+| `updateEventSettings` | Asks when the change stops recording events, removes a listener, or sets or lowers the admin event expiry, which deletes older admin events | Turn it back on; events not recorded meanwhile, and deleted admin events, are lost |
+| `updateRealmGeneral`, `updateRealmLogin`, `updateRealmSessions`, `updateRealmTokens`, `setPasswordPolicy`, `updateBruteForce`, `updateRealmThemes`, `setUnmanagedAttributePolicy` | Always ask, listing each changed setting as old → new; the whole realm changes at once (disabling it stops every sign-in) | Set the old values from the question again |
 | `clearEvents` | Every stored event of one kind (login or admin) | None |
 | `logoutUser` | All the user's sessions, including offline ones; older tokens stop working | None; the user signs in again |
 | `logoutRealm` | Every session in the realm; every user and app must sign in again | None |
