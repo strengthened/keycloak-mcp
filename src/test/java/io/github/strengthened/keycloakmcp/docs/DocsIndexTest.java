@@ -65,6 +65,12 @@ class DocsIndexTest {
     }
 
     @Test
+    void titleDropsTrailingWhitespace() {
+        assertEquals("Realm keys", DocsIndex.title("documentation/server_admin/topics/realms/keys.adoc",
+                "==  Realm keys \t\r\n\nText.\n"));
+    }
+
+    @Test
     void titleFallsBackToTheFileName() {
         assertEquals("password-policies.adoc", DocsIndex.title(
                 "documentation/server_admin/topics/authentication/password-policies.adoc", "Text without a heading.\n"));

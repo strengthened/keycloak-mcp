@@ -40,7 +40,7 @@ public class AdminGrants {
      */
     public record Check(List<String> roles, boolean unchecked) {
 
-        static final Check UNCHECKED = new Check(List.of(), true);
+        static final Check UNVERIFIABLE = new Check(List.of(), true);
 
         public boolean needsConfirmation() {
             return unchecked || !roles.isEmpty();
@@ -85,14 +85,14 @@ public class AdminGrants {
         });
     }
 
-    /** Runs the check; a 403 makes it {@link Check#UNCHECKED}, other failures keep their messages. */
+    /** Runs the check; a 403 makes it {@link Check#UNVERIFIABLE}, other failures keep their messages. */
     private static Check unlessForbidden(Supplier<List<String>> roles) {
         return KeycloakErrors.call(() -> {
             try {
                 return new Check(roles.get(), false);
             } catch (WebApplicationException e) {
                 if (e.getResponse().getStatus() == Response.Status.FORBIDDEN.getStatusCode()) {
-                    return Check.UNCHECKED;
+                    return Check.UNVERIFIABLE;
                 }
                 throw e;
             }

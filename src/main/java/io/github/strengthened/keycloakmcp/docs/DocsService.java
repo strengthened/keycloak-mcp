@@ -34,8 +34,8 @@ import io.quarkiverse.mcp.server.ToolCallException;
 public class DocsService {
 
     static final Duration VERSION_TTL = Duration.ofMinutes(10);
-    static final int INDEXES = 4;
-    static final int FILES = 200;
+    static final int MAX_INDEXES = 4;
+    static final int MAX_FILES = 200;
     static final int PAGE = 40_000;
     static final String NOTES = "documentation/release_notes/topics/";
     static final String SOURCE = "https://github.com/keycloak/keycloak/blob/";
@@ -53,8 +53,8 @@ public class DocsService {
 
     private String connected;
     private Instant connectedExpires = Instant.MIN;
-    private final Map<String, DocsIndex> indexes = lru(INDEXES);
-    private final Map<String, String> files = lru(FILES);
+    private final Map<String, DocsIndex> indexes = lru(MAX_INDEXES);
+    private final Map<String, String> files = lru(MAX_FILES);
 
     /** A map that drops its least recently used entry beyond {@code max}; callers synchronize on it. */
     private static <V> Map<String, V> lru(int max) {
@@ -106,7 +106,8 @@ public class DocsService {
     }
 
     private String checkedFile(Tag tag, DocsIndex index, String path) {
-        if (path.contains("..") || path.startsWith("/") || path.matches(".*[?#%].*") || !index.contains(path)) {
+        if (path.contains("..") || path.startsWith("/") || path.chars().anyMatch(c -> "?#%".indexOf(c) >= 0)
+                || !index.contains(path)) {
             throw new UnknownDoc(path, tag.tag());
         }
         return file(tag.tag(), path);
