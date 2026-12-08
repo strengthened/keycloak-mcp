@@ -418,4 +418,45 @@ class RealmSettingsToolsTest {
         assertEquals(null, after.getSupportedLocales());
         assertEquals(null, after.getDefaultLocale());
     }
+
+    String profileAttributes() {
+        try {
+            return JSON.writeValueAsString(kc().users().userProfile().getConfiguration().getAttributes());
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test
+    void setUnmanagedAttributePolicySetsEachPolicyAndKeepsTheProfile() {
+        String attributes = profileAttributes();
+
+        for (String policy : List.of("ENABLED", "ADMIN_VIEW", "ADMIN_EDIT", "DISABLED")) {
+            call("setUnmanagedAttributePolicy", args("policy", policy, "confirm", true), ok(realm -> {
+                JsonNode shown = realm.get("unmanagedAttributePolicy");
+                assertEquals("DISABLED".equals(policy) ? null : policy, shown.isNull() ? null : shown.asText(),
+                        realm.toString());
+            }));
+            assertEquals(attributes, profileAttributes(), "the profile's attributes changed with " + policy);
+        }
+        assertEquals(null, kc().users().userProfile().getConfiguration().getUnmanagedAttributePolicy());
+    }
+
+    @Test
+    void samePolicyAsksNothingAndAChangeListsOldAndNew() {
+        call("setUnmanagedAttributePolicy", args("policy", "DISABLED"), ok(realm -> {
+        }));
+        assertEquals(List.of(), kc().getAdminEvents());
+
+        call("setUnmanagedAttributePolicy", args("policy", "ADMIN_EDIT"),
+                error("Change realm " + realm + ": unmanagedAttributePolicy DISABLED → ADMIN_EDIT. Realm-level change.",
+                        "confirm=true"));
+        assertEquals(null, kc().users().userProfile().getConfiguration().getUnmanagedAttributePolicy());
+    }
+
+    @Test
+    void unknownPolicyIsRefused() {
+        call("setUnmanagedAttributePolicy", args("policy", "BOGUS", "confirm", true),
+                response -> assertTrue(response.isError(), text(response)));
+    }
 }

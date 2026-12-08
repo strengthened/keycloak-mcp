@@ -8,11 +8,14 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 import org.keycloak.admin.client.Keycloak;
+import org.keycloak.admin.client.resource.UserProfileResource;
 import org.keycloak.crypto.KeyUse;
 import org.keycloak.representations.idm.KeysMetadataRepresentation.KeyMetadataRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
+import org.keycloak.representations.userprofile.config.UPConfig;
 
 import io.github.strengthened.keycloakmcp.model.RealmDetail;
+import io.github.strengthened.keycloakmcp.model.UnmanagedAttributes;
 import io.quarkiverse.mcp.server.ToolCallException;
 
 /** Changes realm settings: check, ask {@code old → new}, send only the changed fields, read back. */
@@ -71,6 +74,25 @@ public class RealmSettingsService {
             throw new ToolCallException("Realm " + realm + " has no active signing key for " + algorithm
                     + ". Algorithms with one: " + String.join(", ", active) + ". Nothing was changed.");
         }
+    }
+
+    /**
+     * Sets the user profile's unmanaged attribute policy. The profile goes back whole, as read, with only the policy
+     * changed: Keycloak replaces the profile with the body.
+     *
+     * @param confirm takes the question; it throws to refuse
+     */
+    public RealmDetail setUnmanagedAttributePolicy(String realm, UnmanagedAttributes policy, Consumer<String> confirm) {
+        UserProfileResource profile = keycloak.realm(realm).users().userProfile();
+        UPConfig config = KeycloakErrors.call(profile::getConfiguration);
+        UnmanagedAttributes current = UnmanagedAttributes.of(config.getUnmanagedAttributePolicy());
+        if (current != policy) {
+            confirm.accept("Change realm " + realm + ": unmanagedAttributePolicy " + current + " → " + policy
+                    + ". Realm-level change.");
+            config.setUnmanagedAttributePolicy(policy.keycloakValue());
+            KeycloakErrors.run(() -> profile.update(config));
+        }
+        return realms.get(realm);
     }
 
     /** Refuses themes the server lacks and locales that do not fit, as {@link RealmThemes#check} says. */

@@ -18,6 +18,7 @@ import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.model.RealmDetail;
 import io.github.strengthened.keycloakmcp.model.SslRequired;
+import io.github.strengthened.keycloakmcp.model.UnmanagedAttributes;
 import io.github.strengthened.keycloakmcp.service.RealmSettingsService;
 import io.github.strengthened.keycloakmcp.service.RealmSettingsService.Check;
 import io.quarkiverse.mcp.server.Elicitation;
@@ -239,6 +240,19 @@ public class RealmSettingsTools {
                 "internationalizationEnabled", internationalizationEnabled,
                 "supportedLocales", supportedLocales,
                 "defaultLocale", defaultLocale), settings::requireThemes, confirm, elicitation);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Set unmanaged attribute policy", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set what a realm's user profile does with user attributes it does not declare: DISABLED (they are not kept), ENABLED (users and admins can see and change them), ADMIN_VIEW (only admins see them) or ADMIN_EDIT (only admins see and change them). The declared attributes stay as they are."
+            + CHANGES)
+    RealmDetail setUnmanagedAttributePolicy(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "DISABLED, ENABLED, ADMIN_VIEW or ADMIN_EDIT") @NotNull UnmanagedAttributes policy,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        return settings.setUnmanagedAttributePolicy(realm, policy, question -> confirmation.require(
+                "setUnmanagedAttributePolicy", elicitation, confirm, question + " Proceed?",
+                question + " Call again with confirm=true to proceed."));
     }
 
     private RealmDetail update(String tool, String realm, Map<String, Object> patch, Check check, boolean confirm,
