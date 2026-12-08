@@ -9,7 +9,8 @@ The chart has its own version. Its `appVersion` names the server release whose i
 `ghcr.io/strengthened/keycloak-mcp:<appVersion>-native`. It needs server 0.3.0 or later, the first release with the
 health endpoints its probes call. The values `metrics.monitor`, `tracing.*` and `logs.format` need server 0.4.0 or
 later: older servers serve no `/q/metrics`, send no traces and write text logs. The `docs.*` values need server 0.5.0
-or later, the first release with the doc tools. It was tested with Helm 4.
+or later, the first release with the doc tools, and the `rateLimit.*` values need server 0.6.0 or later, the first
+release with the rate limit. It was tested with Helm 4.
 
 ## Install
 
