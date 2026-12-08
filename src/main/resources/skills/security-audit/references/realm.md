@@ -47,7 +47,7 @@ From kcwarden main, after v0.19.0.
 
 ## OfflineSessionMaxLifespanDisabled
 
-- **Read:** tokens.offlineSessionMaxLifespanEnabled from `getRealm`.
+- **Read:** sessions.offlineSessionMaxLifespanEnabled from `getRealm`.
 - **Finding when:** it is false, so offline sessions have no maximum
   lifespan.
 - **Severity:** Info.
@@ -129,8 +129,8 @@ From kcwarden main, after v0.19.0.
 
 ## SsoSessionIdleTimeoutExceedsClientSessionIdleTimeout
 
-- **Read:** tokens.ssoSessionIdleTimeout and
-  tokens.clientSessionIdleTimeout from `getRealm`.
+- **Read:** sessions.ssoSessionIdleTimeout and
+  sessions.clientSessionIdleTimeout from `getRealm`.
 - **Finding when:** the SSO session idle timeout is above 3,600 seconds and
   the client session idle timeout is unset (0) or not shorter than it.
 - **Severity:** Medium; High from 8 hours; Critical from 24 hours.

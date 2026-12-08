@@ -44,7 +44,7 @@ error; check the evidence before naming one.
 | Error | Usual cause | Fix to suggest |
 |---|---|---|
 | `realm_disabled` | The realm is disabled | An administrator enables the realm in the admin console |
-| `ssl_required` | The realm requires HTTPS and the request came over HTTP | Use HTTPS; check `login.sslRequired` with `getRealm` |
+| `ssl_required` | The realm requires HTTPS and the request came over HTTP | Use HTTPS; check `general.sslRequired` with `getRealm` |
 | `identity_provider_login_failure`, `identity_provider_error` | The upstream provider refused the sign-in or sent an error | Check the provider with `getIdentityProvider` and the upstream logs |
 | `federated_identity_account_exists` | A local user with the same email or username exists | Link the accounts through the first broker login flow |
 | `invalid_token`, `invalid_signature`, `invalid_issuer` | A token or signature did not validate (clock skew, rotated keys, wrong issuer URL) | Check the provider's or client's key and issuer settings |

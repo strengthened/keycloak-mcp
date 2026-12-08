@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -96,14 +97,17 @@ class RealmToolsTest {
                     assertFalse(response.isError(), text(response));
                     JsonNode realm = readTree(text(response));
                     assertEquals("acme", realm.get("name").asText());
-                    assertEquals("ACME", realm.get("displayName").asText());
-                    assertTrue(realm.get("enabled").asBoolean());
+                    assertEquals("ACME", realm.at("/general/displayName").asText(), realm.toString());
+                    assertTrue(realm.at("/general/enabled").asBoolean());
+                    assertFalse(realm.at("/general/sslRequired").asText().isEmpty(), realm.toString());
+                    assertFalse(realm.has("displayName"), "displayName moved to general: " + realm);
+                    assertFalse(realm.at("/login").has("sslRequired"), "sslRequired moved to general: " + realm);
                     assertTrue(realm.at("/login/resetPasswordAllowed").asBoolean());
                     assertTrue(realm.at("/login/loginWithEmailAllowed").asBoolean());
                     assertFalse(realm.at("/login/registrationAllowed").asBoolean());
                     assertEquals(600, realm.at("/tokens/accessTokenLifespan").asInt());
-                    assertEquals(3600, realm.at("/tokens/ssoSessionIdleTimeout").asInt());
-                    assertEquals(43200, realm.at("/tokens/ssoSessionMaxLifespan").asInt());
+                    assertEquals(3600, realm.at("/sessions/ssoSessionIdleTimeout").asInt());
+                    assertEquals(43200, realm.at("/sessions/ssoSessionMaxLifespan").asInt());
                     assertTrue(realm.has("passwordPolicy"), realm.toString());
                     assertTrue(realm.get("passwordPolicy").isNull(), realm.toString());
                     assertFalse(realm.at("/bruteForce/enabled").asBoolean(), realm.toString());
@@ -111,9 +115,9 @@ class RealmToolsTest {
                     assertEquals(30, realm.at("/bruteForce/failureFactor").asInt());
                     assertFalse(realm.at("/tokens/revokeRefreshToken").asBoolean(), realm.toString());
                     assertEquals(0, realm.at("/tokens/refreshTokenMaxReuse").asInt(), realm.toString());
-                    assertEquals(0, realm.at("/tokens/clientSessionIdleTimeout").asInt(), realm.toString());
-                    assertEquals(0, realm.at("/tokens/clientSessionMaxLifespan").asInt(), realm.toString());
-                    assertFalse(realm.at("/tokens/offlineSessionMaxLifespanEnabled").asBoolean(), realm.toString());
+                    assertEquals(0, realm.at("/sessions/clientSessionIdleTimeout").asInt(), realm.toString());
+                    assertEquals(0, realm.at("/sessions/clientSessionMaxLifespan").asInt(), realm.toString());
+                    assertFalse(realm.at("/sessions/offlineSessionMaxLifespanEnabled").asBoolean(), realm.toString());
                     assertTrue(realm.has("adminEventsExpiration"), realm.toString());
                     assertTrue(realm.get("adminEventsExpiration").isNull(), realm.toString());
                     assertEquals("ENABLED", realm.get("unmanagedAttributePolicy").asText(), realm.toString());
@@ -144,10 +148,11 @@ class RealmToolsTest {
                     JsonNode tokens = realm.get("tokens");
                     assertTrue(tokens.get("revokeRefreshToken").asBoolean(), tokens.toString());
                     assertEquals(2, tokens.get("refreshTokenMaxReuse").asInt());
-                    assertEquals(900, tokens.get("clientSessionIdleTimeout").asInt());
-                    assertEquals(7200, tokens.get("clientSessionMaxLifespan").asInt());
-                    assertTrue(tokens.get("offlineSessionMaxLifespanEnabled").asBoolean());
-                    assertEquals(86400, tokens.get("offlineSessionMaxLifespan").asInt());
+                    JsonNode sessions = realm.get("sessions");
+                    assertEquals(900, sessions.get("clientSessionIdleTimeout").asInt(), sessions.toString());
+                    assertEquals(7200, sessions.get("clientSessionMaxLifespan").asInt());
+                    assertTrue(sessions.get("offlineSessionMaxLifespanEnabled").asBoolean());
+                    assertEquals(86400, sessions.get("offlineSessionMaxLifespan").asInt());
                     assertEquals(3600, realm.get("adminEventsExpiration").asLong(), realm.toString());
                     assertTrue(realm.get("unmanagedAttributePolicy").isNull(), realm.toString());
                 })
@@ -190,6 +195,78 @@ class RealmToolsTest {
                     assertEquals(3600, bruteForce.get("maxDeltaTimeSeconds").asInt());
                     assertEquals(30, bruteForce.get("minimumQuickLoginWaitSeconds").asInt());
                     assertEquals(500, bruteForce.get("quickLoginCheckMilliSeconds").asLong());
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void getRealmShowsConsoleSettingsThemesAndLocales() {
+        String name = createThrowawayRealm();
+        RealmRepresentation settings = keycloak.realm(name).toRepresentation();
+        settings.setDisplayNameHtml("<b>Throwaway</b>");
+        settings.setSslRequired("all");
+        settings.setUserManagedAccessAllowed(true);
+        settings.setOrganizationsEnabled(true);
+        settings.setEditUsernameAllowed(true);
+        settings.setSsoSessionIdleTimeoutRememberMe(1000);
+        settings.setSsoSessionMaxLifespanRememberMe(2000);
+        settings.setOfflineSessionIdleTimeout(3000);
+        settings.setClientOfflineSessionIdleTimeout(4000);
+        settings.setClientOfflineSessionMaxLifespan(5000);
+        settings.setAccessCodeLifespanLogin(6000);
+        settings.setAccessCodeLifespanUserAction(700);
+        settings.setDefaultSignatureAlgorithm("RS256");
+        settings.setAccessTokenLifespanForImplicitFlow(800);
+        settings.setAccessCodeLifespan(90);
+        settings.setOAuth2DeviceCodeLifespan(1100);
+        settings.setOAuth2DevicePollingInterval(7);
+        settings.setActionTokenGeneratedByUserLifespan(1200);
+        settings.setActionTokenGeneratedByAdminLifespan(1300);
+        settings.setLoginTheme("keycloak.v2");
+        settings.setEmailTheme("");
+        settings.setInternationalizationEnabled(true);
+        settings.setSupportedLocales(Set.of("en", "de"));
+        settings.setDefaultLocale("de");
+        keycloak.realm(name).update(settings);
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("getRealm", Map.of("realm", name), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode realm = readTree(text(response));
+                    JsonNode general = realm.get("general");
+                    assertEquals("<b>Throwaway</b>", general.get("displayNameHtml").asText(), general.toString());
+                    assertEquals("all", general.get("sslRequired").asText());
+                    assertTrue(general.get("userManagedAccessAllowed").asBoolean());
+                    assertTrue(general.get("organizationsEnabled").asBoolean());
+                    assertFalse(general.get("adminPermissionsEnabled").asBoolean());
+                    assertTrue(realm.at("/login/editUsernameAllowed").asBoolean(), realm.toString());
+                    JsonNode sessions = realm.get("sessions");
+                    assertEquals(1000, sessions.get("ssoSessionIdleTimeoutRememberMe").asInt(), sessions.toString());
+                    assertEquals(2000, sessions.get("ssoSessionMaxLifespanRememberMe").asInt());
+                    assertEquals(3000, sessions.get("offlineSessionIdleTimeout").asInt());
+                    assertEquals(4000, sessions.get("clientOfflineSessionIdleTimeout").asInt());
+                    assertEquals(5000, sessions.get("clientOfflineSessionMaxLifespan").asInt());
+                    assertEquals(6000, sessions.get("accessCodeLifespanLogin").asInt());
+                    assertEquals(700, sessions.get("accessCodeLifespanUserAction").asInt());
+                    JsonNode tokens = realm.get("tokens");
+                    assertEquals("RS256", tokens.get("defaultSignatureAlgorithm").asText(), tokens.toString());
+                    assertEquals(800, tokens.get("accessTokenLifespanForImplicitFlow").asInt());
+                    assertEquals(90, tokens.get("accessCodeLifespan").asInt());
+                    assertEquals(1100, tokens.get("oauth2DeviceCodeLifespan").asInt());
+                    assertEquals(7, tokens.get("oauth2DevicePollingInterval").asInt());
+                    assertEquals(1200, tokens.get("actionTokenGeneratedByUserLifespan").asInt());
+                    assertEquals(1300, tokens.get("actionTokenGeneratedByAdminLifespan").asInt());
+                    JsonNode themes = realm.get("themes");
+                    assertEquals("keycloak.v2", themes.get("loginTheme").asText(), themes.toString());
+                    assertTrue(themes.get("emailTheme").isNull(), "an empty theme is the server default: " + themes);
+                    assertTrue(themes.get("accountTheme").isNull(), themes.toString());
+                    JsonNode localization = realm.get("localization");
+                    assertTrue(localization.get("internationalizationEnabled").asBoolean(), localization.toString());
+                    assertEquals("[\"de\",\"en\"]", localization.get("supportedLocales").toString());
+                    assertEquals("de", localization.get("defaultLocale").asText());
                 })
                 .thenAssertResults();
 
@@ -282,8 +359,8 @@ class RealmToolsTest {
                     assertFalse(response.isError(), text(response));
                     JsonNode realm = readTree(text(response));
                     assertEquals(name, realm.get("name").asText());
-                    assertEquals("Throwaway", realm.get("displayName").asText());
-                    assertTrue(realm.get("enabled").asBoolean());
+                    assertEquals("Throwaway", realm.at("/general/displayName").asText(), realm.toString());
+                    assertTrue(realm.at("/general/enabled").asBoolean());
                     assertTrue(realm.at("/tokens").has("revokeRefreshToken"), realm.toString());
                     assertTrue(realm.has("unmanagedAttributePolicy"), realm.toString());
                 })
