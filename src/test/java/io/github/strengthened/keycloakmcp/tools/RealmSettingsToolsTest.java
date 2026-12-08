@@ -21,6 +21,7 @@ import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.representations.idm.AdminEventRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
+import org.keycloak.representations.info.ThemeInfoRepresentation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -356,5 +357,65 @@ class RealmSettingsToolsTest {
         call("setPasswordPolicy", args("policy", "length(abc)", "confirm", true), error("Invalid config for length"));
 
         assertEquals(null, current().getPasswordPolicy());
+    }
+
+    List<String> installed(String type) {
+        return keycloak.serverInfo().getInfo().getThemes().get(type).stream()
+                .map(ThemeInfoRepresentation::getName).sorted().toList();
+    }
+
+    @Test
+    void updateRealmThemesSetsAndResetsThemes() {
+        String login = installed("login").getLast();
+        String email = installed("email").getFirst();
+
+        call("updateRealmThemes", args("loginTheme", login, "emailTheme", email, "confirm", true), ok(realm -> {
+            assertEquals(login, realm.at("/themes/loginTheme").asText(), realm.toString());
+            assertEquals(email, realm.at("/themes/emailTheme").asText(), realm.toString());
+        }));
+        assertEquals(login, current().getLoginTheme());
+
+        call("updateRealmThemes", args("loginTheme", "", "confirm", true),
+                ok(realm -> assertTrue(realm.at("/themes/loginTheme").isNull(), realm.toString())));
+    }
+
+    @Test
+    void unknownThemeIsRefused() {
+        call("updateRealmThemes", args("loginTheme", "nonexistent", "confirm", true),
+                error("Unknown login theme nonexistent", installed("login").getFirst(), "Nothing was changed."));
+
+        assertEquals(null, current().getLoginTheme());
+    }
+
+    @Test
+    void updateRealmThemesSetsTheLocales() {
+        String login = installed("login").getLast();
+
+        call("updateRealmThemes", args("loginTheme", login, "internationalizationEnabled", true, "supportedLocales",
+                List.of("en", "de"), "defaultLocale", "de", "confirm", true), ok(realm -> {
+                    JsonNode localization = realm.get("localization");
+                    assertTrue(localization.get("internationalizationEnabled").asBoolean(), localization.toString());
+                    assertEquals("[\"de\",\"en\"]", localization.get("supportedLocales").toString());
+                    assertEquals("de", localization.get("defaultLocale").asText());
+                }));
+
+        call("updateRealmThemes", args("supportedLocales", List.of("de", "en")), ok(realm -> {
+        }));
+        assertEquals("de", current().getDefaultLocale());
+    }
+
+    @Test
+    void localeChecksRefuseAndChangeNothing() {
+        call("updateRealmThemes", args("supportedLocales", List.of("en", "xx-bogus"), "confirm", true),
+                error("xx-bogus", "Nothing was changed."));
+        call("updateRealmThemes", args("supportedLocales", List.of("en", "de"), "defaultLocale", "fr", "confirm", true),
+                error("Default locale fr is not a supported locale (de, en)"));
+        call("updateRealmThemes", args("internationalizationEnabled", true, "confirm", true),
+                error("Internationalization needs at least one supported locale"));
+
+        RealmRepresentation after = current();
+        assertFalse(after.isInternationalizationEnabled());
+        assertEquals(null, after.getSupportedLocales());
+        assertEquals(null, after.getDefaultLocale());
     }
 }
