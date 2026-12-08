@@ -6,6 +6,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
 ### Added
 
 - Every tool has a title and the MCP behavior hints `readOnlyHint`, `destructiveHint`, `idempotentHint` and
@@ -132,7 +134,8 @@ Withdrawn on 2026-11-28. This release served as a release candidate: its GitHub 
 - Release assets: the JVM application `keycloak-mcp-0.1.0.zip` (Java 25), the native binaries
   `keycloak-mcp-0.1.0-linux-amd64` and `keycloak-mcp-0.1.0-linux-arm64`, and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.4.0
 [0.3.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.3.0
