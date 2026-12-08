@@ -6,6 +6,25 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Realm settings tools, one per group of `getRealm`: `updateRealmGeneral`, `updateRealmLogin`,
+  `updateRealmSessions`, `updateRealmTokens`, `setPasswordPolicy`, `updateBruteForce`, `updateRealmThemes` and
+  `setUnmanagedAttributePolicy`. They change only the settings given, ask for a
+  [confirmation](docs/configuration.md#confirmations) that lists each change as old → new, refuse values Keycloak
+  would accept and then fail on or drop (unknown themes and locales, a signature algorithm without a key, email as
+  username with duplicate emails, negative durations), and read the realm back. See [Realms](docs/tools.md#realms).
+- `getEventSettings` shows and `updateEventSettings` changes `adminEventsExpiration`, the seconds admin events are
+  kept. Setting or lowering it asks for a confirmation, because Keycloak then deletes older admin events.
+
+### Changed
+
+- **Breaking:** `getRealm` and the `keycloak://realms/{realm}` resource group the settings like the new tools:
+  `displayName` and `enabled` move under `general`, `sslRequired` moves from `login` to `general`, and the session
+  timeouts move from `tokens` to `sessions`. New fields: the HTML display name, user-managed access, organizations,
+  admin permissions, editable usernames, remember-me and client offline session lifespans, login and action token
+  lifespans, the signature algorithm, device code settings, `themes` and `localization`.
+
 ## [0.6.0] - 2026-12-08
 
 ### Added

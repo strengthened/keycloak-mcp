@@ -7,12 +7,11 @@ matching tool.
 | URI | Content |
 |---|---|
 | `keycloak://realms` | Every realm: id, name, display name, enabled flag (as `listRealms`) |
-| `keycloak://realms/{realm}` | One realm's settings (as `getRealm`), with the password policy and brute-force protection |
+| `keycloak://realms/{realm}` | One realm's settings (as `getRealm`), grouped as the realm settings tools change them |
 | `keycloak://server/version` | The Keycloak version and the release tag of its docs (as `getServerVersion`) |
 | `keycloak://docs/{path}` | One documentation topic of the connected release, the whole file as `text/asciidoc` |
 
-[Realms](tools.md#realms) under Tools describes the realm settings, the password policy and the `bruteForce` and
-`tokens` blocks.
+[Realms](tools.md#realms) under Tools describes the realm settings and their groups.
 
 In Claude Code, type `@` and pick a resource, or type its URI with the server name, for example
 `@keycloak:keycloak://realms/acme`. The server completes the realm name in the template for clients that ask. An

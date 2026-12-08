@@ -21,15 +21,33 @@ more, except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`
 | `getServerVersion` | read-only | "Which Keycloak version is running?" |
 | `createRealm`† | additive | "Create a realm called staging with display name Staging." |
 | `deleteRealm`† | destructive | "Delete the realm staging." |
+| `updateRealmGeneral`† | destructive | "Require HTTPS for every request in acme." "Turn on organizations in acme." |
+| `updateRealmLogin`† | destructive | "Let users of acme register themselves and verify their email." |
+| `updateRealmSessions`† | destructive | "Sign acme users out after 15 minutes of inactivity." |
+| `updateRealmTokens`† | destructive | "Shorten the access token lifespan of acme to 5 minutes." |
+| `setPasswordPolicy`† | destructive | "Require 12 characters and no username in acme passwords." |
+| `updateBruteForce`† | destructive | "Lock acme accounts for a while after 5 failed sign-ins." |
+| `updateRealmThemes`† | destructive | "Offer English and German on the acme login page, German by default." |
+| `setUnmanagedAttributePolicy`† | destructive | "Let only admins see undeclared user attributes in acme." |
 
-`getRealm` and the [realm resource](resources.md) show the password policy as Keycloak's raw string, such as
-`length(12) and notUsername`, or `null` when the realm has none. The `bruteForce` block shows whether brute-force
-protection is on, its strategy (`MULTIPLE` or `LINEAR`), temporary and permanent lockout, the failures before a
-lockout (`failureFactor`), and the wait and reset times in seconds. The `tokens` block also shows refresh token
-revocation and reuse, the client session timeouts and the offline session maximum lifespan; `adminEventsExpiration`
-is the admin event expiry in seconds (`null` when none is set), and `unmanagedAttributePolicy` is the user profile's
-policy for attributes it does not declare (`ENABLED`, `ADMIN_EDIT`, `ADMIN_VIEW`, or `null` when they are off). No tool
-changes these settings.
+`getRealm` and the [realm resource](resources.md) group a realm's settings the way the settings tools change them:
+`general` (display name, HTML display name, enabled flag, `sslRequired`, user-managed access, organizations, admin
+permissions), `login`, `sessions`, `tokens` (lifespans and timeouts in seconds; 0 means unset where Keycloak falls back
+to another setting), `passwordPolicy` (Keycloak's raw string, such as `length(12) and notUsername`, or `null`),
+`bruteForce` (on or off, strategy `MULTIPLE` or `LINEAR`, temporary and permanent lockout, the failures before a
+lockout and the wait and reset times in seconds), `themes` (`null` is the server default), `localization`,
+`adminEventsExpiration` (seconds, `null` when none is set) and `unmanagedAttributePolicy` (`ENABLED`, `ADMIN_EDIT`,
+`ADMIN_VIEW`, or `null` when undeclared attributes are off).
+
+Each settings tool changes one group, and only the settings you give. Every change asks you to confirm, listing each
+setting as old → new; a call that changes nothing asks nothing and writes nothing. Before asking, the tools refuse
+values Keycloak would accept and then fail on or drop: negative durations, email as username together with duplicate
+emails, a default signature algorithm the realm has no active signing key for, a theme the server does not have, a
+locale the login theme does not ship, and a default locale that is not supported. Keycloak's own checks, such as a
+client session idle timeout above the SSO idle timeout or an unknown password policy, come back with Keycloak's
+message. After the write the tool reads the realm back and fails, naming the setting, when Keycloak did not apply a
+value. `setUnmanagedAttributePolicy` keeps the user profile's declared attributes. Turning admin permissions off keeps
+their policies.
 
 ## Users
 
@@ -254,15 +272,17 @@ type, resource path (`*` matches any part, as in `groups/*`), who acted (realm n
 and dates. Unknown type names fail with a message naming them. Admin events show the JSON sent with each change only
 when you ask for it, and only while the realm records it.
 
-`updateEventSettings` changes only the settings you give. It asks you to [confirm](configuration.md#confirmations) when
-the change turns login or admin events off, or removes a listener. `clearEvents` deletes every stored event of one kind
-and always asks.
+`updateEventSettings` changes only the settings you give, including `adminEventsExpiration`, the seconds admin events
+are kept (0 keeps them forever). It asks you to [confirm](configuration.md#confirmations) when the change turns login
+or admin events off, removes a listener, or sets or lowers the admin event expiry, which deletes older admin events.
+`clearEvents` deletes every stored event of one kind and always asks.
 
 | Tool | Effect | Example prompt |
 |---|---|---|
 | `getEventSettings` | read-only | "Which events does acme record?" |
 | `updateEventSettings` | destructive | "Record login and admin events in acme and keep login events for 7 days." |
 | `updateEventSettings`† (stop) | destructive | "Stop recording admin events in acme." |
+| `updateEventSettings`† (admin expiry) | destructive | "Keep acme's admin events for 90 days." |
 | `listEvents` | read-only | "Why can't jdoe sign in to acme? Show the recent sign-in errors." |
 | `listAdminEvents` | read-only | "Who changed the groups in acme this week, and what did they send?" |
 | `clearEvents`† | destructive | "Delete the login history of realm staging." |

@@ -43,7 +43,7 @@ error; check the evidence before naming one.
 
 | Error | Usual cause | Fix to suggest |
 |---|---|---|
-| `realm_disabled` | The realm is disabled | An administrator enables the realm in the admin console |
+| `realm_disabled` | The realm is disabled | An administrator enables the realm (`updateRealmGeneral` with `enabled` true, or the admin console) |
 | `ssl_required` | The realm requires HTTPS and the request came over HTTP | Use HTTPS; check `general.sslRequired` with `getRealm` |
 | `identity_provider_login_failure`, `identity_provider_error` | The upstream provider refused the sign-in or sent an error | Check the provider with `getIdentityProvider` and the upstream logs |
 | `federated_identity_account_exists` | A local user with the same email or username exists | Link the accounts through the first broker login flow |
