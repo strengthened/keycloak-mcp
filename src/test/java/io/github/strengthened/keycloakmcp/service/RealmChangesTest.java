@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -84,7 +85,7 @@ class RealmChangesTest {
         RealmRepresentation after = realm();
         after.setAccessTokenLifespan(600);
 
-        changes.requireApplied(after);
+        assertDoesNotThrow(() -> changes.requireApplied(after));
     }
 
     @Test
