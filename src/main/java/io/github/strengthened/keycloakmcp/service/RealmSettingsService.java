@@ -73,6 +73,11 @@ public class RealmSettingsService {
         }
     }
 
+    /** Refuses themes the server lacks and locales that do not fit, as {@link RealmThemes#check} says. */
+    public void requireThemes(RealmRepresentation current, Map<String, Object> patch) {
+        RealmThemes.check(KeycloakErrors.call(() -> keycloak.serverInfo().getInfo()).getThemes(), current, patch);
+    }
+
     private RealmRepresentation read(String realm) {
         return KeycloakErrors.call(() -> keycloak.realm(realm).toRepresentation());
     }

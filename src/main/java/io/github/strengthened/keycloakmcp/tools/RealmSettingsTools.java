@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.tools;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -214,6 +215,30 @@ public class RealmSettingsTools {
             Elicitation elicitation) {
         return update("setPasswordPolicy", realm, patch("passwordPolicy", Optional.of(policy)),
                 RealmSettingsService.NO_CHECK, confirm, elicitation);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Update realm themes and locales", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Change a realm's login, account, admin and email themes and its localization: internationalization, supported locales and the default locale. A theme must be installed on the server (an empty string resets it to the server default); supported locales must be locales of the realm's login theme after the change, the default locale must be supported, and internationalization needs a supported locale."
+            + CHANGES)
+    RealmDetail updateRealmThemes(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Login theme name; empty for the server default") Optional<String> loginTheme,
+            @ToolArg(description = "Account console theme name; empty for the server default") Optional<String> accountTheme,
+            @ToolArg(description = "Admin console theme name; empty for the server default") Optional<String> adminTheme,
+            @ToolArg(description = "Email theme name; empty for the server default") Optional<String> emailTheme,
+            @ToolArg(description = "Whether users can pick a language") Optional<Boolean> internationalizationEnabled,
+            @ToolArg(description = "Locales users can pick, replacing the list, for example [\"en\", \"de\"]") Optional<List<String>> supportedLocales,
+            @ToolArg(description = "Locale used when the user picked none; one of the supported locales, empty for none") Optional<String> defaultLocale,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        return update("updateRealmThemes", realm, patch(
+                "loginTheme", loginTheme,
+                "accountTheme", accountTheme,
+                "adminTheme", adminTheme,
+                "emailTheme", emailTheme,
+                "internationalizationEnabled", internationalizationEnabled,
+                "supportedLocales", supportedLocales,
+                "defaultLocale", defaultLocale), settings::requireThemes, confirm, elicitation);
     }
 
     private RealmDetail update(String tool, String realm, Map<String, Object> patch, Check check, boolean confirm,

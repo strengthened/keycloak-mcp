@@ -126,6 +126,7 @@ class ToolAnnotationsTest {
             entry("updateBruteForce", CHANGE),
             entry("updateRealmTokens", CHANGE),
             entry("setPasswordPolicy", CHANGE),
+            entry("updateRealmThemes", CHANGE),
             // RequiredActionTools
             entry("listRequiredActions", READ),
             entry("getRequiredAction", READ),
