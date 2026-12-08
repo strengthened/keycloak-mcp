@@ -28,7 +28,7 @@ public final class DocsIndex {
 
     private static final Pattern GUIDE_TITLE = Pattern.compile("<@tmpl\\.guide\\b[^>]*?\\btitle=\"([^\"]*)\"",
             Pattern.DOTALL);
-    private static final Pattern HEADING = Pattern.compile("^=+[ \\t]+(\\S.*?)\\s*$", Pattern.MULTILINE);
+    private static final Pattern HEADING = Pattern.compile("^=+[ \\t]+(\\S.*)$", Pattern.MULTILINE);
     private static final Pattern INCLUDE = Pattern.compile("^include::([^\\[\\s]+)\\[", Pattern.MULTILINE);
 
     private final List<DocTopic> topics;
@@ -75,7 +75,7 @@ public final class DocsIndex {
             return guide.group(1);
         }
         Matcher heading = HEADING.matcher(content);
-        return heading.find() ? heading.group(1) : path.substring(path.lastIndexOf('/') + 1);
+        return heading.find() ? heading.group(1).strip() : path.substring(path.lastIndexOf('/') + 1);
     }
 
     /** The index paths of the file's {@code include::} lines, resolved relative to the file, in order, once each. */
