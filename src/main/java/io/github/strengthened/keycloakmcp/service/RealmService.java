@@ -84,29 +84,48 @@ public class RealmService {
         return new RealmDetail(
                 realm.getId(),
                 realm.getRealm(),
-                realm.getDisplayName(),
-                isTrue(realm.isEnabled()),
+                new RealmDetail.General(
+                        realm.getDisplayName(),
+                        realm.getDisplayNameHtml(),
+                        isTrue(realm.isEnabled()),
+                        realm.getSslRequired(),
+                        isTrue(realm.isUserManagedAccessAllowed()),
+                        isTrue(realm.isOrganizationsEnabled()),
+                        isTrue(realm.isAdminPermissionsEnabled())),
                 new RealmDetail.Login(
                         isTrue(realm.isRegistrationAllowed()),
                         isTrue(realm.isRegistrationEmailAsUsername()),
+                        isTrue(realm.isEditUsernameAllowed()),
                         isTrue(realm.isResetPasswordAllowed()),
                         isTrue(realm.isRememberMe()),
                         isTrue(realm.isVerifyEmail()),
                         isTrue(realm.isLoginWithEmailAllowed()),
-                        isTrue(realm.isDuplicateEmailsAllowed()),
-                        realm.getSslRequired()),
-                new RealmDetail.Tokens(
-                        realm.getAccessTokenLifespan(),
-                        realm.getAccessCodeLifespan(),
+                        isTrue(realm.isDuplicateEmailsAllowed())),
+                new RealmDetail.Sessions(
                         realm.getSsoSessionIdleTimeout(),
                         realm.getSsoSessionMaxLifespan(),
-                        realm.getOfflineSessionIdleTimeout(),
-                        isTrue(realm.getRevokeRefreshToken()),
-                        realm.getRefreshTokenMaxReuse(),
+                        realm.getSsoSessionIdleTimeoutRememberMe(),
+                        realm.getSsoSessionMaxLifespanRememberMe(),
                         realm.getClientSessionIdleTimeout(),
                         realm.getClientSessionMaxLifespan(),
+                        realm.getOfflineSessionIdleTimeout(),
                         isTrue(realm.getOfflineSessionMaxLifespanEnabled()),
-                        realm.getOfflineSessionMaxLifespan()),
+                        realm.getOfflineSessionMaxLifespan(),
+                        realm.getClientOfflineSessionIdleTimeout(),
+                        realm.getClientOfflineSessionMaxLifespan(),
+                        realm.getAccessCodeLifespanLogin(),
+                        realm.getAccessCodeLifespanUserAction()),
+                new RealmDetail.Tokens(
+                        realm.getDefaultSignatureAlgorithm(),
+                        isTrue(realm.getRevokeRefreshToken()),
+                        realm.getRefreshTokenMaxReuse(),
+                        realm.getAccessTokenLifespan(),
+                        realm.getAccessTokenLifespanForImplicitFlow(),
+                        realm.getAccessCodeLifespan(),
+                        realm.getOAuth2DeviceCodeLifespan(),
+                        realm.getOAuth2DevicePollingInterval(),
+                        realm.getActionTokenGeneratedByUserLifespan(),
+                        realm.getActionTokenGeneratedByAdminLifespan()),
                 realm.getPasswordPolicy(),
                 new RealmDetail.BruteForce(
                         isTrue(realm.isBruteForceProtected()),
@@ -119,8 +138,23 @@ public class RealmService {
                         realm.getMaxDeltaTimeSeconds(),
                         realm.getMinimumQuickLoginWaitSeconds(),
                         realm.getQuickLoginCheckMilliSeconds()),
+                new RealmDetail.Themes(
+                        theme(realm.getLoginTheme()),
+                        theme(realm.getAccountTheme()),
+                        theme(realm.getAdminTheme()),
+                        theme(realm.getEmailTheme())),
+                new RealmDetail.Localization(
+                        isTrue(realm.isInternationalizationEnabled()),
+                        realm.getSupportedLocales() == null ? List.of()
+                                : realm.getSupportedLocales().stream().sorted().toList(),
+                        realm.getDefaultLocale()),
                 adminEventsExpiration(realm.getAttributes()),
                 unmanagedAttributePolicy);
+    }
+
+    /** Keycloak stores a reset theme as an empty string; both mean the server default. */
+    private static String theme(String name) {
+        return name == null || name.isEmpty() ? null : name;
     }
 
     /** Keycloak keeps the admin event expiry (seconds) as a realm attribute, absent when no expiry is set. */

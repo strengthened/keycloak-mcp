@@ -34,7 +34,7 @@ public class RealmResources {
         return mapper.writeValueAsString(keycloak(realmService::list));
     }
 
-    @ResourceTemplate(uriTemplate = "keycloak://realms/{realm}", name = "realm", mimeType = "application/json", description = "A realm's settings: login settings, token lifespans (seconds), password policy and brute-force lockout.")
+    @ResourceTemplate(uriTemplate = "keycloak://realms/{realm}", name = "realm", mimeType = "application/json", description = "A realm's settings, grouped as getRealm shows them: general, login, sessions, tokens, password policy, brute-force lockout, themes, localization (durations in seconds).")
     RealmDetail realm(String realm) {
         return keycloak(() -> realmService.find(realm))
                 .orElseThrow(() -> new McpException("Realm " + realm + " not found", JsonRpcErrorCodes.RESOURCE_NOT_FOUND));

@@ -123,8 +123,8 @@ is relative to rootUrl.
 ## ClientSessionIdleTimeoutNotSetWhileSsoSessionIdleTimeoutTooLong
 
 - **Read:** the client's attribute client.session.idle.timeout from
-  `getClient`, and tokens.ssoSessionIdleTimeout and
-  tokens.clientSessionIdleTimeout (0 means unset) from `getRealm`.
+  `getClient`, and sessions.ssoSessionIdleTimeout and
+  sessions.clientSessionIdleTimeout (0 means unset) from `getRealm`.
 - **Covers:** OIDC clients.
 - **Finding when:** the SSO session idle timeout is above 3,600 seconds and
   either the client sets no override while the realm sets no client session
