@@ -158,7 +158,7 @@ public class RealmService {
     }
 
     /** Keycloak keeps the admin event expiry (seconds) as a realm attribute, absent when no expiry is set. */
-    private static Long adminEventsExpiration(Map<String, String> attributes) {
+    static Long adminEventsExpiration(Map<String, String> attributes) {
         String value = attributes == null ? null : attributes.get("adminEventsExpiration");
         return value == null || value.isBlank() ? null : Long.valueOf(value);
     }
