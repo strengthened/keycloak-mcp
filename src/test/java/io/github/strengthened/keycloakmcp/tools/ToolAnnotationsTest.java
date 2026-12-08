@@ -119,6 +119,8 @@ class ToolAnnotationsTest {
             entry("getRealm", READ),
             entry("createRealm", CREATE),
             entry("deleteRealm", CHANGE),
+            // RealmSettingsTools
+            entry("updateRealmGeneral", CHANGE),
             // RequiredActionTools
             entry("listRequiredActions", READ),
             entry("getRequiredAction", READ),
