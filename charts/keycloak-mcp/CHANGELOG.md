@@ -8,6 +8,8 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
 ### Added
 
 - `rateLimit.calls` and `rateLimit.period` set `MCP_RATE_LIMIT_CALLS` and `MCP_RATE_LIMIT_PERIOD`, a limit on tool
@@ -53,7 +55,8 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 - Pod and container security contexts that meet the Pod Security "restricted" profile, and a values schema that
   rejects overrides breaking it.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v0.3.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v0.4.0...HEAD
+[0.4.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v0.4.0
 [0.3.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v0.3.0
 [0.2.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v0.2.0
 [0.1.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v0.1.0
