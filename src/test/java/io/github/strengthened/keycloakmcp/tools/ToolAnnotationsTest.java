@@ -121,6 +121,9 @@ class ToolAnnotationsTest {
             entry("deleteRealm", CHANGE),
             // RealmSettingsTools
             entry("updateRealmGeneral", CHANGE),
+            entry("updateRealmLogin", CHANGE),
+            entry("updateRealmSessions", CHANGE),
+            entry("updateBruteForce", CHANGE),
             // RequiredActionTools
             entry("listRequiredActions", READ),
             entry("getRequiredAction", READ),
