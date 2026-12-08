@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -172,5 +173,121 @@ class RealmSettingsToolsTest {
         call("updateRealmGeneral", args("sslRequired", "bogus", "confirm", true), response -> assertTrue(response.isError()));
 
         assertEquals("external", current().getSslRequired());
+    }
+
+    @Test
+    void updateRealmLoginChangesTheGivenSettings() {
+        call("updateRealmLogin", args("registrationAllowed", true, "editUsernameAllowed", true, "rememberMe", true,
+                "verifyEmail", true, "resetPasswordAllowed", true, "loginWithEmailAllowed", false, "confirm", true),
+                ok(realm -> {
+                    JsonNode login = realm.get("login");
+                    assertTrue(login.get("registrationAllowed").asBoolean(), login.toString());
+                    assertTrue(login.get("editUsernameAllowed").asBoolean());
+                    assertTrue(login.get("rememberMe").asBoolean());
+                    assertTrue(login.get("verifyEmail").asBoolean());
+                    assertTrue(login.get("resetPasswordAllowed").asBoolean());
+                    assertFalse(login.get("loginWithEmailAllowed").asBoolean());
+                }));
+
+        assertTrue(current().isEditUsernameAllowed());
+    }
+
+    @Test
+    void emailAsUsernameWithDuplicateEmailsIsRefused() {
+        call("updateRealmLogin", args("registrationEmailAsUsername", true, "duplicateEmailsAllowed", true, "confirm",
+                true), error("registrationEmailAsUsername", "duplicateEmailsAllowed", "Nothing was changed."));
+
+        assertFalse(current().isRegistrationEmailAsUsername());
+        assertFalse(current().isDuplicateEmailsAllowed());
+    }
+
+    @Test
+    void emailAsUsernameIsRefusedWhenTheRealmAllowsDuplicateEmails() {
+        RealmRepresentation duplicates = new RealmRepresentation();
+        duplicates.setDuplicateEmailsAllowed(true);
+        kc().update(duplicates);
+
+        call("updateRealmLogin", args("registrationEmailAsUsername", true, "confirm", true),
+                error("registrationEmailAsUsername", "duplicateEmailsAllowed"));
+
+        assertFalse(current().isRegistrationEmailAsUsername());
+    }
+
+    @Test
+    void updateRealmSessionsChangesTheGivenSettings() {
+        Map<String, Integer> values = new LinkedHashMap<>();
+        values.put("ssoSessionIdleTimeout", 5001);
+        values.put("ssoSessionMaxLifespan", 5002);
+        values.put("ssoSessionIdleTimeoutRememberMe", 5003);
+        values.put("ssoSessionMaxLifespanRememberMe", 5004);
+        values.put("clientSessionIdleTimeout", 1005);
+        values.put("clientSessionMaxLifespan", 1006);
+        values.put("offlineSessionIdleTimeout", 5007);
+        values.put("offlineSessionMaxLifespan", 5008);
+        values.put("clientOfflineSessionIdleTimeout", 1009);
+        values.put("clientOfflineSessionMaxLifespan", 1010);
+        values.put("accessCodeLifespanLogin", 1011);
+        values.put("accessCodeLifespanUserAction", 1012);
+        Map<String, Object> args = args("offlineSessionMaxLifespanEnabled", true, "confirm", true);
+        args.putAll(values);
+
+        call("updateRealmSessions", args, ok(realm -> {
+            JsonNode sessions = realm.get("sessions");
+            values.forEach((field, value) -> assertEquals(value, sessions.get(field).asInt(), field + " in " + sessions));
+            assertTrue(sessions.get("offlineSessionMaxLifespanEnabled").asBoolean());
+        }));
+
+        assertEquals(5001, current().getSsoSessionIdleTimeout());
+    }
+
+    @Test
+    void keycloaksMessageReachesTheCallerAndNothingChanges() {
+        int before = current().getClientSessionIdleTimeout();
+
+        call("updateRealmSessions", args("clientSessionIdleTimeout", current().getSsoSessionIdleTimeout() + 1, "confirm",
+                true), error("Client Session Idle Timeout cannot be greater than Realm SSO Idle Timeout"));
+
+        assertEquals(before, current().getClientSessionIdleTimeout());
+    }
+
+    @Test
+    void negativeDurationIsRefused() {
+        int before = current().getSsoSessionIdleTimeout();
+
+        call("updateRealmSessions", args("ssoSessionIdleTimeout", -1, "confirm", true),
+                response -> assertTrue(response.isError(), text(response)));
+
+        assertEquals(before, current().getSsoSessionIdleTimeout());
+    }
+
+    @Test
+    void updateBruteForceChangesTheGivenSettings() {
+        call("updateBruteForce", args("enabled", true, "strategy", "LINEAR", "permanentLockout", false,
+                "maxTemporaryLockouts", 3, "failureFactor", 5, "waitIncrementSeconds", 120, "maxFailureWaitSeconds",
+                1800, "maxDeltaTimeSeconds", 3600, "minimumQuickLoginWaitSeconds", 30, "quickLoginCheckMilliSeconds",
+                500, "confirm", true), ok(realm -> {
+                    JsonNode bruteForce = realm.get("bruteForce");
+                    assertTrue(bruteForce.get("enabled").asBoolean(), bruteForce.toString());
+                    assertEquals("LINEAR", bruteForce.get("strategy").asText());
+                    assertEquals(3, bruteForce.get("maxTemporaryLockouts").asInt());
+                    assertEquals(5, bruteForce.get("failureFactor").asInt());
+                    assertEquals(120, bruteForce.get("waitIncrementSeconds").asInt());
+                    assertEquals(1800, bruteForce.get("maxFailureWaitSeconds").asInt());
+                    assertEquals(3600, bruteForce.get("maxDeltaTimeSeconds").asInt());
+                    assertEquals(30, bruteForce.get("minimumQuickLoginWaitSeconds").asInt());
+                    assertEquals(500, bruteForce.get("quickLoginCheckMilliSeconds").asLong());
+                }));
+
+        assertTrue(current().isBruteForceProtected());
+    }
+
+    @Test
+    void failureFactorZeroAndUnknownStrategyAreRefused() {
+        call("updateBruteForce", args("enabled", true, "failureFactor", 0, "confirm", true),
+                response -> assertTrue(response.isError(), text(response)));
+        call("updateBruteForce", args("enabled", true, "strategy", "BOGUS", "confirm", true),
+                response -> assertTrue(response.isError(), text(response)));
+
+        assertFalse(current().isBruteForceProtected());
     }
 }
