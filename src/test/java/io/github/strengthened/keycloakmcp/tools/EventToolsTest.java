@@ -55,7 +55,12 @@ class EventToolsTest {
             acme().groups().groups(GROUP, 0, 10).stream().filter(g -> g.getName().equals(GROUP))
                     .forEach(g -> acme().groups().group(g.getId()).remove());
         } finally {
-            restore(acme(), saved);
+            try {
+                restore(acme(), saved);
+            } finally {
+                keycloak.realms().findAll().stream().filter(r -> r.getRealm().startsWith("tmp-ev-"))
+                        .forEach(r -> keycloak.realm(r.getRealm()).remove());
+            }
         }
     }
 
@@ -446,12 +451,6 @@ class EventToolsTest {
         created.setAttributes(attributes);
         keycloak.realms().create(created);
         return created.getRealm();
-    }
-
-    @AfterEach
-    void deleteExpiryRealms() {
-        keycloak.realms().findAll().stream().filter(r -> r.getRealm().startsWith("tmp-ev-"))
-                .forEach(r -> keycloak.realm(r.getRealm()).remove());
     }
 
     Map<String, String> attributes(String realm) {

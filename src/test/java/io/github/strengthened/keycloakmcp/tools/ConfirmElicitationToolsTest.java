@@ -259,8 +259,10 @@ class ConfirmElicitationToolsTest {
 
         declines("assignRealmRole", Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "role", role),
                 user);
+        assertFalse(holds(userId, role));
         declines("addUserToGroup", Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "path", path),
                 user);
+        assertFalse(isMember(userId, path));
     }
 
     @Test
