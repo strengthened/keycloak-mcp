@@ -9,14 +9,13 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
-import org.keycloak.representations.idm.RealmEventsConfigRepresentation;
-
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.AdminEventInfo;
 import io.github.strengthened.keycloakmcp.model.EventInfo;
 import io.github.strengthened.keycloakmcp.model.EventKind;
+import io.github.strengthened.keycloakmcp.model.EventSettings;
 import io.github.strengthened.keycloakmcp.model.EventSettingsInput;
 import io.github.strengthened.keycloakmcp.service.EventService;
 import io.quarkiverse.mcp.server.Elicitation;
@@ -69,17 +68,17 @@ public class EventTools {
                 includeRepresentation);
     }
 
-    @Tool(title = "Get event settings", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show a realm's event settings: eventsEnabled (login events recorded), eventsExpiration (seconds login events are kept; missing or 0 keeps them), eventsListeners, enabledEventTypes (the login event types recorded; Keycloak's defaults when none were chosen), adminEventsEnabled (admin changes recorded), adminEventsDetailsEnabled (admin events keep the JSON sent).")
-    RealmEventsConfigRepresentation getEventSettings(
+    @Tool(title = "Get event settings", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show a realm's event settings: eventsEnabled (login events recorded), eventsExpiration (seconds login events are kept; missing or 0 keeps them), eventsListeners, enabledEventTypes (the login event types recorded; Keycloak's defaults when none were chosen), adminEventsEnabled (admin changes recorded), adminEventsDetailsEnabled (admin events keep the JSON sent), adminEventsExpiration (seconds admin events are kept; null keeps them).")
+    EventSettings getEventSettings(
             @ToolArg(description = "Realm name") @NotBlank String realm) {
-        return events.settings(realm);
+        return events.show(realm);
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Update event settings", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Change a realm's event settings. Only the settings given change; the others keep their values. A change that stops recording (turns login events or admin events off, or removes a listener) "
+    @Tool(title = "Update event settings", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Change a realm's event settings. Only the settings given change; the others keep their values. A change that stops recording (turns login events or admin events off, or removes a listener) or deletes stored admin events (sets or lowers the admin event expiry) "
             + Confirmation.ASKS_LOWER
             + " Returns the settings as getEventSettings shows them. Refused for the master realm.")
-    RealmEventsConfigRepresentation updateEventSettings(
+    EventSettings updateEventSettings(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "true to record login events, false to stop (asks the user to confirm)") Optional<Boolean> eventsEnabled,
             @ToolArg(description = "Seconds to keep login events; 0 keeps them") Optional<@Min(0) Long> eventsExpiration,
@@ -87,13 +86,16 @@ public class EventTools {
             @ToolArg(description = "Login event types to record, replacing the current list, for example [\"LOGIN\", \"LOGIN_ERROR\"]") Optional<List<String>> enabledEventTypes,
             @ToolArg(description = "true to record admin changes, false to stop (asks the user to confirm)") Optional<Boolean> adminEventsEnabled,
             @ToolArg(description = "true to keep the JSON sent with each admin event") Optional<Boolean> adminEventsDetailsEnabled,
+            @ToolArg(description = "Seconds to keep admin events; 0 keeps them. Setting or lowering it deletes older admin events (asks the user to confirm)") Optional<@Min(0) Long> adminEventsExpiration,
             @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
             Elicitation elicitation) {
         EventSettingsInput change = new EventSettingsInput(eventsEnabled.orElse(null), eventsExpiration.orElse(null),
                 eventsListeners.orElse(null), enabledEventTypes.orElse(null), adminEventsEnabled.orElse(null),
                 adminEventsDetailsEnabled.orElse(null));
-        return events.updateSettings(realm, change, consequences -> confirmation.require("updateEventSettings",
-                elicitation, confirm, consequences + " Proceed?", consequences + " Call again with confirm=true to proceed."));
+        return events.updateSettings(realm, change, adminEventsExpiration.orElse(null),
+                consequences -> confirmation.require("updateEventSettings",
+                        elicitation, confirm, consequences + " Proceed?",
+                        consequences + " Call again with confirm=true to proceed."));
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })

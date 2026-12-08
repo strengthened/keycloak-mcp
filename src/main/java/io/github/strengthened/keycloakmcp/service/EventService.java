@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -23,11 +24,15 @@ import org.keycloak.representations.info.ServerInfoRepresentation;
 import io.github.strengthened.keycloakmcp.model.AdminEventInfo;
 import io.github.strengthened.keycloakmcp.model.EventInfo;
 import io.github.strengthened.keycloakmcp.model.EventKind;
+import io.github.strengthened.keycloakmcp.model.EventSettings;
 import io.github.strengthened.keycloakmcp.model.EventSettingsInput;
 import io.quarkiverse.mcp.server.ToolCallException;
 
 @Singleton
 public class EventService {
+
+    /** The realm attribute that holds the admin event expiry in seconds. */
+    static final String EXPIRY = "adminEventsExpiration";
 
     @Inject
     @Caller
@@ -40,27 +45,69 @@ public class EventService {
         return KeycloakErrors.call(() -> keycloak.realm(realm).getRealmEventsConfig());
     }
 
+    /** The settings with the admin event expiry, which Keycloak keeps as a realm attribute. */
+    public EventSettings show(String realm) {
+        RealmEventsConfigRepresentation settings = settings(realm);
+        return new EventSettings(settings.isEventsEnabled(), settings.getEventsExpiration(),
+                settings.getEventsListeners(), settings.getEnabledEventTypes(), settings.isAdminEventsEnabled(),
+                settings.isAdminEventsDetailsEnabled(), RealmService.adminEventsExpiration(attributes(realm)));
+    }
+
     /**
      * Changes only the given settings. Names are checked against the server first, because Keycloak stores unknown
      * event types and rejects an unknown listener without naming it.
      *
-     * @param confirm takes what the change stops, when it stops recording; it throws to refuse
+     * @param adminEventsExpiration seconds to keep admin events, 0 to keep them forever, null to leave as is
+     * @param confirm takes what the change stops or deletes, when it does; it throws to refuse
      * @return the settings read back
      */
-    public RealmEventsConfigRepresentation updateSettings(String realm, EventSettingsInput change,
+    public EventSettings updateSettings(String realm, EventSettingsInput change, Long adminEventsExpiration,
             Consumer<String> confirm) {
         RealmEventsConfigRepresentation current = settings(realm);
+        Map<String, String> attributes = attributes(realm);
+        Long currentExpiry = RealmService.adminEventsExpiration(attributes);
         ServerInfoRepresentation info = serverInfo();
         known("event type", change.enabledEventTypes(), info.getEnums().get("eventType"));
         known("event listener", change.eventsListeners(),
                 info.getProviders().get("eventsListener").getProviders().keySet());
         List<String> stops = stops(current, change);
-        if (!stops.isEmpty()) {
-            confirm.accept("This change to the event settings of realm " + realm + " " + String.join(", ", stops)
-                    + "; events from then on are not recorded.");
+        List<String> consequences = new ArrayList<>(stops);
+        expiryConsequence(currentExpiry, adminEventsExpiration).ifPresent(consequences::add);
+        if (!consequences.isEmpty()) {
+            confirm.accept("This change to the event settings of realm " + realm + " " + String.join(", ", consequences)
+                    + (stops.isEmpty() ? "." : "; events from then on are not recorded."));
         }
         KeycloakErrors.run(() -> keycloak.realm(realm).updateRealmEventsConfig(body(current, change)));
-        return settings(realm);
+        if (adminEventsExpiration != null && !adminEventsExpiration.equals(currentExpiry == null ? 0L : currentExpiry)) {
+            // A realm PUT replaces the whole attribute map, so the map read above goes back with one key changed
+            Map<String, String> updated = new HashMap<>(attributes);
+            if (adminEventsExpiration == 0) {
+                updated.remove(EXPIRY);
+            } else {
+                updated.put(EXPIRY, adminEventsExpiration.toString());
+            }
+            RealmRepresentation body = new RealmRepresentation();
+            body.setAttributes(updated);
+            KeycloakErrors.run(() -> keycloak.realm(realm).update(body));
+        }
+        return show(realm);
+    }
+
+    /** Setting or lowering the admin event expiry deletes older admin events; raising or removing it does not. */
+    static Optional<String> expiryConsequence(Long current, Long wanted) {
+        long now = current == null ? 0 : current;
+        if (wanted == null || wanted == 0 || wanted == now || now != 0 && wanted > now) {
+            return Optional.empty();
+        }
+        return Optional.of(now == 0 ? "makes admin events expire after " + wanted + " s, so older admin events are deleted"
+                : "shortens the admin event expiry from " + now + " s to " + wanted
+                        + " s, so older admin events are deleted");
+    }
+
+    private Map<String, String> attributes(String realm) {
+        Map<String, String> attributes = KeycloakErrors.call(() -> keycloak.realm(realm).toRepresentation())
+                .getAttributes();
+        return attributes == null ? Map.of() : attributes;
     }
 
     /**

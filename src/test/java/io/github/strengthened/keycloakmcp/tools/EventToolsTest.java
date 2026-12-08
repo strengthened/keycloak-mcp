@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.StreamSupport;
 
 import jakarta.inject.Inject;
@@ -20,6 +22,7 @@ import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.representations.idm.GroupRepresentation;
 import org.keycloak.representations.idm.RealmEventsConfigRepresentation;
+import org.keycloak.representations.idm.RealmRepresentation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -429,5 +432,89 @@ class EventToolsTest {
 
     static List<String> types(JsonNode events) {
         return StreamSupport.stream(events.spliterator(), false).map(e -> e.get("type").asText()).toList();
+    }
+
+    /** A throwaway realm with a custom attribute, so the expiry tests never write acme's attributes. */
+    String expiryRealm(String expiry) {
+        RealmRepresentation created = new RealmRepresentation();
+        created.setRealm("tmp-ev-" + UUID.randomUUID());
+        created.setEnabled(true);
+        Map<String, String> attributes = new HashMap<>(Map.of("keepme", "1"));
+        if (expiry != null) {
+            attributes.put("adminEventsExpiration", expiry);
+        }
+        created.setAttributes(attributes);
+        keycloak.realms().create(created);
+        return created.getRealm();
+    }
+
+    @AfterEach
+    void deleteExpiryRealms() {
+        keycloak.realms().findAll().stream().filter(r -> r.getRealm().startsWith("tmp-ev-"))
+                .forEach(r -> keycloak.realm(r.getRealm()).remove());
+    }
+
+    Map<String, String> attributes(String realm) {
+        return keycloak.realm(realm).toRepresentation().getAttributes();
+    }
+
+    @Test
+    void getEventSettingsShowsTheAdminEventExpiry() {
+        String realm = expiryRealm("3600");
+        McpStreamableTestClient client = McpClients.connected();
+
+        JsonNode settings = result(client, "getEventSettings", Map.of("realm", realm));
+        assertEquals(3600, settings.get("adminEventsExpiration").asLong(), settings.toString());
+        JsonNode acme = result(client, "getEventSettings", Map.of("realm", "acme"));
+        assertTrue(acme.has("adminEventsExpiration") && acme.get("adminEventsExpiration").isNull(), acme.toString());
+        client.disconnect();
+    }
+
+    @Test
+    void theAdminEventExpiryKeepsTheOtherAttributesAndZeroRemovesIt() {
+        String realm = expiryRealm(null);
+        Map<String, String> before = attributes(realm);
+        McpStreamableTestClient client = McpClients.connected();
+
+        JsonNode set = result(client, "updateEventSettings",
+                Map.of("realm", realm, "adminEventsExpiration", 600, "confirm", true));
+        assertEquals(600, set.get("adminEventsExpiration").asLong(), set.toString());
+        Map<String, String> after = attributes(realm);
+        assertEquals("600", after.get("adminEventsExpiration"));
+        before.forEach((key, value) -> assertEquals(value, after.get(key), key + " changed: " + after));
+
+        JsonNode removed = result(client, "updateEventSettings", Map.of("realm", realm, "adminEventsExpiration", 0));
+        assertTrue(removed.get("adminEventsExpiration").isNull(), removed.toString());
+        assertFalse(attributes(realm).containsKey("adminEventsExpiration"), attributes(realm).toString());
+        assertEquals("1", attributes(realm).get("keepme"));
+        client.disconnect();
+    }
+
+    @Test
+    void settingOrLoweringTheAdminEventExpiryAsksRaisingDoesNot() {
+        String realm = expiryRealm(null);
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("updateEventSettings", Map.of("realm", realm, "adminEventsExpiration", 600), response -> {
+                    assertTrue(response.isError(), text(response));
+                    assertTrue(text(response).contains("admin events expire after 600 s"), text(response));
+                    assertTrue(text(response).contains("confirm=true"), text(response));
+                })
+                .thenAssertResults();
+        assertFalse(attributes(realm).containsKey("adminEventsExpiration"), "an unconfirmed update set the expiry");
+
+        result(client, "updateEventSettings", Map.of("realm", realm, "adminEventsExpiration", 600, "confirm", true));
+        result(client, "updateEventSettings", Map.of("realm", realm, "adminEventsExpiration", 1200));
+        assertEquals("1200", attributes(realm).get("adminEventsExpiration"));
+
+        client.when()
+                .toolsCall("updateEventSettings", Map.of("realm", realm, "adminEventsExpiration", 60), response -> {
+                    assertTrue(response.isError(), text(response));
+                    assertTrue(text(response).contains("from 1200 s to 60 s"), text(response));
+                })
+                .thenAssertResults();
+        assertEquals("1200", attributes(realm).get("adminEventsExpiration"));
+        client.disconnect();
     }
 }
