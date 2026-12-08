@@ -533,6 +533,20 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void realmSettingsChangeDeclinedThenAccepted() {
+        String realm = createRealm();
+        Map<String, Object> args = Map.of("realm", realm, "displayName", "After", "enabled", false);
+
+        declines("updateRealmGeneral", args,
+                "Change realm " + realm + ": displayName (none) → \"After\"; enabled true → false. Realm-level change.");
+        assertTrue(keycloak.realm(realm).toRepresentation().isEnabled());
+
+        accepts("updateRealmGeneral", args);
+        assertEquals("After", keycloak.realm(realm).toRepresentation().getDisplayName());
+        assertFalse(keycloak.realm(realm).toRepresentation().isEnabled());
+    }
+
+    @Test
     void turningEventsOffDeclinedThenAccepted() {
         RealmEventsConfigRepresentation before = acme().getRealmEventsConfig();
         try {
