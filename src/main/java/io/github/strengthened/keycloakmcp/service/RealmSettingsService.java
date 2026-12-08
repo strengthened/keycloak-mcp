@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -7,9 +8,12 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 import org.keycloak.admin.client.Keycloak;
+import org.keycloak.crypto.KeyUse;
+import org.keycloak.representations.idm.KeysMetadataRepresentation.KeyMetadataRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.RealmDetail;
+import io.quarkiverse.mcp.server.ToolCallException;
 
 /** Changes realm settings: check, ask {@code old → new}, send only the changed fields, read back. */
 @Singleton
@@ -48,6 +52,25 @@ public class RealmSettingsService {
             changes.requireApplied(read(realm));
         }
         return realms.get(realm);
+    }
+
+    /**
+     * Refuses a default signature algorithm that no active signing key of the realm has: Keycloak accepts any name and
+     * then cannot sign tokens.
+     */
+    public void requireSigningKey(String realm, Map<String, Object> patch) {
+        Object algorithm = patch.get("defaultSignatureAlgorithm");
+        if (algorithm == null) {
+            return;
+        }
+        List<String> active = KeycloakErrors.call(() -> keycloak.realm(realm).keys().getKeyMetadata()).getKeys()
+                .stream()
+                .filter(key -> KeyUse.SIG == key.getUse() && "ACTIVE".equals(key.getStatus()))
+                .map(KeyMetadataRepresentation::getAlgorithm).distinct().sorted().toList();
+        if (!active.contains(algorithm)) {
+            throw new ToolCallException("Realm " + realm + " has no active signing key for " + algorithm
+                    + ". Algorithms with one: " + String.join(", ", active) + ". Nothing was changed.");
+        }
     }
 
     private RealmRepresentation read(String realm) {

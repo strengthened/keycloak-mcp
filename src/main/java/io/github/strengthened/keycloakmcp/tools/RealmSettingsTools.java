@@ -8,6 +8,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation.BruteForceStrategy;
@@ -170,6 +171,49 @@ public class RealmSettingsTools {
                 "minimumQuickLoginWaitSeconds", minimumQuickLoginWaitSeconds,
                 "quickLoginCheckMilliSeconds", quickLoginCheckMilliSeconds), RealmSettingsService.NO_CHECK, confirm,
                 elicitation);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Update realm token settings", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Change a realm's token settings: the default signature algorithm (it needs an active signing key of the realm), refresh token revocation and reuse, and the lifespans, in seconds, of access tokens, authorization codes, device codes and action tokens."
+            + CHANGES)
+    RealmDetail updateRealmTokens(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Algorithm that signs tokens, such as RS256; the realm needs an active signing key for it") Optional<String> defaultSignatureAlgorithm,
+            @ToolArg(description = "Whether a refresh token can be used only refreshTokenMaxReuse + 1 times") Optional<Boolean> revokeRefreshToken,
+            @ToolArg(description = "Extra uses of a refresh token when revokeRefreshToken is on") Optional<@Min(0) Integer> refreshTokenMaxReuse,
+            @ToolArg(description = "Seconds an access token is valid") Optional<@Min(0) Integer> accessTokenLifespan,
+            @ToolArg(description = "Seconds an access token from the implicit flow is valid") Optional<@Min(0) Integer> accessTokenLifespanForImplicitFlow,
+            @ToolArg(description = "Seconds a client has to exchange an authorization code") Optional<@Min(0) Integer> accessCodeLifespan,
+            @ToolArg(description = "Seconds a device code is valid (device authorization grant)") Optional<@Min(0) Integer> oauth2DeviceCodeLifespan,
+            @ToolArg(description = "Seconds a device waits between token polls") Optional<@Min(1) Integer> oauth2DevicePollingInterval,
+            @ToolArg(description = "Seconds a user-requested action token, such as an email link, is valid") Optional<@Min(0) Integer> actionTokenGeneratedByUserLifespan,
+            @ToolArg(description = "Seconds an admin-requested action token, such as an execute-actions email, is valid") Optional<@Min(0) Integer> actionTokenGeneratedByAdminLifespan,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        return update("updateRealmTokens", realm, patch(
+                "defaultSignatureAlgorithm", defaultSignatureAlgorithm,
+                "revokeRefreshToken", revokeRefreshToken,
+                "refreshTokenMaxReuse", refreshTokenMaxReuse,
+                "accessTokenLifespan", accessTokenLifespan,
+                "accessTokenLifespanForImplicitFlow", accessTokenLifespanForImplicitFlow,
+                "accessCodeLifespan", accessCodeLifespan,
+                "oauth2DeviceCodeLifespan", oauth2DeviceCodeLifespan,
+                "oauth2DevicePollingInterval", oauth2DevicePollingInterval,
+                "actionTokenGeneratedByUserLifespan", actionTokenGeneratedByUserLifespan,
+                "actionTokenGeneratedByAdminLifespan", actionTokenGeneratedByAdminLifespan),
+                (current, patch) -> settings.requireSigningKey(realm, patch), confirm, elicitation);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Set password policy", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set a realm's password policy, replacing the current one. The policy is Keycloak's policy string, such as \"length(12) and notUsername and passwordHistory(3)\"; an empty string removes the policy. Keycloak checks the policy and names the problem. The policy applies to passwords set from now on."
+            + CHANGES)
+    RealmDetail setPasswordPolicy(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Policy string, such as length(12) and notUsername; empty removes the policy") @NotNull String policy,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        return update("setPasswordPolicy", realm, patch("passwordPolicy", Optional.of(policy)),
+                RealmSettingsService.NO_CHECK, confirm, elicitation);
     }
 
     private RealmDetail update(String tool, String realm, Map<String, Object> patch, Check check, boolean confirm,

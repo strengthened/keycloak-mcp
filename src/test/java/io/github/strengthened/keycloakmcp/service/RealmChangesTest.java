@@ -98,4 +98,16 @@ class RealmChangesTest {
         assertEquals("Keycloak did not apply accessTokenLifespan (asked 600, still 300). Applied: displayName.",
                 e.getMessage());
     }
+
+    @Test
+    void emptyTextIsUnset() {
+        assertTrue(RealmChanges.of(realm(), patch("passwordPolicy", "")).isEmpty());
+        RealmRepresentation policy = realm();
+        policy.setPasswordPolicy("length(12)");
+        RealmChanges clear = RealmChanges.of(policy, patch("passwordPolicy", ""));
+
+        assertEquals("Change realm acme: passwordPolicy \"length(12)\" → (none). Realm-level change.",
+                clear.question("acme"));
+        clear.requireApplied(realm());
+    }
 }

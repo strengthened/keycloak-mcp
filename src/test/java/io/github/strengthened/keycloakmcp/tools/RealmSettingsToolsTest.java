@@ -290,4 +290,71 @@ class RealmSettingsToolsTest {
 
         assertFalse(current().isBruteForceProtected());
     }
+
+    @Test
+    void updateRealmTokensChangesTheGivenSettings() {
+        Map<String, Integer> values = new LinkedHashMap<>();
+        values.put("refreshTokenMaxReuse", 2);
+        values.put("accessTokenLifespan", 601);
+        values.put("accessTokenLifespanForImplicitFlow", 602);
+        values.put("accessCodeLifespan", 63);
+        values.put("oauth2DeviceCodeLifespan", 604);
+        values.put("oauth2DevicePollingInterval", 7);
+        values.put("actionTokenGeneratedByUserLifespan", 606);
+        values.put("actionTokenGeneratedByAdminLifespan", 607);
+        Map<String, Object> args = args("defaultSignatureAlgorithm", "HS512", "revokeRefreshToken", true, "confirm", true);
+        args.putAll(values);
+
+        call("updateRealmTokens", args, ok(realm -> {
+            JsonNode tokens = realm.get("tokens");
+            values.forEach((field, value) -> assertEquals(value, tokens.get(field).asInt(), field + " in " + tokens));
+            assertEquals("HS512", tokens.get("defaultSignatureAlgorithm").asText());
+            assertTrue(tokens.get("revokeRefreshToken").asBoolean());
+        }));
+
+        assertEquals(601, current().getAccessTokenLifespan());
+    }
+
+    @Test
+    void signatureAlgorithmWithoutAnActiveKeyIsRefused() {
+        call("updateRealmTokens", args("defaultSignatureAlgorithm", "ES256", "confirm", true),
+                error("ES256", "RS256", "Nothing was changed."));
+
+        assertEquals("RS256", current().getDefaultSignatureAlgorithm());
+    }
+
+    @Test
+    void devicePollingIntervalZeroIsRefused() {
+        call("updateRealmTokens", args("oauth2DevicePollingInterval", 0, "confirm", true),
+                response -> assertTrue(response.isError(), text(response)));
+
+        assertEquals(5, current().getOAuth2DevicePollingInterval());
+    }
+
+    @Test
+    void setPasswordPolicySetsAndRemovesThePolicy() {
+        call("setPasswordPolicy", args("policy", "length(12) and notUsername", "confirm", true),
+                ok(realm -> assertEquals("length(12) and notUsername", realm.get("passwordPolicy").asText(),
+                        realm.toString())));
+        assertEquals("length(12) and notUsername", current().getPasswordPolicy());
+
+        call("setPasswordPolicy", args("policy", "", "confirm", true),
+                ok(realm -> assertTrue(realm.get("passwordPolicy").isNull(), realm.toString())));
+        assertEquals(null, current().getPasswordPolicy());
+    }
+
+    @Test
+    void removingAnAbsentPolicyAsksNothing() {
+        call("setPasswordPolicy", args("policy", ""), ok(realm -> assertTrue(realm.get("passwordPolicy").isNull())));
+
+        assertEquals(List.of(), realmUpdates());
+    }
+
+    @Test
+    void badPolicyGetsKeycloaksMessage() {
+        call("setPasswordPolicy", args("policy", "bogus(3)", "confirm", true), error("Password policy not found"));
+        call("setPasswordPolicy", args("policy", "length(abc)", "confirm", true), error("Invalid config for length"));
+
+        assertEquals(null, current().getPasswordPolicy());
+    }
 }
