@@ -87,10 +87,13 @@ public final class RealmChanges {
         }
     }
 
-    /** Keycloak returns sets (supported locales) in no fixed order, so arrays compare as sets. */
+    /**
+     * Keycloak returns sets (supported locales) in no fixed order, so arrays compare as sets. An empty text or array
+     * is unset: Keycloak stores an empty password policy or locale list as null.
+     */
     private static boolean same(JsonNode current, JsonNode wanted) {
-        if (current == null || current.isNull()) {
-            return wanted.isNull() || wanted.isArray() && wanted.isEmpty();
+        if (unset(current) || unset(wanted)) {
+            return unset(current) && unset(wanted);
         }
         if (current.isArray() && wanted.isArray()) {
             return new HashSet<>(asList(current)).equals(new HashSet<>(asList(wanted)));
@@ -104,8 +107,13 @@ public final class RealmChanges {
         return items;
     }
 
+    private static boolean unset(JsonNode value) {
+        return value == null || value.isNull() || value.isTextual() && value.asText().isEmpty()
+                || value.isArray() && value.isEmpty();
+    }
+
     private static String shown(JsonNode value) {
-        if (value == null || value.isNull()) {
+        if (unset(value)) {
             return "(none)";
         }
         return value.isTextual() ? "\"" + value.asText() + "\"" : value.toString();
