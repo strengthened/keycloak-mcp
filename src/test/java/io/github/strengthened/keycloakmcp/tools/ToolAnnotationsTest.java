@@ -155,6 +155,9 @@ class ToolAnnotationsTest {
             entry("createRealmRole", CREATE),
             entry("assignRealmRole", ADD),
             entry("unassignRealmRole", CHANGE),
+            entry("updateRealmRole", CHANGE),
+            entry("addCompositeRole", ADD),
+            entry("removeCompositeRole", CHANGE),
             entry("deleteRealmRole", CHANGE),
             // SessionTools
             entry("listUserSessions", READ),

@@ -1,9 +1,14 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import java.util.ArrayDeque;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -19,6 +24,9 @@ import io.quarkiverse.mcp.server.ToolCallException;
 
 @Singleton
 public class RoleService {
+
+    /** Realm roles Keycloak creates in every realm, besides {@code default-roles-<realm>}. */
+    static final Set<String> BUILT_IN_ROLES = Set.of("offline_access", "uma_authorization");
 
     @Inject
     @Caller
@@ -106,6 +114,85 @@ public class RoleService {
                 .findFirst()
                 .orElseThrow(() -> new ToolCallException("Role " + label(name, roleClientId) + " not found in realm "
                         + realm)));
+    }
+
+    /**
+     * Renames the role or sets its description, sending the stored role back, since Keycloak replaces a left-out
+     * description with null. Renaming a built-in realm role is refused.
+     */
+    public RoleSummary update(String realm, String name, String roleClientId, String newName, String description) {
+        RoleRepresentation found = find(realm, name, roleClientId);
+        if (newName != null && !newName.equals(name) && roleClientId == null && isBuiltIn(realm, name)) {
+            throw new ToolCallException("Role " + name + " is built into Keycloak and cannot be renamed. Nothing was"
+                    + " changed.");
+        }
+        var byId = keycloak.realm(realm).rolesById();
+        return KeycloakErrors.call(() -> {
+            RoleRepresentation role = byId.getRole(found.getId());
+            if (newName != null) {
+                role.setName(newName);
+            }
+            if (description != null) {
+                role.setDescription(description);
+            }
+            byId.updateRole(role.getId(), role);
+            return summary(byId.getRole(role.getId()));
+        });
+    }
+
+    private static boolean isBuiltIn(String realm, String name) {
+        return BUILT_IN_ROLES.contains(name) || name.equals("default-roles-" + realm.toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Refuses a composite that is the role itself or already contains it, since Keycloak accepts both and a cycle
+     * makes every role in it hold the others.
+     */
+    public void checkComposite(String realm, RoleRepresentation role, String roleClientId, RoleRepresentation composite,
+            String compositeClientId) {
+        if (contains(realm, composite, role.getId())) {
+            throw new ToolCallException("Adding " + label(composite.getName(), compositeClientId) + " to "
+                    + label(role.getName(), roleClientId) + " would make " + label(role.getName(), roleClientId)
+                    + " contain itself. Nothing was changed.");
+        }
+    }
+
+    /** Whether {@code from} is the role with {@code id} or holds it through composites at any depth. */
+    private boolean contains(String realm, RoleRepresentation from, String id) {
+        var byId = keycloak.realm(realm).rolesById();
+        return KeycloakErrors.call(() -> {
+            Set<String> seen = new HashSet<>();
+            Deque<RoleRepresentation> todo = new ArrayDeque<>(List.of(from));
+            while (!todo.isEmpty()) {
+                RoleRepresentation next = todo.pop();
+                if (next.getId().equals(id)) {
+                    return true;
+                }
+                if (seen.add(next.getId()) && Boolean.TRUE.equals(next.isComposite())) {
+                    todo.addAll(byId.getRoleComposites(next.getId()));
+                }
+            }
+            return false;
+        });
+    }
+
+    public void addComposite(String realm, RoleRepresentation role, RoleRepresentation composite) {
+        KeycloakErrors.run(() -> keycloak.realm(realm).rolesById().addComposites(role.getId(), List.of(composite)));
+    }
+
+    /** Keycloak answers the removal of a role that is not contained with 204, so the composite is looked up first. */
+    public void removeComposite(String realm, String role, String roleClientId, String composite,
+            String compositeClientId) {
+        RoleRepresentation found = find(realm, role, roleClientId);
+        var byId = keycloak.realm(realm).rolesById();
+        String containerId = compositeClientId == null ? null : clients.find(realm, compositeClientId).getId();
+        RoleRepresentation contained = KeycloakErrors.call(() -> byId.getRoleComposites(found.getId()).stream()
+                .filter(r -> r.getName().equals(composite) && (containerId == null ? !Boolean.TRUE.equals(r.getClientRole())
+                        : containerId.equals(r.getContainerId())))
+                .findFirst()
+                .orElseThrow(() -> new ToolCallException("Role " + label(role, roleClientId) + " does not contain "
+                        + label(composite, compositeClientId) + ". Nothing was changed.")));
+        KeycloakErrors.run(() -> byId.deleteComposites(found.getId(), List.of(contained)));
     }
 
     /** "r1", or "read of client api" for a client role. */

@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
+import org.keycloak.representations.idm.RoleRepresentation;
+
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
@@ -103,6 +105,61 @@ public class RoleTools {
         users.expect(realm, userId, expectedUsername);
         roles.unassignRealmRole(realm, userId, role);
         return "Removed realm role " + role + " from user " + userId + " in realm " + realm;
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Update realm role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Rename a realm role or change its description; what is not supplied stays. Holders keep the role under its new name, but apps that check the old name stop matching. Renaming the built-in roles (default-roles-<realm>, offline_access, uma_authorization) is refused. Refused for the master realm.")
+    RoleSummary updateRealmRole(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Realm role name") @NotBlank String name,
+            @ToolArg(description = "New name, unique in the realm") Optional<String> newName,
+            @ToolArg(description = "What the role grants") Optional<String> description) {
+        return roles.update(realm, name, null, newName.filter(n -> !n.isBlank()).orElse(null), description.orElse(null));
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Add composite role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Make a role contain another realm or client role, so every holder of the role gains it. A role already contained stays as it is. Adding a role to itself, or a role that already contains it, is refused. When the added role carries roles of the realm-management client (admin rights), directly or through composites, "
+            + Confirmation.ASKS_LOWER + " Refused for the master realm.")
+    String addCompositeRole(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Name of the role that gets the composite") @NotBlank String role,
+            @ToolArg(description = "Client id of that role, for a client role; omit for a realm role") Optional<String> roleClientId,
+            @ToolArg(description = "Name of the role to add") @NotBlank String composite,
+            @ToolArg(description = "Client id of the role to add, for a client role; omit for a realm role") Optional<String> compositeClientId,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        String owner = roleClientId.filter(id -> !id.isBlank()).orElse(null);
+        String addedOwner = compositeClientId.filter(id -> !id.isBlank()).orElse(null);
+        String label = RoleService.label(role, owner);
+        String addedLabel = RoleService.label(composite, addedOwner);
+        RoleRepresentation target = roles.find(realm, role, owner);
+        RoleRepresentation added = roles.find(realm, composite, addedOwner);
+        roles.checkComposite(realm, target, owner, added, addedOwner);
+        AdminGrants.Check check = adminGrants.ofRole(realm, added);
+        if (check.needsConfirmation()) {
+            confirmation.require("addCompositeRole", elicitation, confirm,
+                    "Add role " + addedLabel + " to role " + label + " in realm " + realm + "? Every holder of "
+                            + label + " gains it. " + check.consequence(),
+                    "Adding role " + addedLabel + " to role " + label + " in realm " + realm + " needs confirm=true. "
+                            + check.consequence() + " Call again with confirm=true to proceed.");
+        }
+        roles.addComposite(realm, target, added);
+        return "Role " + label + " now contains " + addedLabel + " in realm " + realm;
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Remove composite role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a realm or client role from the roles a role contains; holders keep it only through other routes. A role that is not directly contained is refused. Refused for the master realm.")
+    String removeCompositeRole(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Name of the role that loses the composite") @NotBlank String role,
+            @ToolArg(description = "Client id of that role, for a client role; omit for a realm role") Optional<String> roleClientId,
+            @ToolArg(description = "Name of the role to remove") @NotBlank String composite,
+            @ToolArg(description = "Client id of the role to remove, for a client role; omit for a realm role") Optional<String> compositeClientId) {
+        String owner = roleClientId.filter(id -> !id.isBlank()).orElse(null);
+        String removedOwner = compositeClientId.filter(id -> !id.isBlank()).orElse(null);
+        roles.removeComposite(realm, role, owner, composite, removedOwner);
+        return "Role " + RoleService.label(role, owner) + " no longer contains " + RoleService.label(composite,
+                removedOwner) + " in realm " + realm;
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
