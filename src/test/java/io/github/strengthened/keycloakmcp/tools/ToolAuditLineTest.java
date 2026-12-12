@@ -10,9 +10,9 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.strengthened.keycloakmcp.audit.Outcome;
 import io.github.strengthened.keycloakmcp.tools.ToolAudit.Entry;
 import io.github.strengthened.keycloakmcp.tools.ToolAudit.Line;
-import io.github.strengthened.keycloakmcp.tools.ToolAudit.Outcome;
 
 class ToolAuditLineTest {
 

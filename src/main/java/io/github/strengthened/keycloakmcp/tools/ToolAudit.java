@@ -18,6 +18,7 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jboss.logging.Logger;
 import org.jboss.logging.MDC;
 
+import io.github.strengthened.keycloakmcp.audit.Outcome;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkiverse.mcp.server.GlobalGuardrail;
@@ -46,20 +47,6 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
         USERNAME
     }
 
-    /** What the caller saw. */
-    public enum Outcome {
-        OK("ok"),
-        TOOL_ERROR("tool_error"),
-        DECLINED("declined"),
-        LIMITED("limited");
-
-        final String value;
-
-        Outcome(String value) {
-            this.value = value;
-        }
-    }
-
     record Key(String connection, Object request) {
     }
 
@@ -83,23 +70,10 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
 
     private final Map<Key, Entry> calls = new ConcurrentHashMap<>();
 
-    // The tools are blocking, so the input side, the refusal and the output side of one call run on one worker thread
-    private static final ThreadLocal<Outcome> MARKED = new ThreadLocal<>();
-
-    /** Marks the current call as declined: the confirmation was refused, or {@code confirm=true} was missing. */
-    public static void declined() {
-        MARKED.set(Outcome.DECLINED);
-    }
-
-    /** Marks the current call as refused by the per-user rate limit. */
-    static void limited() {
-        MARKED.set(Outcome.LIMITED);
-    }
-
     @Override
     public void apply(ToolInputContext context) {
         long now = System.nanoTime();
-        MARKED.remove();
+        Outcome.takeMark();
         sweep(calls, now);
         Object realm = context.getArguments().getValue("realm");
         Caller caller = caller();
@@ -112,8 +86,7 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
     @Override
     public void apply(ToolOutputContext context) {
         Entry entry = calls.remove(new Key(context.getConnection().id(), context.getRequestId()));
-        Outcome marked = MARKED.get();
-        MARKED.remove();
+        Outcome marked = Outcome.takeMark();
         if (entry == null) {
             return;
         }
@@ -122,7 +95,7 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
         String tool = context.getTool().name();
         Line line = new Line(tool, entry.realm(), entry.caller(), entry.callerName(), outcome,
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - entry.start()), entry.session());
-        Counter.builder("keycloak.mcp.tool.calls").tag("tool", tool).tag("outcome", outcome.value)
+        Counter.builder("keycloak.mcp.tool.calls").tag("tool", tool).tag("outcome", outcome.value())
                 .register(registry).increment();
         line.mdc().forEach(MDC::put);
         try {
@@ -170,7 +143,7 @@ public class ToolAudit implements ToolInputGuardrail, ToolOutputGuardrail {
             if (callerName != null) {
                 fields.put("callerName", cut(callerName));
             }
-            fields.put("outcome", outcome.value);
+            fields.put("outcome", outcome.value());
             fields.put("durationMs", Long.toString(durationMs));
             if (session != null) {
                 fields.put("session", session);
