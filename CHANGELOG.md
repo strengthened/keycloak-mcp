@@ -46,16 +46,16 @@ All notable changes to keycloak-mcp are listed here. The format follows
   timeouts move from `tokens` to `sessions`. New fields: the HTML display name, user-managed access, organizations,
   admin permissions, editable usernames, remember-me and client offline session lifespans, login and action token
   lifespans, the signature algorithm, device code settings, `themes` and `localization`.
-- **Breaking:** the client scope tools that act on a client or a role name the scope `scope`, as the scope mapper
-  tools do: `addClientScopeToClient`, `removeClientScopeFromClient`, `addClientScopeRole` and
-  `removeClientScopeRole` take `scope` instead of `name`, and `addClientScopeRole` and `removeClientScopeRole` take
-  `roleClientId` instead of `clientId` for a client role, as `addScopeMapping` and `assignGroupRole` do.
+- **Breaking:** `addClientScopeToClient`, `removeClientScopeFromClient`, `addClientScopeRole` and
+  `removeClientScopeRole` take the client scope as `scope` instead of `name`, as the scope mapper tools do.
+  `addClientScopeRole` and `removeClientScopeRole` also take a client role's client as `roleClientId` instead of
+  `clientId`, as `addScopeMapping` and `assignGroupRole` do.
 - **Breaking:** `getRealmRole` is now `getRole`, since it returns client roles too; its arguments are unchanged.
 - **Breaking:** the client scope type is uppercase, like every other value list: `addClientScopeToClient` takes
   `type` `DEFAULT` or `OPTIONAL`, `setRealmDefaultClientScope` takes `DEFAULT`, `OPTIONAL` or `NONE`, and
   `listClientScopes` shows `realmDefault` as `DEFAULT`, `OPTIONAL` or `NONE`. The tool schemas now list the values.
 - **Breaking:** `deleteSession` takes `type` (`REGULAR`, the default, or `OFFLINE`) instead of the `offline` flag,
-  like `listClientSessions` and the session lists.
+  as `listClientSessions` does and as `listUserSessions` shows it.
 - **Breaking:** times in tool output are ISO-8601 UTC strings, such as `2026-12-12T10:15:30.123Z`, instead of epoch
   milliseconds: `time` in `listEvents` and `listAdminEvents`, `start` and `lastAccess` in the session lists,
   `createdDate` in `listUserCredentials`, `createdTimestamp` in `getUser`, and `lastFailure` and `lockedUntil` in
