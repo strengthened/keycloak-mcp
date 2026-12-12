@@ -342,6 +342,21 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void addingAnAdminCompositeDeclinedThenAccepted() {
+        RoleRepresentation role = new RoleRepresentation();
+        role.setName(tmp());
+        acme().roles().create(role);
+        String carrier = createRoleCarrying("manage-users");
+        Map<String, Object> args = Map.of("realm", "acme", "role", role.getName(), "composite", carrier);
+
+        declines("addCompositeRole", args, role.getName(), carrier, "acme", "Every holder", "manage-users");
+        assertTrue(acme().roles().get(role.getName()).getRoleComposites().isEmpty());
+
+        accepts("addCompositeRole", args);
+        assertEquals(carrier, acme().roles().get(role.getName()).getRoleComposites().iterator().next().getName());
+    }
+
+    @Test
     void joiningAnOrdinaryGroupSendsNoDialog() {
         String path = createGroup();
         String userId = jdoeId();

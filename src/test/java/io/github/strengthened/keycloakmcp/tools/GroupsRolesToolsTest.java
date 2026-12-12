@@ -3,6 +3,7 @@ package io.github.strengthened.keycloakmcp.tools;
 import static io.github.strengthened.keycloakmcp.tools.UserHelpdeskToolsTest.call;
 import static io.github.strengthened.keycloakmcp.tools.UserHelpdeskToolsTest.error;
 import static io.github.strengthened.keycloakmcp.tools.UserHelpdeskToolsTest.ok;
+import static io.github.strengthened.keycloakmcp.tools.UserHelpdeskToolsTest.okText;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -227,11 +228,100 @@ class GroupsRolesToolsTest {
                 error("Role read of client api is not mapped to group /a"));
     }
 
+    // Realm roles
+
+    RoleRepresentation realmRole(String name) {
+        return kc().roles().get(name).toRepresentation();
+    }
+
+    List<String> composites(String role) {
+        return kc().roles().get(role).getRoleComposites().stream().map(RoleRepresentation::getName).sorted().toList();
+    }
+
+    @Test
+    void renameKeepsTheHoldersAndTheDescription() {
+        RoleRepresentation r1 = realmRole("r1");
+        r1.setDescription("one");
+        kc().roles().get("r1").update(r1);
+        kc().users().get(alice).roles().realmLevel().add(List.of(realmRole("r1")));
+
+        call("updateRealmRole", args("name", "r1", "newName", "r1x"), ok(role -> {
+            assertEquals("r1x", role.get("name").asText());
+            assertEquals("one", role.get("description").asText());
+        }));
+        assertTrue(kc().users().get(alice).roles().realmLevel().listAll().stream()
+                .anyMatch(r -> r.getName().equals("r1x")));
+    }
+
+    @Test
+    void descriptionChangeKeepsTheName() {
+        call("updateRealmRole", args("name", "r2", "description", "two"), ok(role -> {
+            assertEquals("r2", role.get("name").asText());
+            assertEquals("two", role.get("description").asText());
+        }));
+    }
+
+    @Test
+    void builtInRolesKeepTheirNames() {
+        call("updateRealmRole", args("name", "offline_access", "newName", "offline"),
+                error("Role offline_access is built into Keycloak and cannot be renamed. Nothing was changed."));
+        call("updateRealmRole", args("name", "default-roles-" + realm, "newName", "defaults"),
+                error("is built into Keycloak and cannot be renamed"));
+        call("updateRealmRole", args("name", "offline_access", "description", "changed"),
+                ok(role -> assertEquals("changed", role.get("description").asText())));
+        assertEquals("offline_access", realmRole("offline_access").getName());
+    }
+
+    @Test
+    void renameToAnExistingRoleFails() {
+        call("updateRealmRole", args("name", "r1", "newName", "r2"), error("409"));
+        assertEquals("r1", realmRole("r1").getName());
+    }
+
+    @Test
+    void addsAndRemovesComposites() {
+        call("addCompositeRole", args("role", "r2", "composite", "r3"), okText("r2", "r3"));
+        call("addCompositeRole", args("role", "r2", "composite", "read", "compositeClientId", "api"), okText("read"));
+        assertEquals(List.of("r3", "read"), composites("r2"));
+
+        call("removeCompositeRole", args("role", "r2", "composite", "r3"), okText("r3"));
+        call("removeCompositeRole", args("role", "r2", "composite", "r3"),
+                error("Role r2 does not contain r3. Nothing was changed."));
+        call("removeCompositeRole", args("role", "r2", "composite", "write", "compositeClientId", "api"),
+                error("Role r2 does not contain write of client api"));
+        assertEquals(List.of("read"), composites("r2"));
+    }
+
+    @Test
+    void compositesRefuseSelfAndCycles() {
+        kc().roles().get("r2").addComposites(List.of(realmRole("r3")));
+
+        call("addCompositeRole", args("role", "r3", "composite", "r2"),
+                error("Adding r2 to r3 would make r3 contain itself. Nothing was changed."));
+        call("addCompositeRole", args("role", "r2", "composite", "r2"), error("would make r2 contain itself"));
+        assertEquals(List.of(), composites("r3"));
+        assertEquals(List.of("r3"), composites("r2"));
+    }
+
+    @Test
+    void addingAnAdminCompositeNeedsConfirm() {
+        call("addCompositeRole", args("role", "r2", "composite", "manage-users", "compositeClientId",
+                "realm-management"), error("manage-users", "confirm=true"));
+        assertEquals(List.of(), composites("r2"));
+
+        call("addCompositeRole", args("role", "r2", "composite", "manage-users", "compositeClientId",
+                "realm-management", "confirm", true), okText("manage-users"));
+        assertEquals(List.of("manage-users"), composites("r2"));
+    }
+
     @Test
     void groupWritesRefuseTheMasterRealm() {
         call("updateGroup", Map.of("realm", "master", "path", "/a", "name", "x"), error("master"));
         call("moveGroup", Map.of("realm", "master", "path", "/a"), error("master"));
         call("assignGroupRole", Map.of("realm", "master", "path", "/a", "role", "r1"), error("master"));
         call("unassignGroupRole", Map.of("realm", "master", "path", "/a", "role", "r1"), error("master"));
+        call("updateRealmRole", Map.of("realm", "master", "name", "r1", "description", "x"), error("master"));
+        call("addCompositeRole", Map.of("realm", "master", "role", "r1", "composite", "r2"), error("master"));
+        call("removeCompositeRole", Map.of("realm", "master", "role", "r1", "composite", "r2"), error("master"));
     }
 }
