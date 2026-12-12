@@ -50,11 +50,11 @@ A `LOGIN` event after the failures means a later sign-in worked.
 
 Call `getRealm` and read bruteForce. When it is enabled and the events
 show `user_temporarily_disabled`, or `invalid_user_credentials` up to
-failureFactor times in a row, the user is likely locked out. With
-permanentLockout the user stays disabled until an administrator enables
-them; otherwise the lockout ends after the wait time. This server cannot
-read or clear a user's lockout; the operator can, on the user's page in
-the admin console.
+failureFactor times in a row, the user is likely locked out. Call
+`getUserLockout` to read the user's failures and whether they are locked
+out now, and until when. With permanentLockout the user stays disabled
+until an administrator enables them; otherwise the lockout ends after the
+wait time. `clearUserLockout` ends it at once, when the operator agrees.
 
 ## 5. Check sessions and flows
 
@@ -71,13 +71,24 @@ the admin console.
   through one and the error is `identity_provider_error` or
   `identity_provider_login_failure`.
 
-## 6. Report
+## 6. Check the token
+
+When the user signs in but the app rejects the token, or misses a claim or
+a role, call `getExampleToken` for the app's client and the user, and
+compare the claims with what the app expects. Pass `kind` ID or USERINFO
+when the app reads those, and `scope` with the optional scopes the app
+requests. In `getClient`, fullScopeAllowed, scopeMappings and
+protocolMappers explain a missing role or claim. The example token does
+not show whether the user can sign in: Keycloak issues it for a disabled
+user too, and skips required actions.
+
+## 7. Report
 
 Give the operator:
 
 - the likely cause, with the evidence (the field or the event and its time),
 - the fix, and which tool would make it,
-- what you could not check (no events recorded, lockout state not readable).
+- what you could not check (no events recorded, for example).
 
 When the evidence points at more than one cause, list them in order of
 likelihood. Make no change until the operator asks for it.
