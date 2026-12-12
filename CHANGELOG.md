@@ -19,6 +19,10 @@ All notable changes to keycloak-mcp are listed here. The format follows
 - `KEYCLOAK_CA_FILE` names a PEM file with the CA certificates of a Keycloak whose certificate comes from a private
   CA. The server trusts that file for every Keycloak connection, over stdio and HTTP, instead of the JDK's trust
   store; the docs client keeps its own. See [Private CA](docs/configuration.md#private-ca).
+- User helpdesk tools: `listUserCredentials` and `deleteUserCredential` (asks) for a lost OTP device or passkey,
+  `sendActionsEmail` for an email with required actions such as `UPDATE_PASSWORD` or `VERIFY_EMAIL`, and
+  `getUserLockout`, `clearUserLockout` and `clearAllLockouts` (asks) for brute-force lockouts. See
+  [Users](docs/tools.md#users).
 
 ### Changed
 
