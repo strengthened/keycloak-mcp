@@ -32,6 +32,12 @@ All notable changes to keycloak-mcp are listed here. The format follows
   `addCompositeRole` (asks for admin rights) and `removeCompositeRole`; and `createClientRole`, `updateClientRole`,
   `deleteClientRole` (asks), `assignClientRole` (asks for admin rights) and `unassignClientRole` for client roles. See
   [Roles](docs/tools.md#roles), [Client roles](docs/tools.md#client-roles) and [Groups](docs/tools.md#groups).
+- Realm keys, default groups and SMTP: `listRealmKeys` shows a realm's keys without key material; `addDefaultGroup`
+  and `removeDefaultGroup` (ask) choose the groups new users join; `updateSmtpSettings` (asks) changes the SMTP
+  settings, merging the given fields and asking for the password again when the destination changes, so Keycloak never
+  drops it silently; `clearSmtpSettings` (asks) removes them; `testSmtpSettings` sends Keycloak's test email.
+  `getRealm` and the realm resource show `defaultGroups` and `smtp`, with the password only as `passwordSet`. See
+  [Realms](docs/tools.md#realms).
 
 ### Changed
 

@@ -22,6 +22,11 @@ The risks to know about:
   password policy weakens every account, shorter session lifespans sign users out sooner, and an `ALL` SSL
   requirement or a wrong theme can lock out administrators who reach the realm over plain HTTP or need its login
   page. `displayNameHtml` is stored and shown on the login page as given.
+- **SMTP settings carry a password and reach people.** The password given to `updateSmtpSettings` passes through the
+  MCP client and its conversation history, like any other tool argument; no tool returns it. Wrong settings, or
+  `clearSmtpSettings`, stop the realm's password resets, email verification and action emails. `testSmtpSettings`
+  sends a real email to the user the server acts as. Default groups give their roles to every user created from then
+  on. See [Realms](tools.md#realms).
 - **Helpdesk tools reach people and lock them out.** `sendActionsEmail` has Keycloak email a real person, and each
   call sends another email with links that work for their lifespan; the email cannot be taken back.
   `deleteUserCredential` on a password or the only OTP device leaves the user unable to log in that way until it is

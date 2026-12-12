@@ -14,6 +14,7 @@ error; check the evidence before naming one.
 | `user_temporarily_disabled` | Brute-force protection locked the user after failed sign-ins | Read it with `getUserLockout`; wait for it to end, or clear it with `clearUserLockout` |
 | `resolve_required_actions` | The user did not complete a required action (update password, configure OTP, verify email) | The user completes it at the next sign-in; check that the action is enabled with `listRequiredActions` |
 | `invalid_email` | The user's email address is missing or not valid where one is needed | Check the address with `getUser` and correct it with `updateUser` |
+| `email_send_failed` | Keycloak could not send an email (password reset, verification): no SMTP settings, or the server refused | Check `smtp` with `getRealm`, try `testSmtpSettings`, fix with `updateSmtpSettings` |
 | `credential_not_found` | A flow step needs a credential the user does not have (OTP, passkey) | Add the matching required action, or change the flow with the `flow-change` skill |
 | `different_user_authenticated`, `different_user_authenticating` | Another user is already signed in in the same browser | Sign out, or use a private window |
 

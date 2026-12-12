@@ -10,8 +10,9 @@ Effect column shows them: read-only tools change nothing, additive tools only ad
 and destructive tools change or remove what exists. Calling a tool again with the same arguments changes nothing
 more, except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `addClientScopeMapper`,
 `addClientMapper`, `addIdentityProviderMapper`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`, `regenerateClientSecret`,
-`sendActionsEmail`, `logoutUser` and `logoutRealm`. Only the [documentation tools](#keycloak-documentation) reach
-outside Keycloak, and `sendActionsEmail`, which has Keycloak send an email.
+`sendActionsEmail`, `testSmtpSettings`, `logoutUser` and `logoutRealm`. Only the
+[documentation tools](#keycloak-documentation) reach outside Keycloak, and `sendActionsEmail` and `testSmtpSettings`,
+which have Keycloak send an email.
 
 ## Realms
 
@@ -30,6 +31,12 @@ outside Keycloak, and `sendActionsEmail`, which has Keycloak send an email.
 | `updateBruteForce`† | destructive | "Lock acme accounts for a while after 5 failed sign-ins." |
 | `updateRealmThemes`† | destructive | "Offer English and German on the acme login page, German by default." |
 | `setUnmanagedAttributePolicy`† | destructive | "Let only admins see undeclared user attributes in acme." |
+| `listRealmKeys` | read-only | "Which keys sign tokens in acme, and when do they expire?" |
+| `addDefaultGroup`† | additive | "Put every new acme user in /staff." |
+| `removeDefaultGroup`† | destructive | "Stop adding new acme users to /staff/interns." |
+| `updateSmtpSettings`† | destructive | "Send acme's email through smtp.example.com on port 587 with STARTTLS." |
+| `clearSmtpSettings`† | destructive | "Remove the SMTP settings of realm staging." |
+| `testSmtpSettings` | additive, sends an email | "Send a test email with acme's SMTP settings." |
 
 `getRealm` and the [realm resource](resources.md) group a realm's settings the way the settings tools change them:
 `general` (display name, HTML display name, enabled flag, `sslRequired`, user-managed access, organizations, admin
@@ -38,7 +45,8 @@ to another setting), `passwordPolicy` (Keycloak's raw string, such as `length(12
 `bruteForce` (on or off, strategy `MULTIPLE` or `LINEAR`, temporary and permanent lockout, the failures before a
 lockout and the wait and reset times in seconds), `themes` (`null` is the server default), `localization`,
 `adminEventsExpiration` (seconds, `null` when none is set) and `unmanagedAttributePolicy` (`ENABLED`, `ADMIN_EDIT`,
-`ADMIN_VIEW`, or `null` when undeclared attributes are off).
+`ADMIN_VIEW`, or `null` when undeclared attributes are off), `defaultGroups` (paths) and `smtp` (`null` when none is
+set; the password shows only as `passwordSet`).
 
 Each settings tool changes one group, and only the settings you give. Every change asks you to confirm, listing each
 setting as old → new; a call that changes nothing asks nothing and writes nothing. Before asking, the tools refuse
@@ -49,6 +57,27 @@ client session idle timeout above the SSO idle timeout or an unknown password po
 message. After the write the tool reads the realm back and fails, naming the setting, when Keycloak did not apply a
 value. `setUnmanagedAttributePolicy` keeps the user profile's declared attributes. Turning admin permissions off keeps
 their policies.
+
+`listRealmKeys` shows each key's kid, algorithm, use (`SIG` or `ENC`), type, status (`ACTIVE`, `PASSIVE` or
+`DISABLED`), priority, key provider and expiry, active keys first; it never returns key material. Managing key
+providers stays in the admin console.
+
+`addDefaultGroup` and `removeDefaultGroup` take a group path and ask you to confirm. Users created from then on join
+every default group; existing users keep the groups they have. Adding a group that already is a default group, or
+removing one that is not, asks nothing.
+
+`updateSmtpSettings` changes only the fields you give; an empty text removes an optional field such as `replyTo`. The
+question shows the password only as `(none)`, `(set)` or `(new)`, and no tool returns it. With authentication on,
+changing `host`, `port`, `ssl`, `starttls`, `from` or `user` needs the password again, because Keycloak silently drops
+the stored one when the destination changes; the tool refuses the change without it. Settings that use token
+(XOAUTH2) authentication keep their destination and authentication; change those in the admin console. Keycloak checks
+the sender and reply-to addresses and its message comes back as is. `clearSmtpSettings` removes the settings and the
+stored password: Keycloak then sends no email for the realm.
+
+`testSmtpSettings` has Keycloak send a test email with the stored settings to the address of the user the server acts
+as: the signed-in user over HTTP, the configured admin over stdio. The master admin and service accounts have no
+email address by default. Keycloak answers every failure the same way, so the tool lists the likely causes instead of
+the one that happened.
 
 ## Users
 
