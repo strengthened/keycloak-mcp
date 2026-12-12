@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.model;
 
 import java.util.List;
+import java.util.Map;
 
 /** A realm's settings, grouped like the realm settings tools: each tool changes one group. */
 public record RealmDetail(
@@ -15,7 +16,9 @@ public record RealmDetail(
         Themes themes,
         Localization localization,
         Long adminEventsExpiration,
-        String unmanagedAttributePolicy) {
+        String unmanagedAttributePolicy,
+        List<String> defaultGroups,
+        Smtp smtp) {
 
     public record General(
             String displayName,
@@ -89,5 +92,57 @@ public record RealmDetail(
 
     /** {@code supportedLocales} sorted; empty when none is set. */
     public record Localization(boolean internationalizationEnabled, List<String> supportedLocales, String defaultLocale) {
+    }
+
+    /**
+     * SMTP settings; {@code passwordSet} says whether a password is stored, never what it is. {@code authType} is
+     * {@code basic} or {@code token} (XOAUTH2).
+     */
+    public record Smtp(
+            String host,
+            Integer port,
+            String from,
+            String fromDisplayName,
+            String replyTo,
+            String replyToDisplayName,
+            String envelopeFrom,
+            boolean ssl,
+            boolean starttls,
+            boolean allowUtf8,
+            boolean auth,
+            String authType,
+            String user,
+            boolean passwordSet) {
+
+        /** Null for no settings. Keycloak stores every value as a string; a port that is not a number shows as null. */
+        public static Smtp of(Map<String, String> smtp) {
+            if (smtp == null || smtp.isEmpty()) {
+                return null;
+            }
+            boolean auth = Boolean.parseBoolean(smtp.get("auth"));
+            return new Smtp(
+                    smtp.get("host"),
+                    port(smtp.get("port")),
+                    smtp.get("from"),
+                    smtp.get("fromDisplayName"),
+                    smtp.get("replyTo"),
+                    smtp.get("replyToDisplayName"),
+                    smtp.get("envelopeFrom"),
+                    Boolean.parseBoolean(smtp.get("ssl")),
+                    Boolean.parseBoolean(smtp.get("starttls")),
+                    Boolean.parseBoolean(smtp.get("allowutf8")),
+                    auth,
+                    auth ? smtp.getOrDefault("authType", "basic") : null,
+                    smtp.get("user"),
+                    smtp.get("password") != null && !smtp.get("password").isEmpty());
+        }
+
+        private static Integer port(String port) {
+            try {
+                return port == null ? null : Integer.valueOf(port);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
     }
 }

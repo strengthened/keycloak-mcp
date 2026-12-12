@@ -138,6 +138,8 @@ class ToolAnnotationsTest {
             entry("getRealm", READ),
             entry("createRealm", CREATE),
             entry("deleteRealm", CHANGE),
+            // RealmExtrasTools
+            entry("listRealmKeys", READ),
             // RealmSettingsTools
             entry("updateRealmGeneral", CHANGE),
             entry("updateRealmLogin", CHANGE),
