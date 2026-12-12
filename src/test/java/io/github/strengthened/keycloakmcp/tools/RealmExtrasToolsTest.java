@@ -8,6 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,8 +31,11 @@ import org.keycloak.common.util.MultivaluedHashMap;
 import org.keycloak.representations.idm.ComponentRepresentation;
 import org.keycloak.representations.idm.GroupRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.utility.DockerImageName;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -376,5 +383,46 @@ class RealmExtrasToolsTest {
     void smtpSettingsOfMasterAreRefused() {
         call("updateSmtpSettings", Map.of("realm", "master", "fromDisplayName", "x", "confirm", true), error("master"));
         call("clearSmtpSettings", Map.of("realm", "master", "confirm", true), error("master"));
+    }
+
+    @Test
+    void testSmtpSettingsWithNoneStoredIsRefused() {
+        call("testSmtpSettings", args(),
+                error("Realm " + realm + " has no SMTP settings; set them with updateSmtpSettings."));
+    }
+
+    @Test
+    void testSmtpSettingsExplainsAFailure() {
+        storeSmtp(Map.of("host", "127.0.0.1", "port", "1", "from", "kc@example.test", "connectionTimeout", "2000"));
+
+        call("testSmtpSettings", args(), error("Keycloak could not send the test email. Likely causes:",
+                "has no email address", "unreachable"));
+    }
+
+    /**
+     * mailpit joins Docker's default bridge network, as Dev Services Keycloak does, so Keycloak reaches it by its
+     * bridge address. The test client signs in as mcp-user, whose email address the test email goes to.
+     */
+    @Test
+    void testSmtpSettingsSendsTheTestEmailToTheActingUser() throws Exception {
+        try (GenericContainer<?> mailpit = new GenericContainer<>(DockerImageName.parse("axllent/mailpit:v1.27"))
+                .withExposedPorts(1025, 8025)) {
+            mailpit.start();
+            String bridge = mailpit.getContainerInfo().getNetworkSettings().getNetworks().get("bridge").getIpAddress();
+            storeSmtp(Map.of("host", bridge, "port", "1025", "from", "kc@example.test"));
+
+            call("testSmtpSettings", args(), response -> {
+                assertFalse(response.isError(), text(response));
+                assertEquals("Keycloak sent a test email to the address of the user this server acts as.",
+                        text(response));
+            });
+
+            URI messages = URI.create("http://" + mailpit.getHost() + ":" + mailpit.getMappedPort(8025)
+                    + "/api/v1/messages");
+            JsonNode inbox = new ObjectMapper().readTree(HttpClient.newHttpClient()
+                    .send(HttpRequest.newBuilder(messages).build(), HttpResponse.BodyHandlers.ofString()).body());
+            assertEquals("mcp-user@example.com", inbox.at("/messages/0/To/0/Address").asText(), inbox.toString());
+            assertEquals("kc@example.test", inbox.at("/messages/0/From/Address").asText());
+        }
     }
 }

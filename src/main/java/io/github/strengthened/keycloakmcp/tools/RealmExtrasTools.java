@@ -117,4 +117,9 @@ public class RealmExtrasTools {
             Elicitation elicitation) {
         return extras.clearSmtp(realm, question -> require("clearSmtpSettings", question, confirm, elicitation));
     }
+
+    @Tool(title = "Test SMTP settings", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true), description = "Have Keycloak send a test email with a realm's stored SMTP settings. The email goes to the address of the user this server acts as (the signed-in user over HTTP, the configured admin over stdio), which must have one. Keycloak does not say why a test failed, so a failure lists the likely causes.")
+    String testSmtpSettings(@ToolArg(description = "Realm name") @NotBlank String realm) {
+        return extras.testSmtp(realm);
+    }
 }
