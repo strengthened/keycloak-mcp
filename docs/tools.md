@@ -2,7 +2,7 @@
 
 † asks you to [confirm](configuration.md#confirmations); unless you accept, the call fails and Keycloak is unchanged.
 Write tools refuse the `master` realm, because it holds the Keycloak administrators. List tools return one JSON array;
-`searchUsers` and `getGroupMembers` page with `first` and `max` (1 to 500, default 50); `getRealmRole` pages the role's
+`searchUsers` and `getGroupMembers` page with `first` and `max` (1 to 500, default 50); `getRole` pages the role's
 users and groups the same way.
 
 Every tool has a title and MCP behavior hints, which a client can use to decide which calls to ask you about. The
@@ -372,7 +372,7 @@ it asks for every role that reaches a client role. The same check guards `addCom
 |---|---|---|
 | `listRealmRoles` | read-only | "List the realm roles of acme." |
 | `listClientRoles` | read-only | "Which roles does client reports-service define in realm acme?" |
-| `getRealmRole` | read-only | "Who holds the viewer role in acme, and which roles does default-roles-acme contain?" |
+| `getRole` | read-only | "Who holds the viewer role in acme, and which roles does default-roles-acme contain?" |
 | `createRealmRole` | additive | "Create a realm role auditor in acme." |
 | `assignRealmRole` | additive | "Give jdoe the editor role in realm acme." |
 | `assignRealmRole`† (admin rights) | additive | "Give jdoe the helpdesk role in realm acme." |

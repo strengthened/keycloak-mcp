@@ -330,11 +330,11 @@ class RoleToolsTest {
     }
 
     @Test
-    void getRealmRoleShowsDirectUsersAndGroups() {
+    void getRoleShowsDirectUsersAndGroups() {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("getRealmRole", Map.of("realm", "acme", "name", "viewer"), response -> {
+                .toolsCall("getRole", Map.of("realm", "acme", "name", "viewer"), response -> {
                     assertFalse(response.isError(), text(response));
                     JsonNode role = readTree(text(response));
                     assertEquals("viewer", role.get("name").asText());
@@ -349,11 +349,11 @@ class RoleToolsTest {
     }
 
     @Test
-    void getRealmRoleShowsCompositesWithClientIds() {
+    void getRoleShowsCompositesWithClientIds() {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("getRealmRole", Map.of("realm", "acme", "name", "default-roles-acme"), response -> {
+                .toolsCall("getRole", Map.of("realm", "acme", "name", "default-roles-acme"), response -> {
                     assertFalse(response.isError(), text(response));
                     JsonNode role = readTree(text(response));
                     assertTrue(role.get("composite").asBoolean());
@@ -370,11 +370,11 @@ class RoleToolsTest {
     }
 
     @Test
-    void getRealmRolePagesHolders() {
+    void getRolePagesHolders() {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("getRealmRole", Map.of("realm", "acme", "name", "default-roles-acme", "first", 0, "max", 1),
+                .toolsCall("getRole", Map.of("realm", "acme", "name", "default-roles-acme", "first", 0, "max", 1),
                         response -> {
                             assertFalse(response.isError(), text(response));
                             assertEquals(1, readTree(text(response)).get("users").size(), text(response));
@@ -389,7 +389,7 @@ class RoleToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("getRealmRole", Map.of("realm", "acme", "clientId", "account", "name", "manage-account"),
+                .toolsCall("getRole", Map.of("realm", "acme", "clientId", "account", "name", "manage-account"),
                         response -> {
                             assertFalse(response.isError(), text(response));
                             JsonNode role = readTree(text(response));
@@ -406,19 +406,19 @@ class RoleToolsTest {
     }
 
     @Test
-    void getRealmRoleUnknown() {
+    void getRoleUnknown() {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("getRealmRole", Map.of("realm", "acme", "name", "nope"), response -> {
+                .toolsCall("getRole", Map.of("realm", "acme", "name", "nope"), response -> {
                     assertTrue(response.isError());
                     assertEquals("Role nope not found in realm acme", text(response));
                 })
-                .toolsCall("getRealmRole", Map.of("realm", "acme", "clientId", "account", "name", "nope"), response -> {
+                .toolsCall("getRole", Map.of("realm", "acme", "clientId", "account", "name", "nope"), response -> {
                     assertTrue(response.isError());
                     assertEquals("Role nope of client account not found in realm acme", text(response));
                 })
-                .toolsCall("getRealmRole", Map.of("realm", "nope", "name", "viewer"), response -> {
+                .toolsCall("getRole", Map.of("realm", "nope", "name", "viewer"), response -> {
                     assertTrue(response.isError());
                     assertTrue(text(response).contains("404"), text(response));
                 })
@@ -428,11 +428,11 @@ class RoleToolsTest {
     }
 
     @Test
-    void getRealmRoleWorksOnMaster() {
+    void getRoleWorksOnMaster() {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("getRealmRole", Map.of("realm", "master", "name", "admin"), response -> {
+                .toolsCall("getRole", Map.of("realm", "master", "name", "admin"), response -> {
                     assertFalse(response.isError(), text(response));
                     assertTrue(readTree(text(response)).get("composite").asBoolean(), text(response));
                 })
