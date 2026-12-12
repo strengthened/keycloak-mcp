@@ -311,12 +311,17 @@ class SessionToolsTest {
         client.when()
                 .toolsCall("deleteSession", Map.of("realm", "acme", "sessionId", sessionId(offline)), response -> {
                     assertTrue(response.isError(), text(response));
-                    assertTrue(text(response).contains("offline=true"), text(response));
+                    assertTrue(text(response).contains("type=OFFLINE"), text(response));
                 })
-                .toolsCall("deleteSession", Map.of("realm", "acme", "sessionId", sessionId(regular), "offline", true),
+                .toolsCall("deleteSession", Map.of("realm", "acme", "sessionId", sessionId(offline), "offline", true),
                         response -> {
+                            assertTrue(response.isError(), "the old offline argument is gone: " + text(response));
+                            assertTrue(text(response).contains("type=OFFLINE"), text(response));
+                        })
+                .toolsCall("deleteSession", Map.of("realm", "acme", "sessionId", sessionId(regular), "type",
+                        "OFFLINE"), response -> {
                             assertTrue(response.isError(), text(response));
-                            assertTrue(text(response).contains("offline=false"), text(response));
+                            assertTrue(text(response).contains("type=REGULAR"), text(response));
                         })
                 .thenAssertResults();
         client.disconnect();
@@ -326,12 +331,29 @@ class SessionToolsTest {
     }
 
     @Test
+    void deleteSessionSchemaHasTypeAndNoOfflineFlag() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsList(page -> {
+                    var properties = page.tools().stream().filter(tool -> tool.name().equals("deleteSession"))
+                            .findFirst().orElseThrow().inputSchema().getJsonObject("properties");
+                    assertEquals("[\"REGULAR\",\"OFFLINE\"]",
+                            properties.getJsonObject("type").getJsonArray("enum").toString());
+                    assertFalse(properties.containsKey("offline"), properties.toString());
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
     void deleteSessionEndsAnOfflineSession() {
         JsonNode offline = signIn(APP, ALICE, true);
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("deleteSession", Map.of("realm", "acme", "sessionId", sessionId(offline), "offline", true),
+                .toolsCall("deleteSession", Map.of("realm", "acme", "sessionId", sessionId(offline), "type", "OFFLINE"),
                         response -> assertFalse(response.isError(), text(response)))
                 .thenAssertResults();
         client.disconnect();

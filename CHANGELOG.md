@@ -54,6 +54,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 - **Breaking:** the client scope type is uppercase, like every other value list: `addClientScopeToClient` takes
   `type` `DEFAULT` or `OPTIONAL`, `setRealmDefaultClientScope` takes `DEFAULT`, `OPTIONAL` or `NONE`, and
   `listClientScopes` shows `realmDefault` as `DEFAULT`, `OPTIONAL` or `NONE`. The tool schemas now list the values.
+- **Breaking:** `deleteSession` takes `type` (`REGULAR`, the default, or `OFFLINE`) instead of the `offline` flag,
+  like `listClientSessions` and the session lists.
 - Quarkus 3.40.2 (was 3.40.1.2) and quarkus-mcp-server 2.1.1 (was 2.1.0).
 
 ## [0.6.0] - 2026-12-08

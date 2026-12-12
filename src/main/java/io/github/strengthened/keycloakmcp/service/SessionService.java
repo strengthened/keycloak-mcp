@@ -71,10 +71,11 @@ public class SessionService {
     }
 
     /**
-     * Ends one session. Keycloak answers 404 when {@code offline} does not match the session's type, so a 404 looks the
-     * id up among the other type to say which value to use; the delete is never retried.
+     * Ends one session. Keycloak answers 404 when {@code type} does not match the session's type, so a 404 looks the id
+     * up among the other type to say which value to use; the delete is never retried.
      */
-    public void delete(String realm, String sessionId, boolean offline) {
+    public void delete(String realm, String sessionId, SessionType type) {
+        boolean offline = type == SessionType.OFFLINE;
         KeycloakErrors.run(() -> {
             try {
                 keycloak.realm(realm).deleteSession(sessionId, offline);
@@ -84,8 +85,8 @@ public class SessionService {
                 }
                 if (listedAs(realm, sessionId, !offline)) {
                     throw new ToolCallException("Session " + sessionId + " in realm " + realm + " is "
-                            + (offline ? "regular" : "offline") + ". Nothing was ended. Call deleteSession again with offline="
-                            + !offline + ".");
+                            + (offline ? "regular" : "offline") + ". Nothing was ended. Call deleteSession again with type="
+                            + (offline ? SessionType.REGULAR : SessionType.OFFLINE) + ".");
                 }
                 throw new ToolCallException("No session has id " + sessionId + " in realm " + realm
                         + ". Find session ids with listUserSessions or listClientSessions.");

@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.tools;
 
 import java.util.List;
+import java.util.Locale;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -54,13 +55,13 @@ public class SessionTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Delete session", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "End one session by id, as listUserSessions or listClientSessions show it. Its refresh tokens stop working; the user can sign in again. Set offline=true for an OFFLINE session; a wrong value ends nothing and the error says which value to use. Refused for the master realm.")
+    @Tool(title = "Delete session", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "End one session by id, as listUserSessions or listClientSessions show it. Its refresh tokens stop working; the user can sign in again. Set type=OFFLINE for an offline session; a wrong type ends nothing and the error says which value to use. Refused for the master realm.")
     String deleteSession(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Session id") @NotBlank String sessionId,
-            @ToolArg(description = "true for an OFFLINE session, false for a REGULAR one", defaultValue = "false") boolean offline) {
-        sessions.delete(realm, sessionId, offline);
-        return "Ended " + (offline ? "offline" : "regular") + " session " + sessionId + " in realm " + realm;
+            @ToolArg(description = "REGULAR or OFFLINE, as the session lists show it", defaultValue = "REGULAR") SessionType type) {
+        sessions.delete(realm, sessionId, type);
+        return "Ended " + type.name().toLowerCase(Locale.ROOT) + " session " + sessionId + " in realm " + realm;
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
