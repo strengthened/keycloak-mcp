@@ -10,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +26,7 @@ import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 
+import io.github.strengthened.keycloakmcp.TestCa;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
@@ -53,7 +53,6 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
     private volatile CountDownLatch stall;
     static final Path DIR = Path.of("target", "fake-github");
     private static final String PASSWORD = "fake-github";
-    private static boolean certificatesMade;
 
     private HttpServer server;
     private HttpsServer httpsServer;
@@ -164,27 +163,10 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
     }
 
     /** The server certificate's context, after making the test CA and the certificate once per JVM. */
-    private static synchronized SSLContext serverContext() throws IOException, GeneralSecurityException {
-        Path store = DIR.resolve("server.p12");
-        if (!certificatesMade) {
-            Files.createDirectories(DIR);
-            for (String file : List.of("ca.p12", "ca.pem", "server.p12", "server.csr", "server.pem")) {
-                Files.deleteIfExists(DIR.resolve(file));
-            }
-            String ca = "-keystore ca.p12 -storetype PKCS12 -storepass " + PASSWORD;
-            String server = "-keystore server.p12 -storetype PKCS12 -storepass " + PASSWORD;
-            keytool("-genkeypair -alias ca -keyalg EC -dname CN=FakeGitHub-Test-CA -ext bc:c -validity 2 " + ca);
-            keytool("-exportcert -rfc -alias ca -file ca.pem " + ca);
-            keytool("-genkeypair -alias server -keyalg EC -dname CN=localhost -validity 2 " + server);
-            keytool("-certreq -alias server -file server.csr " + server);
-            keytool("-gencert -rfc -alias ca -infile server.csr -outfile server.pem -validity 2"
-                    + " -ext SAN=dns:localhost,ip:127.0.0.1 -ext EKU=serverAuth " + ca);
-            keytool("-importcert -noprompt -alias ca -file ca.pem " + server);
-            keytool("-importcert -alias server -file server.pem " + server);
-            certificatesMade = true;
-        }
+    private static SSLContext serverContext() throws IOException, GeneralSecurityException {
+        TestCa ca = TestCa.in(DIR, "FakeGitHub-Test-CA", PASSWORD);
         KeyStore keys = KeyStore.getInstance("PKCS12");
-        try (InputStream in = Files.newInputStream(store)) {
+        try (InputStream in = Files.newInputStream(ca.serverStore())) {
             keys.load(in, PASSWORD.toCharArray());
         }
         KeyManagerFactory managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
@@ -192,22 +174,6 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
         SSLContext context = SSLContext.getInstance("TLS");
         context.init(managers.getKeyManagers(), null, null);
         return context;
-    }
-
-    private static void keytool(String arguments) throws IOException {
-        List<String> command = new ArrayList<>();
-        command.add(Path.of(System.getProperty("java.home"), "bin", "keytool").toString());
-        command.addAll(List.of(arguments.split(" ")));
-        try {
-            Process process = new ProcessBuilder(command).directory(DIR.toFile()).redirectErrorStream(true).start();
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            if (process.waitFor() != 0) {
-                throw new IOException("keytool " + arguments + " failed: " + output);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("keytool interrupted", e);
-        }
     }
 
     private void handle(HttpExchange exchange) throws IOException {
