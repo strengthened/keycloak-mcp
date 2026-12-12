@@ -150,3 +150,10 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: nameOverride
+
+  - it: rejects a CA bundle key that is not a ConfigMap or Secret key
+    set:
+      keycloakCaBundle.key: ca/bundle.pem
+    asserts:
+      - failedTemplate:
+          errorPattern: keycloakCaBundle/key
