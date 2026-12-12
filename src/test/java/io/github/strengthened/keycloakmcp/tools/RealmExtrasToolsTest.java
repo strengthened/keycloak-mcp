@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.tools;
 
 import static io.github.strengthened.keycloakmcp.tools.RealmSettingsToolsTest.call;
+import static io.github.strengthened.keycloakmcp.tools.RealmSettingsToolsTest.error;
 import static io.github.strengthened.keycloakmcp.tools.RealmSettingsToolsTest.ok;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -165,5 +166,80 @@ class RealmExtrasToolsTest {
             });
             assertEquals(List.of("ACTIVE rsa-generated 100", "PASSIVE rsa-passive 150"), rs256);
         }));
+    }
+
+    List<String> defaultGroups() {
+        return kc().getDefaultGroups().stream().map(GroupRepresentation::getPath).sorted().toList();
+    }
+
+    @Test
+    void addDefaultGroupAddsASubgroup() {
+        group("interns", group("staff", null));
+
+        call("addDefaultGroup", args("path", "/staff/interns", "confirm", true),
+                ok(detail -> assertEquals("[\"/staff/interns\"]", detail.get("defaultGroups").toString())));
+
+        assertEquals(List.of("/staff/interns"), defaultGroups());
+    }
+
+    @Test
+    void addDefaultGroupWithoutConfirmAsksAndChangesNothing() {
+        group("staff", null);
+
+        call("addDefaultGroup", args("path", "/staff"), error("Make group /staff a default group of realm " + realm
+                + ": users created from now on join it. Realm-level change.", "confirm=true"));
+
+        assertEquals(List.of(), defaultGroups());
+    }
+
+    @Test
+    void addDefaultGroupThatIsAlreadyDefaultAsksNothing() {
+        kc().addDefaultGroup(group("staff", null));
+
+        call("addDefaultGroup", args("path", "/staff"),
+                ok(detail -> assertEquals("[\"/staff\"]", detail.get("defaultGroups").toString())));
+    }
+
+    @Test
+    void removeDefaultGroupRemovesIt() {
+        String staff = group("staff", null);
+        kc().addDefaultGroup(staff);
+        kc().addDefaultGroup(group("interns", staff));
+
+        call("removeDefaultGroup", args("path", "/staff", "confirm", true),
+                ok(detail -> assertEquals("[\"/staff/interns\"]", detail.get("defaultGroups").toString())));
+
+        assertEquals(List.of("/staff/interns"), defaultGroups());
+    }
+
+    @Test
+    void removeDefaultGroupWithoutConfirmAsksAndChangesNothing() {
+        kc().addDefaultGroup(group("staff", null));
+
+        call("removeDefaultGroup", args("path", "/staff"), error("Stop making group /staff a default group of realm "
+                + realm + ": users created from now on no longer join it; current members stay. Realm-level change.",
+                "confirm=true"));
+
+        assertEquals(List.of("/staff"), defaultGroups());
+    }
+
+    @Test
+    void removeDefaultGroupThatIsNotDefaultAsksNothing() {
+        group("staff", null);
+
+        call("removeDefaultGroup", args("path", "/staff"),
+                ok(detail -> assertEquals(0, detail.get("defaultGroups").size(), detail.toString())));
+    }
+
+    @Test
+    void defaultGroupUnknownPathIsAnError() {
+        call("addDefaultGroup", args("path", "/nope", "confirm", true), error("404"));
+        call("removeDefaultGroup", args("path", "/nope", "confirm", true), error("404"));
+    }
+
+    @Test
+    void defaultGroupsOfMasterAreRefused() {
+        call("addDefaultGroup", Map.of("realm", "master", "path", "/x", "confirm", true), error("master"));
+        call("removeDefaultGroup", Map.of("realm", "master", "path", "/x", "confirm", true), error("master"));
     }
 }

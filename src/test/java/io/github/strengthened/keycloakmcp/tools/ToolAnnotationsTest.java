@@ -140,6 +140,8 @@ class ToolAnnotationsTest {
             entry("deleteRealm", CHANGE),
             // RealmExtrasTools
             entry("listRealmKeys", READ),
+            entry("addDefaultGroup", ADD),
+            entry("removeDefaultGroup", CHANGE),
             // RealmSettingsTools
             entry("updateRealmGeneral", CHANGE),
             entry("updateRealmLogin", CHANGE),
