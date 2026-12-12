@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.tools;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import jakarta.inject.Inject;
@@ -66,6 +67,40 @@ public class GroupTools {
             @ToolArg(description = "Group name, unique among its siblings") @NotBlank String name,
             @ToolArg(description = "Path of the parent group, for example /finance; omit for a top-level group") Optional<String> parentPath) {
         return groups.create(realm, name, parentPath.orElse(null));
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Update group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Rename a group or set its attributes. Supplied attribute keys replace those keys and keep the others. Subgroups follow a rename. Returns the group under its new path. Refused for the master realm.")
+    GroupDetail updateGroup(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Group path, for example /finance") @NotBlank String path,
+            @ToolArg(description = "New name, unique among its siblings") Optional<String> name,
+            @ToolArg(description = "Attributes to set, each a list of values, e.g. {\"cost-center\": [\"FIN-01\"]}") Optional<Map<String, List<String>>> attributes) {
+        return groups.update(realm, path, name.orElse(null), attributes.orElse(null));
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Move group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Move a group, with its subgroups and members, under another group, or to the top level when parentPath is omitted. Members gain the roles of the new parent groups and lose those of the old ones. When the new parent or its parents map roles of the realm-management client (admin rights), "
+            + Confirmation.ASKS_LOWER + " Returns the group under its new path. Refused for the master realm.")
+    GroupDetail moveGroup(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Group path, for example /payables") @NotBlank String path,
+            @ToolArg(description = "Path of the new parent group, for example /finance; omit to move to the top level") Optional<String> parentPath,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        String parent = parentPath.filter(p -> !p.isBlank()).orElse(null);
+        groups.checkMove(path, parent);
+        if (parent != null) {
+            AdminGrants.Check check = adminGrants.ofGroup(realm, parent);
+            if (check.needsConfirmation()) {
+                confirmation.require("moveGroup", elicitation, confirm,
+                        "Move group " + path + " under " + parent + " in realm " + realm
+                                + "? Its members gain the roles of " + parent + ". " + check.consequence(),
+                        "Moving group " + path + " under " + parent + " in realm " + realm + " needs confirm=true. "
+                                + check.consequence() + " Call again with confirm=true to proceed.");
+            }
+        }
+        return groups.move(realm, path, parent);
     }
 
     @ToolGuardrails(input = ProtectMaster.class)

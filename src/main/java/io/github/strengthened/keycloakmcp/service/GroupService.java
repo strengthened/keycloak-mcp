@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -9,12 +10,14 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 import org.keycloak.admin.client.Keycloak;
+import org.keycloak.admin.client.resource.GroupResource;
 import org.keycloak.admin.client.resource.GroupsResource;
 import org.keycloak.representations.idm.GroupRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.GroupDetail;
 import io.github.strengthened.keycloakmcp.model.GroupSummary;
 import io.github.strengthened.keycloakmcp.model.UserSummary;
+import io.quarkiverse.mcp.server.ToolCallException;
 
 @Singleton
 public class GroupService {
@@ -56,6 +59,50 @@ public class GroupService {
         String parentId = groupId(realm, parentPath);
         KeycloakErrors.checked(() -> groups.group(parentId).subGroup(group));
         return get(realm, parentPath + "/" + name);
+    }
+
+    /** Renames the group and sets the supplied attribute keys, keeping the others; Keycloak needs the full body. */
+    public GroupDetail update(String realm, String path, String name, Map<String, List<String>> attributes) {
+        GroupResource resource = keycloak.realm(realm).groups().group(groupId(realm, path));
+        GroupRepresentation group = KeycloakErrors.call(resource::toRepresentation);
+        if (name != null) {
+            group.setName(name);
+        }
+        if (attributes != null) {
+            Map<String, List<String>> merged = new HashMap<>(group.getAttributes() == null ? Map.of()
+                    : group.getAttributes());
+            merged.putAll(attributes);
+            group.setAttributes(merged);
+        }
+        KeycloakErrors.run(() -> resource.update(group));
+        return reread(realm, group.getId());
+    }
+
+    /** Refuses a destination inside the group's own subtree, which Keycloak answers with a 500. */
+    public void checkMove(String path, String parentPath) {
+        if (parentPath != null && (parentPath.equals(path) || parentPath.startsWith(path + "/"))) {
+            throw new ToolCallException("Group " + path + " cannot move under itself or its own subgroup "
+                    + parentPath + ". Nothing was changed.");
+        }
+    }
+
+    /** Moves the group with its subgroups and members under {@code parentPath}, or to the top level when null. */
+    public GroupDetail move(String realm, String path, String parentPath) {
+        checkMove(path, parentPath);
+        GroupsResource groups = keycloak.realm(realm).groups();
+        GroupRepresentation group = KeycloakErrors.call(() -> groups.group(groupId(realm, path)).toRepresentation());
+        if (parentPath == null) {
+            KeycloakErrors.checked(() -> groups.add(group));
+        } else {
+            String parentId = groupId(realm, parentPath);
+            KeycloakErrors.checked(() -> groups.group(parentId).subGroup(group));
+        }
+        return reread(realm, group.getId());
+    }
+
+    private GroupDetail reread(String realm, String id) {
+        return get(realm, KeycloakErrors.call(() -> keycloak.realm(realm).groups().group(id).toRepresentation())
+                .getPath());
     }
 
     public void addMember(String realm, String userId, String path) {
