@@ -18,6 +18,7 @@ import org.keycloak.representations.idm.RealmRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.RealmDetail;
 import io.github.strengthened.keycloakmcp.model.RealmKey;
+import io.quarkiverse.mcp.server.ToolCallException;
 
 /** Realm keys, default groups and SMTP settings. */
 @Singleton
@@ -122,6 +123,31 @@ public class RealmExtrasService {
             writeSmtp(resource, Map.of());
         }
         return realms.get(realm);
+    }
+
+    /**
+     * Has Keycloak send its SMTP test email with the stored settings; Keycloak swaps the masked password for the stored
+     * one. The email goes to the user this server acts as.
+     */
+    public String testSmtp(String realm) {
+        RealmResource resource = keycloak.realm(realm);
+        Map<String, String> stored = smtp(resource);
+        if (stored.isEmpty()) {
+            throw new ToolCallException("Realm " + realm + " has no SMTP settings; set them with updateSmtpSettings.");
+        }
+        try {
+            KeycloakErrors.checked(() -> resource.testSMTPConnection(stored));
+        } catch (ToolCallException e) {
+            // Keycloak answers every failure with 500 "Failed to send email", the missing user email included
+            if (e.getMessage().startsWith("Keycloak returned 500")) {
+                throw new ToolCallException("Keycloak could not send the test email. Likely causes: the user this"
+                        + " server acts as has no email address (the master admin and service accounts have none by"
+                        + " default), the SMTP server is unreachable or refused the login or the sender, or the"
+                        + " settings are incomplete. (" + e.getMessage() + ")");
+            }
+            throw e;
+        }
+        return "Keycloak sent a test email to the address of the user this server acts as.";
     }
 
     /** The stored settings with secrets masked; empty when none are stored. */

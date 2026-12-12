@@ -144,6 +144,7 @@ class ToolAnnotationsTest {
             entry("removeDefaultGroup", CHANGE),
             entry("updateSmtpSettings", CHANGE),
             entry("clearSmtpSettings", CHANGE),
+            entry("testSmtpSettings", SEND),
             // RealmSettingsTools
             entry("updateRealmGeneral", CHANGE),
             entry("updateRealmLogin", CHANGE),
