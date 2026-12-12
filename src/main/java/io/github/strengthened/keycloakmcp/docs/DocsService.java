@@ -2,6 +2,7 @@ package io.github.strengthened.keycloakmcp.docs;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
@@ -50,6 +51,7 @@ public class DocsService {
     ObjectMapper json;
     @Inject
     RealmService realms;
+    Clock clock = Clock.systemUTC();
 
     private String connected;
     private Instant connectedExpires = Instant.MIN;
@@ -169,16 +171,16 @@ public class DocsService {
         return tags.resolve(version == null ? connectedVersion() : version);
     }
 
-    private String connectedVersion() {
+    String connectedVersion() {
         synchronized (this) {
-            if (Instant.now().isBefore(connectedExpires)) {
+            if (clock.instant().isBefore(connectedExpires)) {
                 return connected;
             }
         }
         String version = realms.version();
         synchronized (this) {
             connected = version;
-            connectedExpires = Instant.now().plus(VERSION_TTL);
+            connectedExpires = clock.instant().plus(VERSION_TTL);
         }
         return version;
     }
