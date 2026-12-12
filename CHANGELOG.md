@@ -27,6 +27,11 @@ All notable changes to keycloak-mcp are listed here. The format follows
   client's tokens, `addScopeMapping` and `removeScopeMapping` (asks) for the roles a client may put into its tokens,
   and `getExampleToken` for the claims a user's access token, ID token or userinfo response would carry. See
   [Client mappers and scope mappings](docs/tools.md#client-mappers-and-scope-mappings).
+- Group and role tools: `updateGroup` and `moveGroup` (asks for admin rights) to rename, set attributes on and move a
+  group; `assignGroupRole` (asks for admin rights) and `unassignGroupRole` for group role mappings; `updateRealmRole`,
+  `addCompositeRole` (asks for admin rights) and `removeCompositeRole`; and `createClientRole`, `updateClientRole`,
+  `deleteClientRole` (asks), `assignClientRole` (asks for admin rights) and `unassignClientRole` for client roles. See
+  [Roles](docs/tools.md#roles), [Client roles](docs/tools.md#client-roles) and [Groups](docs/tools.md#groups).
 
 ### Changed
 

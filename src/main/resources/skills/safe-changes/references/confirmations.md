@@ -12,6 +12,8 @@ what the call removes or resets before you make it.
 | `deleteClient` | The client; apps using it can no longer sign in | None; a new client gets a new secret |
 | `deleteGroup` | The group and its subgroups; members lose the roles it granted | None |
 | `deleteRealmRole` | The role, from every user and group that held it | None |
+| `deleteClientRole` | The client role, from every user and group that held it | None |
+| `addCompositeRole`, `assignClientRole`, `assignGroupRole`, `moveGroup` | Asks when the grant carries admin roles of `realm-management`; every holder or member gains them at once | Remove the composite, role or mapping, or move the group back |
 | `deleteClientScope` | The scope, from every client that had it; its claims leave their tokens | None |
 | `deleteClientScopeMapper` | The mapper; its claim leaves the tokens of every client using the scope | Add it again with `addClientScopeMapper` |
 | `deleteClientMapper` | One client's own mapper; its claim leaves that client's tokens | Add it again with `addClientMapper` |
