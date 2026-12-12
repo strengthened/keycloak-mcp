@@ -3,7 +3,8 @@
 † asks you to [confirm](configuration.md#confirmations); unless you accept, the call fails and Keycloak is unchanged.
 Write tools refuse the `master` realm, because it holds the Keycloak administrators. List tools return one JSON array;
 `searchUsers` and `getGroupMembers` page with `first` and `max` (1 to 500, default 50); `getRole` pages the role's
-users and groups the same way.
+users and groups the same way. Times in tool output are ISO-8601 UTC strings, such as `2026-12-12T10:15:30.123Z`; they
+show milliseconds only where Keycloak stores them.
 
 Every tool has a title and MCP behavior hints, which a client can use to decide which calls to ask you about. The
 Effect column shows them: read-only tools change nothing, additive tools only add (a new user, a group membership),
@@ -343,7 +344,8 @@ realms record neither. Both lists come newest first, 50 at a time by default (up
 match. Login events filter by type, `clientId`, user id, IP address and dates; admin events by operation and resource
 type, resource path (`*` matches any part, as in `groups/*`), who acted (realm name, `clientId`, user id, IP address)
 and dates. Unknown type names fail with a message naming them. Admin events show the JSON sent with each change only
-when you ask for it, and only while the realm records it.
+when you ask for it, and only while the realm records it. The details of a login event come from Keycloak unchanged,
+so a time among them, such as `not_before` in a lockout event, has no zone mark; it is UTC as well.
 
 `updateEventSettings` changes only the settings you give, including `adminEventsExpiration`, the seconds admin events
 are kept (0 keeps them forever). It asks you to [confirm](configuration.md#confirmations) when the change turns login
