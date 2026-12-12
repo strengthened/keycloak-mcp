@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -119,7 +120,8 @@ public class EventService {
         known("event type", types, serverInfo().getEnums().get("eventType"));
         return KeycloakErrors.call(() -> keycloak.realm(realm)
                 .getEvents(types, clientId, userId, dateFrom, dateTo, ipAddress, first, max, null).stream()
-                .map(e -> new EventInfo(e.getTime(), e.getType(), e.getClientId(), e.getUserId(), e.getSessionId(),
+                .map(e -> new EventInfo(Instant.ofEpochMilli(e.getTime()), e.getType(), e.getClientId(), e.getUserId(),
+                        e.getSessionId(),
                         e.getIpAddress(), e.getError(), e.getDetails()))
                 .toList());
     }
@@ -178,7 +180,7 @@ public class EventService {
         String clientId = realmName != null && auth.getClientId() != null
                 ? clientIdOf.apply(realmName, auth.getClientId())
                 : auth.getClientId();
-        return new AdminEventInfo(event.getTime(), event.getOperationType(), event.getResourceType(),
+        return new AdminEventInfo(Instant.ofEpochMilli(event.getTime()), event.getOperationType(), event.getResourceType(),
                 event.getResourcePath(), realmName != null ? realmName : auth.getRealmId(), clientId, auth.getUserId(),
                 auth.getIpAddress(), event.getError(), withRepresentation ? event.getRepresentation() : null);
     }

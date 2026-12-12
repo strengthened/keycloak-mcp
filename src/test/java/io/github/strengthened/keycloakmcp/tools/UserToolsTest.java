@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.tools;
 
+import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.instant;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.readTree;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +11,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -285,6 +287,7 @@ class UserToolsTest {
                     assertEquals("jdoe@corp.com", user.get("email").asText());
                     assertTrue(user.get("enabled").asBoolean());
                     assertEquals("finance", user.at("/attributes/department/0").asText());
+                    assertTrue(instant(user.get("createdTimestamp")).isBefore(Instant.now()), text(response));
                 })
                 .thenAssertResults();
 

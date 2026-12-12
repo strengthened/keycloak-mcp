@@ -32,7 +32,7 @@ public class EventTools {
     @Inject
     Confirmation confirmation;
 
-    @Tool(title = "List user events", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List a realm's login (user) events, newest first: sign-ins, sign-in errors, logouts, token and account actions, as the realm's event settings record them (none while eventsEnabled is false). Each shows time (epoch milliseconds), type, clientId, userId, sessionId, ipAddress, error (on _ERROR types) and details. Every filter given must match. Returns at most `max` events starting at `first`.")
+    @Tool(title = "List user events", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List a realm's login (user) events, newest first: sign-ins, sign-in errors, logouts, token and account actions, as the realm's event settings record them (none while eventsEnabled is false). Each shows time (ISO-8601 UTC), type, clientId, userId, sessionId, ipAddress, error (on _ERROR types) and details. Every filter given must match. Returns at most `max` events starting at `first`.")
     List<EventInfo> listEvents(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Event types, for example [\"LOGIN\", \"LOGIN_ERROR\"]") Optional<List<String>> types,
@@ -47,7 +47,7 @@ public class EventTools {
                 ipAddress.orElse(null), dateFrom.orElse(null), dateTo.orElse(null), first, max);
     }
 
-    @Tool(title = "List admin events", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List a realm's admin events, newest first: changes made through the admin API or console, as the realm's event settings record them (none while adminEventsEnabled is false). Each shows time (epoch milliseconds), operationType, resourceType, resourcePath, who acted (authRealm by name, authClientId, authUserId, authIpAddress) and error. Every filter given must match. Returns at most `max` events starting at `first`.")
+    @Tool(title = "List admin events", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List a realm's admin events, newest first: changes made through the admin API or console, as the realm's event settings record them (none while adminEventsEnabled is false). Each shows time (ISO-8601 UTC), operationType, resourceType, resourcePath, who acted (authRealm by name, authClientId, authUserId, authIpAddress) and error. Every filter given must match. Returns at most `max` events starting at `first`.")
     List<AdminEventInfo> listAdminEvents(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Operation types: CREATE, UPDATE, DELETE, ACTION") Optional<List<String>> operationTypes,

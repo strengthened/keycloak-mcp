@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.tools;
 
+import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.instant;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -161,7 +162,7 @@ class UserHelpdeskToolsTest {
             JsonNode password = list.get(0);
             assertEquals(passwordId, password.path("id").asText());
             assertEquals("password", password.path("type").asText());
-            assertTrue(password.path("createdDate").asLong() > 0, password.toString());
+            assertTrue(instant(password.path("createdDate")).isBefore(Instant.now()), password.toString());
             assertFalse(password.has("credentialData"), password.toString());
             assertFalse(password.has("secretData"), password.toString());
         }));
@@ -350,9 +351,9 @@ class UserHelpdeskToolsTest {
             assertTrue(lockout.path("bruteForceProtected").asBoolean(), lockout.toString());
             assertTrue(lockout.path("lockedOut").asBoolean(), lockout.toString());
             assertEquals(2, lockout.path("numFailures").asInt(), lockout.toString());
-            assertTrue(lockout.path("lastFailure").asLong() > 0, lockout.toString());
+            assertTrue(instant(lockout.path("lastFailure")).isBefore(Instant.now()), lockout.toString());
             assertFalse(lockout.path("lastIpFailure").isNull(), lockout.toString());
-            assertTrue(lockout.path("lockedUntil").asLong() > System.currentTimeMillis(), lockout.toString());
+            assertTrue(instant(lockout.path("lockedUntil")).isAfter(Instant.now()), lockout.toString());
         }));
     }
 

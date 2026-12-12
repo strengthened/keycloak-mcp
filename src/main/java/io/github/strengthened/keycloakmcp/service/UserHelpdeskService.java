@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -114,9 +115,9 @@ public class UserHelpdeskService {
         long lastFailure = number(status.get("lastFailure"));
         Object ip = status.get("lastIPFailure");
         return new UserLockout(protectedRealm, lockedOut, (int) number(status.get("numFailures")),
-                (int) number(status.get("numTemporaryLockouts")), lastFailure > 0 ? lastFailure : null,
+                (int) number(status.get("numTemporaryLockouts")), lastFailure > 0 ? Instant.ofEpochMilli(lastFailure) : null,
                 ip == null || "n/a".equals(ip) ? null : ip.toString(),
-                lockedOut && notBefore > 0 ? notBefore * 1000 : null);
+                lockedOut && notBefore > 0 ? Instant.ofEpochSecond(notBefore) : null);
     }
 
     private static long number(Object value) {
@@ -130,6 +131,6 @@ public class UserHelpdeskService {
     /** Drops {@code credentialData} and {@code secretData}: hashing and OTP settings help no helpdesk task. */
     static UserCredential credential(CredentialRepresentation credential) {
         return new UserCredential(credential.getId(), credential.getType(), credential.getUserLabel(),
-                credential.getCreatedDate());
+                credential.getCreatedDate() == null ? null : Instant.ofEpochMilli(credential.getCreatedDate()));
     }
 }

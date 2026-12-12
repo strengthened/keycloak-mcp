@@ -31,7 +31,7 @@ public class SessionTools {
     @Inject
     Confirmation confirmation;
 
-    @Tool(title = "List user sessions", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List every session of one user: REGULAR sessions (browser or app sign-ins) first, then OFFLINE sessions (behind offline tokens, which survive logout of the regular session). Each shows id, type, IP address, start and lastAccess (epoch milliseconds), rememberMe, and the clientIds it covers.")
+    @Tool(title = "List user sessions", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List every session of one user: REGULAR sessions (browser or app sign-ins) first, then OFFLINE sessions (behind offline tokens, which survive logout of the regular session). Each shows id, type, IP address, start and lastAccess (ISO-8601 UTC), rememberMe, and the clientIds it covers.")
     List<SessionInfo> listUserSessions(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId) {

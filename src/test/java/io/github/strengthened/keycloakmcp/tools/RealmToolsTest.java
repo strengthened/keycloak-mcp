@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -429,6 +430,12 @@ class RealmToolsTest {
 
         client.disconnect();
         assertTrue(realmExists("master"));
+    }
+
+    /** A time in tool output: an ISO-8601 UTC string, such as 2026-12-12T10:15:30.123Z. */
+    static Instant instant(JsonNode node) {
+        assertTrue(node.isTextual() && node.asText().matches("\\d{4}-\\d\\d-\\d\\dT.*Z"), "not ISO-8601 UTC: " + node);
+        return Instant.parse(node.asText());
     }
 
     static JsonNode readTree(String json) {

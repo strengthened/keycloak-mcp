@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -161,7 +162,7 @@ public class UserService {
                 user.getLastName(),
                 Boolean.TRUE.equals(user.isEnabled()),
                 Boolean.TRUE.equals(user.isEmailVerified()),
-                user.getCreatedTimestamp(),
+                user.getCreatedTimestamp() == null ? null : Instant.ofEpochMilli(user.getCreatedTimestamp()),
                 user.getAttributes() == null ? Map.of() : user.getAttributes(),
                 user.getRequiredActions() == null ? List.of() : user.getRequiredActions());
     }

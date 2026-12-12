@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,7 +54,7 @@ public class SessionService {
                 if (count(row, "offline") > 0) {
                     user.getOfflineSessions(row.get("id")).forEach(s -> offline.merge(s.getId(),
                             info(s, SessionType.OFFLINE),
-                            (a, b) -> a.lastAccess() >= b.lastAccess() ? a : b));
+                            (a, b) -> a.lastAccess().isBefore(b.lastAccess()) ? b : a));
                 }
             }
             sessions.addAll(offline.values());
@@ -189,7 +190,8 @@ public class SessionService {
     /** Keycloak keys {@code clients} by client UUID; only the clientIds are kept. */
     static SessionInfo info(UserSessionRepresentation session, SessionType type) {
         return new SessionInfo(session.getId(), type, session.getUsername(), session.getUserId(),
-                session.getIpAddress(), session.getStart(), session.getLastAccess(), session.isRememberMe(),
+                session.getIpAddress(), Instant.ofEpochMilli(session.getStart()), Instant.ofEpochMilli(session.getLastAccess()),
+                session.isRememberMe(),
                 session.getClients() == null ? List.of() : session.getClients().values().stream().sorted().toList());
     }
 
