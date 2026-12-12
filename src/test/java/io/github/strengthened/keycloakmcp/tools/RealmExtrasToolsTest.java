@@ -242,4 +242,139 @@ class RealmExtrasToolsTest {
         call("addDefaultGroup", Map.of("realm", "master", "path", "/x", "confirm", true), error("master"));
         call("removeDefaultGroup", Map.of("realm", "master", "path", "/x", "confirm", true), error("master"));
     }
+
+    static final Map<String, String> BASIC = Map.of("host", "mail.example.test", "port", "587", "from",
+            "kc@example.test", "starttls", "true", "auth", "true", "user", "mailer", "password", PASSWORD);
+
+    Map<String, String> smtp() {
+        return kc().toRepresentation().getSmtpServer();
+    }
+
+    @Test
+    void updateSmtpSettingsSetsTheFirstSettings() {
+        call("updateSmtpSettings", args("host", "mail.example.test", "port", 2525, "from", "kc@example.test",
+                "fromDisplayName", "Keycloak", "confirm", true), ok(detail -> {
+                    JsonNode smtp = detail.get("smtp");
+                    assertEquals("mail.example.test", smtp.get("host").asText(), smtp.toString());
+                    assertEquals(2525, smtp.get("port").asInt());
+                    assertEquals("Keycloak", smtp.get("fromDisplayName").asText());
+                    assertFalse(smtp.get("auth").asBoolean());
+                }));
+
+        assertEquals(Map.of("host", "mail.example.test", "port", "2525", "from", "kc@example.test",
+                "fromDisplayName", "Keycloak"), smtp());
+    }
+
+    @Test
+    void updateSmtpSettingsKeepsTheFieldsNotGivenAndThePassword() {
+        storeSmtp(BASIC);
+
+        call("updateSmtpSettings", args("replyTo", "help@example.test", "confirm", true),
+                ok(detail -> assertTrue(detail.at("/smtp/passwordSet").asBoolean(), detail.toString())));
+
+        Map<String, String> after = smtp();
+        assertEquals("help@example.test", after.get("replyTo"));
+        assertEquals("mail.example.test", after.get("host"));
+        assertEquals("mailer", after.get("user"));
+        assertEquals("**********", after.get("password"), "the stored password is kept");
+    }
+
+    @Test
+    void updateSmtpSettingsRefusesADestinationChangeWithoutThePassword() {
+        storeSmtp(BASIC);
+
+        call("updateSmtpSettings", args("host", "smtp.example.test", "confirm", true),
+                error("Changing host needs the password again", "Nothing was changed."));
+
+        assertEquals("mail.example.test", smtp().get("host"));
+        assertEquals("**********", smtp().get("password"));
+    }
+
+    @Test
+    void updateSmtpSettingsChangesTheDestinationWithANewPasswordAndNeverShowsIt() {
+        storeSmtp(BASIC);
+
+        call("updateSmtpSettings", args("host", "smtp.example.test", "password", "n3w-smtp-pw", "confirm", true),
+                response -> {
+                    assertFalse(text(response).contains("n3w-smtp-pw"), text(response));
+                    ok(detail -> assertTrue(detail.at("/smtp/passwordSet").asBoolean())).accept(response);
+                });
+
+        assertEquals("smtp.example.test", smtp().get("host"));
+        assertEquals("**********", smtp().get("password"), "a password is stored");
+    }
+
+    @Test
+    void updateSmtpSettingsWithoutConfirmAsksWithoutThePassword() {
+        storeSmtp(BASIC);
+
+        call("updateSmtpSettings", args("port", 465, "ssl", true, "starttls", false, "password", "n3w-smtp-pw"),
+                response -> {
+                    assertFalse(text(response).contains("n3w-smtp-pw"), text(response));
+                    error("Change SMTP settings of realm " + realm + ": port 587 → 465; ssl false → true;"
+                            + " starttls true → false; password (set) → (new). Realm-level change.", "confirm=true")
+                            .accept(response);
+                });
+
+        assertEquals("587", smtp().get("port"));
+    }
+
+    @Test
+    void updateSmtpSettingsThatChangesNothingAsksNothing() {
+        storeSmtp(BASIC);
+
+        call("updateSmtpSettings", args("host", "mail.example.test", "starttls", true),
+                ok(detail -> assertEquals("mail.example.test", detail.at("/smtp/host").asText())));
+    }
+
+    @Test
+    void updateSmtpSettingsPassesKeycloaksSenderError() {
+        call("updateSmtpSettings", args("host", "mail.example.test", "from", "not-an-address", "confirm", true),
+                error("Invalid sender address 'not-an-address'"));
+
+        assertEquals(Map.of(), smtp());
+    }
+
+    @Test
+    void updateSmtpSettingsRefusesDestinationChangesUnderTokenAuth() {
+        storeSmtp(Map.of("host", "mail.example.test", "port", "587", "from", "kc@example.test", "auth", "true",
+                "authType", "token", "user", "mailer", "authTokenUrl", "https://idp.example.test/token",
+                "authTokenClientId", "smtp", "authTokenClientSecret", "cs"));
+
+        call("updateSmtpSettings", args("port", 2525, "confirm", true), error("token (XOAUTH2)"));
+
+        call("updateSmtpSettings", args("fromDisplayName", "Keycloak", "confirm", true),
+                ok(detail -> assertEquals("token", detail.at("/smtp/authType").asText(), detail.toString())));
+        assertEquals("**********", smtp().get("authTokenClientSecret"), "the client secret is kept");
+    }
+
+    @Test
+    void updateSmtpSettingsRejectsAPortOutOfRange() {
+        call("updateSmtpSettings", args("host", "h", "from", "kc@example.test", "port", 70000, "confirm", true),
+                error("port"));
+    }
+
+    @Test
+    void clearSmtpSettingsRemovesThem() {
+        storeSmtp(BASIC);
+
+        call("clearSmtpSettings", args(), error("Remove the SMTP settings of realm " + realm
+                + " (host \"mail.example.test\"): Keycloak can no longer send email for this realm", "confirm=true"));
+        assertEquals("mail.example.test", smtp().get("host"));
+
+        call("clearSmtpSettings", args("confirm", true),
+                ok(detail -> assertTrue(detail.get("smtp").isNull(), detail.toString())));
+        assertEquals(Map.of(), smtp());
+    }
+
+    @Test
+    void clearSmtpSettingsWithNoneStoredAsksNothing() {
+        call("clearSmtpSettings", args(), ok(detail -> assertTrue(detail.get("smtp").isNull())));
+    }
+
+    @Test
+    void smtpSettingsOfMasterAreRefused() {
+        call("updateSmtpSettings", Map.of("realm", "master", "fromDisplayName", "x", "confirm", true), error("master"));
+        call("clearSmtpSettings", Map.of("realm", "master", "confirm", true), error("master"));
+    }
 }
