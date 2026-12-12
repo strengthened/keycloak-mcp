@@ -320,8 +320,8 @@ A session is a user's sign-in. A `REGULAR` session lasts while the user or app k
 belongs to an offline token, survives the regular session and has its own id. Sessions are addressed by the id the
 list tools show, users by id, clients by `clientId`.
 
-`deleteSession` ends one session without asking; the user can sign in again. Set `offline=true` for an offline session:
-with the wrong value nothing ends, and the error says which value to use. `logoutUser` and `logoutRealm` ask you to
+`deleteSession` ends one session without asking; the user can sign in again. Set `type=OFFLINE` for an offline session:
+with the wrong type nothing ends, and the error says which type to use. `logoutUser` and `logoutRealm` ask you to
 [confirm](configuration.md#confirmations), and the dialog says how many sessions will end. Both also make Keycloak
 reject the tokens issued before the logout. Keycloak's own user logout leaves offline sessions listed with tokens that
 no longer work, so `logoutUser` deletes them too.
