@@ -344,6 +344,28 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void deleteClientMapperDeclined() {
+        ClientRepresentation client = new ClientRepresentation();
+        client.setClientId(tmp());
+        String id;
+        try (var response = acme().clients().create(client)) {
+            id = CreatedResponseUtil.getCreatedId(response);
+        }
+        ProtocolMapperRepresentation mapper = new ProtocolMapperRepresentation();
+        mapper.setName("tier");
+        mapper.setProtocol("openid-connect");
+        mapper.setProtocolMapper("oidc-hardcoded-claim-mapper");
+        mapper.setConfig(Map.of("claim.name", "tier", "claim.value", "gold", "access.token.claim", "true"));
+        acme().clients().get(id).getProtocolMappers().createMapper(mapper).close();
+
+        declines("deleteClientMapper", Map.of("realm", "acme", "clientId", client.getClientId(), "name", "tier"),
+                "tier", client.getClientId(), "acme", "leaves the client's tokens");
+
+        assertTrue(acme().clients().get(id).getProtocolMappers().getMappers().stream()
+                .anyMatch(m -> m.getName().equals("tier")));
+    }
+
+    @Test
     void clearAllLockoutsDialogNamesTheRealm() {
         String realm = createRealm();
 
