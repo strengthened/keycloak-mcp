@@ -30,6 +30,11 @@ what the call removes or resets before you make it.
 | `updateRequiredAction` | Asks when disabling an action or changing a default action; users without the matching credential may be unable to sign in | Set it back |
 | `updateEventSettings` | Asks when the change stops recording events, removes a listener, or sets or lowers the admin event expiry, which deletes older admin events | Turn it back on; events not recorded meanwhile, and deleted admin events, are lost |
 | `updateRealmGeneral`, `updateRealmLogin`, `updateRealmSessions`, `updateRealmTokens`, `setPasswordPolicy`, `updateBruteForce`, `updateRealmThemes`, `setUnmanagedAttributePolicy` | Always ask, listing each changed setting as old → new; the whole realm changes at once (disabling it stops every sign-in) | Set the old values from the question again |
+| `addDefaultGroup`, `removeDefaultGroup` | Which groups users created from now on join; existing users keep theirs | Remove or add the group again |
+| `updateSmtpSettings` | Always asks, listing each change as old → new; the password shows only as (none), (set) or (new). Wrong settings stop every email of the realm (password resets, verification) | Set the old values from the question again; a changed password must be given again |
+| `clearSmtpSettings` | The realm's SMTP settings and stored password; Keycloak sends no email for the realm | Set them again with `updateSmtpSettings`, password included |
+| `deleteUserCredential` | One credential of a user, such as a lost OTP device or passkey; a deleted password or only OTP device blocks that way of logging in | The user sets it up again |
+| `clearAllLockouts` | Every brute-force lockout of the realm; during an attack the attacker can try again | None; lockouts build up again on failed logins |
 | `clearEvents` | Every stored event of one kind (login or admin) | None |
 | `logoutUser` | All the user's sessions, including offline ones; older tokens stop working | None; the user signs in again |
 | `logoutRealm` | Every session in the realm; every user and app must sign in again | None |
