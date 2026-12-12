@@ -14,6 +14,8 @@ what the call removes or resets before you make it.
 | `deleteRealmRole` | The role, from every user and group that held it | None |
 | `deleteClientScope` | The scope, from every client that had it; its claims leave their tokens | None |
 | `deleteClientScopeMapper` | The mapper; its claim leaves the tokens of every client using the scope | Add it again with `addClientScopeMapper` |
+| `deleteClientMapper` | One client's own mapper; its claim leaves that client's tokens | Add it again with `addClientMapper` |
+| `removeScopeMapping` | A role from the client's scope mappings; the client's tokens stop carrying it (unless fullScopeAllowed is on) | Add it again with `addScopeMapping` |
 | `setRealmDefaultClientScope` | Which scopes new clients get; existing clients keep theirs | Set it back |
 | `deleteIdentityProvider` | The provider and the users' links to it; it leaves the login page | None |
 | `updateIdentityProvider` | Asks when the change disables an enabled provider, which stops every sign-in through it | Enable it again |
