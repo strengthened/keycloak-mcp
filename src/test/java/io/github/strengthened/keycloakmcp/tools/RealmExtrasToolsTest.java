@@ -4,6 +4,7 @@ import static io.github.strengthened.keycloakmcp.tools.RealmSettingsToolsTest.ca
 import static io.github.strengthened.keycloakmcp.tools.RealmSettingsToolsTest.error;
 import static io.github.strengthened.keycloakmcp.tools.RealmSettingsToolsTest.ok;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -240,14 +241,16 @@ class RealmExtrasToolsTest {
 
     @Test
     void defaultGroupUnknownPathIsAnError() {
-        call("addDefaultGroup", args("path", "/nope", "confirm", true), error("404"));
-        call("removeDefaultGroup", args("path", "/nope", "confirm", true), error("404"));
+        assertAll(
+                () -> call("addDefaultGroup", args("path", "/nope", "confirm", true), error("404")),
+                () -> call("removeDefaultGroup", args("path", "/nope", "confirm", true), error("404")));
     }
 
     @Test
     void defaultGroupsOfMasterAreRefused() {
-        call("addDefaultGroup", Map.of("realm", "master", "path", "/x", "confirm", true), error("master"));
-        call("removeDefaultGroup", Map.of("realm", "master", "path", "/x", "confirm", true), error("master"));
+        assertAll(
+                () -> call("addDefaultGroup", Map.of("realm", "master", "path", "/x", "confirm", true), error("master")),
+                () -> call("removeDefaultGroup", Map.of("realm", "master", "path", "/x", "confirm", true), error("master")));
     }
 
     static final Map<String, String> BASIC = Map.of("host", "mail.example.test", "port", "587", "from",
@@ -357,8 +360,9 @@ class RealmExtrasToolsTest {
 
     @Test
     void updateSmtpSettingsRejectsAPortOutOfRange() {
-        call("updateSmtpSettings", args("host", "h", "from", "kc@example.test", "port", 70000, "confirm", true),
-                error("port"));
+        assertAll(
+                () -> call("updateSmtpSettings", args("host", "h", "from", "kc@example.test", "port", 70000, "confirm", true),
+                        error("port")));
     }
 
     @Test
@@ -381,22 +385,26 @@ class RealmExtrasToolsTest {
 
     @Test
     void smtpSettingsOfMasterAreRefused() {
-        call("updateSmtpSettings", Map.of("realm", "master", "fromDisplayName", "x", "confirm", true), error("master"));
-        call("clearSmtpSettings", Map.of("realm", "master", "confirm", true), error("master"));
+        assertAll(
+                () -> call("updateSmtpSettings", Map.of("realm", "master", "fromDisplayName", "x", "confirm", true),
+                        error("master")),
+                () -> call("clearSmtpSettings", Map.of("realm", "master", "confirm", true), error("master")));
     }
 
     @Test
     void testSmtpSettingsWithNoneStoredIsRefused() {
-        call("testSmtpSettings", args(),
-                error("Realm " + realm + " has no SMTP settings; set them with updateSmtpSettings."));
+        assertAll(
+                () -> call("testSmtpSettings", args(),
+                        error("Realm " + realm + " has no SMTP settings; set them with updateSmtpSettings.")));
     }
 
     @Test
     void testSmtpSettingsExplainsAFailure() {
         storeSmtp(Map.of("host", "127.0.0.1", "port", "1", "from", "kc@example.test", "connectionTimeout", "2000"));
 
-        call("testSmtpSettings", args(), error("Keycloak could not send the test email. Likely causes:",
-                "has no email address", "unreachable"));
+        assertAll(
+                () -> call("testSmtpSettings", args(), error("Keycloak could not send the test email. Likely causes:",
+                        "has no email address", "unreachable")));
     }
 
     /**

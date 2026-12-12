@@ -4,6 +4,7 @@ import static io.github.strengthened.keycloakmcp.tools.UserHelpdeskToolsTest.cal
 import static io.github.strengthened.keycloakmcp.tools.UserHelpdeskToolsTest.error;
 import static io.github.strengthened.keycloakmcp.tools.UserHelpdeskToolsTest.ok;
 import static io.github.strengthened.keycloakmcp.tools.UserHelpdeskToolsTest.okText;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -151,8 +152,9 @@ class ClientMapperToolsTest {
     void refusesADuplicateMapperName() {
         addTenant("app");
 
-        call("addClientMapper", args("clientId", "app", "name", "tenant", "mapperType", "oidc-hardcoded-claim-mapper",
-                "config", TENANT), error("exists with same name"));
+        assertAll(
+                () -> call("addClientMapper", args("clientId", "app", "name", "tenant", "mapperType",
+                        "oidc-hardcoded-claim-mapper", "config", TENANT), error("exists with same name")));
     }
 
     @Test
@@ -181,10 +183,11 @@ class ClientMapperToolsTest {
 
     @Test
     void updateOrDeleteOfAnUnknownMapperFails() {
-        call("updateClientMapper", args("clientId", "app", "name", "nope", "config", Map.of("claim.value", "x")),
-                error("Protocol mapper nope not found in client app of realm " + realm));
-        call("deleteClientMapper", args("clientId", "app", "name", "nope", "confirm", true),
-                error("Protocol mapper nope not found in client app of realm " + realm));
+        assertAll(
+                () -> call("updateClientMapper", args("clientId", "app", "name", "nope", "config", Map.of("claim.value", "x")),
+                        error("Protocol mapper nope not found in client app of realm " + realm)),
+                () -> call("deleteClientMapper", args("clientId", "app", "name", "nope", "confirm", true),
+                        error("Protocol mapper nope not found in client app of realm " + realm)));
     }
 
     @Test
@@ -278,10 +281,12 @@ class ClientMapperToolsTest {
 
     @Test
     void removingARoleThatIsNotMappedFails() {
-        call("removeScopeMapping", args("clientId", "app", "role", "r2", "confirm", true),
-                error("Role r2 is not a scope mapping of client app in realm " + realm, "Nothing was changed."));
-        call("removeScopeMapping", args("clientId", "app", "role", "write", "roleClientId", "api", "confirm", true),
-                error("Role write of client api is not a scope mapping of client app in realm " + realm));
+        assertAll(
+                () -> call("removeScopeMapping", args("clientId", "app", "role", "r2", "confirm", true),
+                        error("Role r2 is not a scope mapping of client app in realm " + realm, "Nothing was changed.")),
+                () -> call("removeScopeMapping",
+                        args("clientId", "app", "role", "write", "roleClientId", "api", "confirm", true),
+                        error("Role write of client api is not a scope mapping of client app in realm " + realm)));
     }
 
     @Test
@@ -358,9 +363,11 @@ class ClientMapperToolsTest {
     void exampleTokenRefusesAnUnknownScopeUserOrSamlClient() {
         addOptionalScope("extra");
 
-        call("getExampleToken", args("clientId", "app", "userId", alice, "scope", List.of("nope")),
-                error("nope", "not a client scope of client app", "extra"));
-        call("getExampleToken", args("clientId", "app", "userId", UUID.randomUUID().toString()), error("404"));
-        call("getExampleToken", args("clientId", "saml-app", "userId", alice), error("Client saml-app is a saml client"));
+        assertAll(
+                () -> call("getExampleToken", args("clientId", "app", "userId", alice, "scope", List.of("nope")),
+                        error("nope", "not a client scope of client app", "extra")),
+                () -> call("getExampleToken", args("clientId", "app", "userId", UUID.randomUUID().toString()), error("404")),
+                () -> call("getExampleToken", args("clientId", "saml-app", "userId", alice),
+                        error("Client saml-app is a saml client")));
     }
 }

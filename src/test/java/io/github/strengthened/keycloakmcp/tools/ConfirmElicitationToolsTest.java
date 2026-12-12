@@ -4,6 +4,7 @@ import static io.github.strengthened.keycloakmcp.tools.ConfirmElicitationTest.ac
 import static io.github.strengthened.keycloakmcp.tools.ConfirmElicitationTest.declines;
 import static io.github.strengthened.keycloakmcp.tools.ConfirmElicitationTest.elicitingClient;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -466,7 +467,7 @@ class ConfirmElicitationToolsTest {
     void clearAllLockoutsDialogNamesTheRealm() {
         String realm = createRealm();
 
-        declines("clearAllLockouts", Map.of("realm", realm), realm, "every user", "try again at once");
+        assertAll(() -> declines("clearAllLockouts", Map.of("realm", realm), realm, "every user", "try again at once"));
     }
 
     @Test
