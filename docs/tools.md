@@ -9,7 +9,7 @@ Every tool has a title and MCP behavior hints, which a client can use to decide 
 Effect column shows them: read-only tools change nothing, additive tools only add (a new user, a group membership),
 and destructive tools change or remove what exists. Calling a tool again with the same arguments changes nothing
 more, except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `addClientScopeMapper`,
-`addIdentityProviderMapper`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`, `regenerateClientSecret`,
+`addClientMapper`, `addIdentityProviderMapper`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`, `regenerateClientSecret`,
 `sendActionsEmail`, `logoutUser` and `logoutRealm`. Only the [documentation tools](#keycloak-documentation) reach
 outside Keycloak, and `sendActionsEmail`, which has Keycloak send an email.
 
@@ -140,6 +140,31 @@ must have every key its type marks required. Updates change only the supplied ke
 | `addClientScopeMapper` | additive | "Add a claim tenant with value acme to the access token of clients that use billing:read in acme." |
 | `updateClientScopeMapper` | destructive | "Stop putting the client roles of the roles scope into the userinfo response in realm acme." |
 | `deleteClientScopeMapper`† | destructive | "Remove the tenant claim from billing:read in realm acme." |
+
+## Client mappers and scope mappings
+
+These tools work on one OpenID Connect client and refuse a SAML client. A client's own protocol mappers put a claim
+into that client's tokens only, where a client scope mapper reaches every client that uses the scope. They are
+addressed by name and checked against the mapper types the server reports, like the client scope mappers. Scope
+mappings list the realm roles and client roles a client may put into its tokens; they take effect only while the
+client's `fullScopeAllowed` is false. `getClient` shows `fullScopeAllowed`, `scopeMappings` and `protocolMappers`.
+
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `addClientMapper` | additive | "Add a claim tenant with value acme to the access tokens of acme-web only, in realm acme." |
+| `updateClientMapper` | destructive | "Change the tenant claim of acme-web to globex in realm acme." |
+| `deleteClientMapper`† | destructive | "Remove the tenant claim from acme-web in realm acme." |
+| `addScopeMapping` | additive | "Let reports-service put the realm role viewer into its tokens in realm acme." |
+| `removeScopeMapping`† | destructive | "Stop reports-service from putting the admin role of billing-api into its tokens in realm acme." |
+| `getExampleToken` | read-only | "Why is the roles claim missing from jdoe's access token for acme-web in realm acme?" |
+
+`addScopeMapping` and `removeScopeMapping` take a role name, and `roleClientId` for a client role. They read the role
+first and refuse an unknown one; adding a mapped role changes nothing, and removing an unmapped role is refused.
+`getExampleToken` returns the claims of the access token (default), the ID token (`kind` `ID`) or the userinfo response
+(`USERINFO`) that Keycloak would issue to the user for the client. `scope` adds client scopes to the request; each must
+be `openid` or a default or optional scope of the client, since Keycloak would ignore any other name. The result is not
+a signed or usable token and creates no session. Keycloak issues it for a disabled user too and skips required actions,
+so it does not show whether the user can sign in.
 
 ## Identity providers
 

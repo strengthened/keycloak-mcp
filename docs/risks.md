@@ -27,6 +27,11 @@ The risks to know about:
   `deleteUserCredential` on a password or the only OTP device leaves the user unable to log in that way until it is
   set up again. `getUserLockout` returns the IP address of the last failed login, which is personal data. Clearing
   lockouts during an attack lets the attacker try again. See [Users](tools.md#users).
+- **Client mappers and scope mappings change what apps receive.** A client mapper can put any value into that
+  client's tokens, and the apps that trust them act on it. Removing a scope mapping or a mapper takes a role or a claim
+  out of the next tokens, which can lock users out of the app. `getExampleToken` returns the user's claims, which can
+  hold personal data such as the email address. See
+  [Client mappers and scope mappings](tools.md#client-mappers-and-scope-mappings).
 
 - **The model can get it wrong.** An AI client may misread a request, pick the wrong realm or object, or call a tool
   you did not expect. The confirmation dialog and the `master` realm guard reduce this risk but do not remove it.

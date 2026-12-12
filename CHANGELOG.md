@@ -23,6 +23,10 @@ All notable changes to keycloak-mcp are listed here. The format follows
   `sendActionsEmail` for an email with required actions such as `UPDATE_PASSWORD` or `VERIFY_EMAIL`, and
   `getUserLockout`, `clearUserLockout` and `clearAllLockouts` (asks) for brute-force lockouts. See
   [Users](docs/tools.md#users).
+- Client mapper tools: `addClientMapper`, `updateClientMapper` and `deleteClientMapper` (asks) for a claim in one
+  client's tokens, `addScopeMapping` and `removeScopeMapping` (asks) for the roles a client may put into its tokens,
+  and `getExampleToken` for the claims a user's access token, ID token or userinfo response would carry. See
+  [Client mappers and scope mappings](docs/tools.md#client-mappers-and-scope-mappings).
 
 ### Changed
 
