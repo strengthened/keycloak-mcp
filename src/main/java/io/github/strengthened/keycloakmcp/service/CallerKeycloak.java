@@ -57,7 +57,8 @@ public class CallerKeycloak {
         } catch (OidcClientException e) {
             throw KeycloakErrors.exchangeFailure(e.getMessage());
         }
-        // The realm only names a token endpoint, which a client with a fixed token never calls
+        // The realm only names a token endpoint, which a client with a fixed token never calls. The extension's client
+        // provider builds the HTTP client, so quarkus.keycloak.admin-client.tls-configuration-name applies here too
         return KeycloakBuilder.builder().serverUrl(serverUrl).realm("master").authorization(token).build();
     }
 
