@@ -374,3 +374,68 @@ tests:
       - equal: {path: "spec.template.spec.topologySpreadConstraints[0].topologyKey", value: zone}
       - equal: {path: spec.template.metadata.annotations.a, value: b}
       - equal: {path: spec.template.metadata.labels.team, value: ops}
+
+  - it: mounts the Keycloak CA bundle from a ConfigMap
+    set:
+      keycloakCaBundle.configMap: corp-ca
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: keycloak-ca
+            configMap:
+              name: corp-ca
+              items:
+                - key: ca.crt
+                  path: ca.crt
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: keycloak-ca
+            mountPath: /etc/keycloak-mcp/ca
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEYCLOAK_CA_FILE
+            value: /etc/keycloak-mcp/ca/ca.crt
+
+  - it: mounts the Keycloak CA bundle from a Secret key
+    set:
+      keycloakCaBundle.secret: corp-ca
+      keycloakCaBundle.key: bundle.pem
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: keycloak-ca
+            secret:
+              secretName: corp-ca
+              items:
+                - key: bundle.pem
+                  path: ca.crt
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEYCLOAK_CA_FILE
+            value: /etc/keycloak-mcp/ca/ca.crt
+
+  - it: fails when the CA bundle names both a ConfigMap and a Secret
+    set:
+      keycloakCaBundle.configMap: corp-ca
+      keycloakCaBundle.secret: corp-ca
+    asserts:
+      - failedTemplate:
+          errorMessage: set at most one of keycloakCaBundle.configMap and keycloakCaBundle.secret
+
+  - it: adds no volume, mount or CA variable without a CA bundle
+    asserts:
+      - notExists:
+          path: spec.template.spec.volumes
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KEYCLOAK_CA_FILE
+          any: true

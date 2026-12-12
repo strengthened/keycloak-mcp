@@ -50,8 +50,12 @@ when empty, the server defaults apply. `corsOrigins`, `confirmMode` and `clientS
 `docs.rawUrl`, `docs.proxy` and `docs.noProxy` set the `MCP_DOCS_*` variables of the
 [doc tools](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md); `docs.enabled=false` turns
 them off and stops every call to GitHub. The chart has no value for a docs mirror's CA, so such a CA must already be in
-the image. `extraEnv` and `extraEnvFrom` add anything
-else. Rendering fails when `keycloakUrl` is empty or when neither or both secret options are set.
+the image. For a Keycloak whose certificate comes from a private CA, `keycloakCaBundle.configMap` or
+`keycloakCaBundle.secret` names a ConfigMap or Secret in the release namespace and `keycloakCaBundle.key` (default
+`ca.crt`) its key with the CA certificates in PEM; the chart mounts that key read-only and sets `KEYCLOAK_CA_FILE`. The
+bundle replaces the system CAs for the Keycloak connections, so it must hold every CA they need. `extraEnv` and
+`extraEnvFrom` add anything else. Rendering fails when `keycloakUrl` is empty, when neither or both secret options are
+set, or when `keycloakCaBundle` names both a ConfigMap and a Secret.
 
 ## The exchange client secret
 

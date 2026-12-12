@@ -1,6 +1,8 @@
 # Render fixture for charts/check.sh: every optional resource on, with the chart-created Secret. Not a deployment
 # example: two replicas behind this Ingress need session affinity in the proxy.
 keycloakUrl: https://keycloak.example.com
+keycloakCaBundle:
+  configMap: keycloak-ca
 publicUrl: https://mcp.example.com/mcp
 exchangeClientSecret:
   value: not-a-real-secret
