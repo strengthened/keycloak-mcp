@@ -8,6 +8,7 @@ profile.
 | Variable | Default | Meaning |
 |---|---|---|
 | `KEYCLOAK_URL` | none, required | Base URL of the Keycloak the tools administer |
+| `KEYCLOAK_CA_FILE` | unset | PEM file with the CA certificates of a Keycloak with a private CA; see [Private CA](#private-ca) |
 | `KEYCLOAK_AUTH_REALM` | `master` | Realm the server authenticates against |
 | `KEYCLOAK_CLIENT_ID` | `admin-cli` | Client used to get the admin token |
 | `KEYCLOAK_GRANT_TYPE` | `PASSWORD` | `PASSWORD` or `CLIENT_CREDENTIALS` |
@@ -15,10 +16,23 @@ profile.
 | `KEYCLOAK_PASSWORD` | empty | Admin password, for `PASSWORD` |
 | `KEYCLOAK_CLIENT_SECRET` | empty | Client secret, for `CLIENT_CREDENTIALS` |
 
-Every variable but `KEYCLOAK_URL` sets the server's admin identity, which only the `stdio` profile has. Over stdio the
-tools act with the permissions of this identity, so give it only the roles the tools you use need. The HTTP server
-(the `http` and default production profiles) ignores these variables: it acts as the signed-in user, see
-[HTTP authentication](#http-authentication).
+Every variable but `KEYCLOAK_URL` and `KEYCLOAK_CA_FILE` sets the server's admin identity, which only the `stdio`
+profile has. Over stdio the tools act with the permissions of this identity, so give it only the roles the tools you
+use need. The HTTP server (the `http` and default production profiles) ignores these variables: it acts as the
+signed-in user, see [HTTP authentication](#http-authentication).
+
+### Private CA
+
+When Keycloak's certificate comes from a private CA, set `KEYCLOAK_CA_FILE` to a PEM file with that CA's
+certificates. The server then trusts that file, and only that file, for every Keycloak connection: the admin calls,
+and over HTTP also the token checks against the issuer realm and the token exchange. The file replaces the JDK's
+trust store for these connections, so it must hold every CA they need, including the issuer's when `MCP_OIDC_URL`
+points to another host. Hostname verification stays on.
+
+A file that is missing or unreadable stops startup with an error that names the path. Unset, the server trusts the
+JDK's trust store, as before. The docs client keeps its own trust store, set with `MCP_DOCS_TLS_CONFIGURATION`; see
+[Keycloak documentation](#keycloak-documentation). [Connect Claude Code](connect.md#private-ca) shows the file
+mounted into the container and the chart's `keycloakCaBundle` value.
 
 ## Grant types
 

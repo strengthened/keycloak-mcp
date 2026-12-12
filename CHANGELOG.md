@@ -16,6 +16,9 @@ All notable changes to keycloak-mcp are listed here. The format follows
   username with duplicate emails, negative durations), and read the realm back. See [Realms](docs/tools.md#realms).
 - `getEventSettings` shows and `updateEventSettings` changes `adminEventsExpiration`, the seconds admin events are
   kept. Setting or lowering it asks for a confirmation, because Keycloak then deletes older admin events.
+- `KEYCLOAK_CA_FILE` names a PEM file with the CA certificates of a Keycloak whose certificate comes from a private
+  CA. The server trusts that file for every Keycloak connection, over stdio and HTTP, instead of the JDK's trust
+  store; the docs client keeps its own. See [Private CA](docs/configuration.md#private-ca).
 
 ### Changed
 
