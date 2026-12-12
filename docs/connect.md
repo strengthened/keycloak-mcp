@@ -274,6 +274,39 @@ MCP_USER=<user>
 MCP_PASS=<password>
 ```
 
+## Private CA
+
+When Keycloak's certificate comes from a private CA, give the server that CA's certificates in a PEM file and name it
+with `KEYCLOAK_CA_FILE`. The file replaces the JDK's trust store for the Keycloak connections, so it must hold every
+CA they need; see [Private CA](configuration.md#private-ca).
+
+Over stdio, mount the file read-only into the container. Here the CA is in `/etc/pki/corp-ca.pem` on the host:
+
+```bash
+claude mcp add keycloak \
+  -e KEYCLOAK_URL=https://keycloak.example.com \
+  -e KEYCLOAK_GRANT_TYPE=CLIENT_CREDENTIALS \
+  -e KEYCLOAK_CLIENT_ID=keycloak-mcp-admin \
+  -e KEYCLOAK_CLIENT_SECRET=<secret> \
+  -- docker run -i --rm --read-only \
+  -v /etc/pki/corp-ca.pem:/etc/keycloak-mcp/ca.crt:ro \
+  -e KEYCLOAK_CA_FILE=/etc/keycloak-mcp/ca.crt \
+  -e KEYCLOAK_URL -e KEYCLOAK_GRANT_TYPE -e KEYCLOAK_CLIENT_ID -e KEYCLOAK_CLIENT_SECRET \
+  ghcr.io/strengthened/keycloak-mcp:<version>-native -Dquarkus.profile=stdio
+```
+
+The shared HTTP server takes the same `-v` and `-e KEYCLOAK_CA_FILE` arguments. On Kubernetes, put the CA in a
+ConfigMap and name it in the chart's `keycloakCaBundle` value; the chart mounts it read-only and sets the variable:
+
+```bash
+kubectl create configmap keycloak-ca -n keycloak-mcp --from-file=ca.crt=/etc/pki/corp-ca.pem
+helm upgrade keycloak-mcp oci://ghcr.io/strengthened/charts/keycloak-mcp --version <chart version> \
+  -n keycloak-mcp --reuse-values \
+  --set keycloakCaBundle.configMap=keycloak-ca
+```
+
+`keycloakCaBundle.secret` takes a Secret instead, and `keycloakCaBundle.key` names a key other than `ca.crt`.
+
 ## Check the connection
 
 Run `claude mcp list`, or `/mcp` inside a session. Then ask, for example, "Which realms exist?"

@@ -69,6 +69,13 @@ The risks to know about:
   `helm get values` shows it to anyone who can read Secrets in the namespace, and the value often lands in values files
   and shell history. `exchangeClientSecret.existingSecret` keeps it out of Helm.
 
+- **The CA file decides whom the server trusts.** With `KEYCLOAK_CA_FILE`, the server accepts any certificate that a
+  CA in that file signed as Keycloak. A file with more CAs than Keycloak needs, such as a whole company bundle, lets
+  anyone with a certificate from one of them pose as Keycloak and receive the server's admin credentials over stdio,
+  or the users' tokens over HTTP. Keep the file to the CAs that sign Keycloak's certificate, and limit who can change
+  it, including the ConfigMap or Secret that the chart's `keycloakCaBundle` names. See
+  [Private CA](configuration.md#private-ca).
+
 - **Telemetry reveals how the server is used.** Anything that reaches port 9000 reads the metrics without a token:
   which tools run (including whether the client secret tools are used), error rates, the JVM version and the Admin API
   route templates. With the chart's `networkPolicy.enabled=false`, the default, that is every pod in the cluster, as
