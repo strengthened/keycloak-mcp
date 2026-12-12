@@ -71,6 +71,12 @@ class ToolAnnotationsTest {
             entry("addScopeMapping", ADD),
             entry("removeScopeMapping", CHANGE),
             entry("getExampleToken", READ),
+            // ClientRoleTools
+            entry("createClientRole", CREATE),
+            entry("updateClientRole", CHANGE),
+            entry("deleteClientRole", CHANGE),
+            entry("assignClientRole", ADD),
+            entry("unassignClientRole", CHANGE),
             // ClientScopeTools
             entry("listClientScopes", READ),
             entry("getClientScope", READ),

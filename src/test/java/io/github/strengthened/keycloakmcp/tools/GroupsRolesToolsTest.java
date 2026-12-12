@@ -314,6 +314,78 @@ class GroupsRolesToolsTest {
         assertEquals(List.of("manage-users"), composites("r2"));
     }
 
+    // Client roles
+
+    List<String> apiRoles() {
+        String api = kc().clients().findByClientId("api").getFirst().getId();
+        return kc().clients().get(api).roles().list().stream().map(RoleRepresentation::getName).sorted().toList();
+    }
+
+    List<String> userApiRoles(String userId) {
+        String api = kc().clients().findByClientId("api").getFirst().getId();
+        return kc().users().get(userId).roles().clientLevel(api).listAll().stream().map(RoleRepresentation::getName)
+                .sorted().toList();
+    }
+
+    @Test
+    void createsUpdatesAndDeletesAClientRole() {
+        call("createClientRole", args("clientId", "api", "name", "admin", "description", "all"), ok(role -> {
+            assertEquals("admin", role.get("name").asText());
+            assertTrue(role.get("clientRole").asBoolean());
+        }));
+        call("createClientRole", args("clientId", "api", "name", "admin"), error("409"));
+        call("updateClientRole", args("clientId", "api", "name", "admin", "newName", "superuser"), ok(role -> {
+            assertEquals("superuser", role.get("name").asText());
+            assertEquals("all", role.get("description").asText());
+        }));
+        call("updateClientRole", args("clientId", "api", "name", "superuser", "description", "everything"),
+                ok(role -> assertEquals("everything", role.get("description").asText())));
+        call("deleteClientRole", args("clientId", "api", "name", "superuser"), error("confirm=true"));
+        assertEquals(List.of("read", "superuser", "write"), apiRoles());
+
+        call("deleteClientRole", args("clientId", "api", "name", "superuser", "confirm", true), okText("superuser"));
+        assertEquals(List.of("read", "write"), apiRoles());
+    }
+
+    @Test
+    void rolesOfBuiltInClientsCannotChange() {
+        call("createClientRole", args("clientId", "realm-management", "name", "custom"),
+                error("Client realm-management is built into Keycloak; its roles cannot change. Nothing was changed."));
+        call("updateClientRole", args("clientId", "account", "name", "manage-account", "description", "x"),
+                error("Client account is built into Keycloak"));
+        call("deleteClientRole", args("clientId", "broker", "name", "read-token", "confirm", true),
+                error("Client broker is built into Keycloak"));
+    }
+
+    @Test
+    void assignsAndUnassignsAClientRole() {
+        call("assignClientRole", args("userId", bob, "expectedUsername", "bob", "clientId", "api", "role", "read"),
+                okText("read", "api"));
+        assertEquals(List.of("read"), userApiRoles(bob));
+
+        call("unassignClientRole", args("userId", bob, "expectedUsername", "bob", "clientId", "api", "role", "read"),
+                okText("read"));
+        call("unassignClientRole", args("userId", bob, "expectedUsername", "bob", "clientId", "api", "role", "read"),
+                error("User bob does not hold role read of client api directly. Nothing was changed."));
+        assertEquals(List.of(), userApiRoles(bob));
+    }
+
+    @Test
+    void assigningAnAdminClientRoleNeedsConfirm() {
+        Map<String, Object> grant = args("userId", bob, "expectedUsername", "bob", "clientId", "realm-management",
+                "role", "manage-users");
+        call("assignClientRole", grant, error("manage-users", "confirm=true"));
+        grant.put("confirm", true);
+        call("assignClientRole", grant, okText("manage-users"));
+    }
+
+    @Test
+    void clientRoleGrantsCheckTheUsername() {
+        call("assignClientRole", args("userId", bob, "expectedUsername", "alice", "clientId", "api", "role", "read"),
+                error("is bob, not alice. Nothing was changed."));
+        assertEquals(List.of(), userApiRoles(bob));
+    }
+
     @Test
     void groupWritesRefuseTheMasterRealm() {
         call("updateGroup", Map.of("realm", "master", "path", "/a", "name", "x"), error("master"));
@@ -323,5 +395,14 @@ class GroupsRolesToolsTest {
         call("updateRealmRole", Map.of("realm", "master", "name", "r1", "description", "x"), error("master"));
         call("addCompositeRole", Map.of("realm", "master", "role", "r1", "composite", "r2"), error("master"));
         call("removeCompositeRole", Map.of("realm", "master", "role", "r1", "composite", "r2"), error("master"));
+        call("createClientRole", Map.of("realm", "master", "clientId", "api", "name", "x"), error("master"));
+        call("updateClientRole", Map.of("realm", "master", "clientId", "api", "name", "x", "description", "y"),
+                error("master"));
+        call("deleteClientRole", Map.of("realm", "master", "clientId", "api", "name", "x", "confirm", true),
+                error("master"));
+        call("assignClientRole", Map.of("realm", "master", "userId", bob, "expectedUsername", "bob", "clientId", "api",
+                "role", "read"), error("master"));
+        call("unassignClientRole", Map.of("realm", "master", "userId", bob, "expectedUsername", "bob", "clientId",
+                "api", "role", "read"), error("master"));
     }
 }
