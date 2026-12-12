@@ -32,6 +32,11 @@ The risks to know about:
   out of the next tokens, which can lock users out of the app. `getExampleToken` returns the user's claims, which can
   hold personal data such as the email address. See
   [Client mappers and scope mappings](tools.md#client-mappers-and-scope-mappings).
+- **Group and role changes reach every member and holder at once.** A role mapped to a group, a role added to a
+  composite, or a group moved under another reaches every member or holder at once, including members of subgroups
+  and users who join later. Renaming a role or group breaks apps and policies that check the old name; deleting a
+  client role removes it from every user and group. See [Roles](tools.md#roles), [Client roles](tools.md#client-roles)
+  and [Groups](tools.md#groups).
 
 - **The model can get it wrong.** An AI client may misread a request, pick the wrong realm or object, or call a tool
   you did not expect. The confirmation dialog and the `master` realm guard reduce this risk but do not remove it.

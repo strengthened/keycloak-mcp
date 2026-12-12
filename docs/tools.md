@@ -54,7 +54,8 @@ their policies.
 
 Every tool that changes a user picked by id takes the username too, as `expectedUsername`: `updateUser`,
 `resetPassword`, `deleteUser`, `deleteUserCredential`, `sendActionsEmail`, `clearUserLockout`, `logoutUser`,
-`assignRealmRole`, `unassignRealmRole`, `addUserToGroup` and `removeUserFromGroup`. The server reads the user first
+`assignRealmRole`, `unassignRealmRole`, `assignClientRole`, `unassignClientRole`, `addUserToGroup` and
+`removeUserFromGroup`. The server reads the user first
 and refuses the call, changing nothing, when the id names someone else; the comparison ignores case. Dialogs name
 the user as `user jdoe (<id>)`.
 
@@ -334,7 +335,8 @@ or admin events off, removes a listener, or sets or lowers the admin event expir
 `assignRealmRole` asks you to [confirm](configuration.md#confirmations) when the role carries admin rights: roles of
 the realm's `realm-management` client, held directly or through composite roles nested to any depth. The dialog names
 those roles. When the Keycloak identity of the server may not read the realm's clients, the server cannot check, and
-it asks for every role that reaches a client role.
+it asks for every role that reaches a client role. The same check guards `addCompositeRole`, `assignClientRole`,
+`assignGroupRole` and `moveGroup`.
 
 | Tool | Effect | Example prompt |
 |---|---|---|
@@ -346,11 +348,41 @@ it asks for every role that reaches a client role.
 | `assignRealmRole`† (admin rights) | additive | "Give jdoe the helpdesk role in realm acme." |
 | `unassignRealmRole` | destructive | "Remove the editor role from jdoe in realm acme." |
 | `deleteRealmRole`† | destructive | "Delete the realm role auditor from acme." |
+| `updateRealmRole` | destructive | "Rename the realm role auditor to reviewer in acme." |
+| `addCompositeRole` | additive | "Make the auditor role include viewer in realm acme." |
+| `addCompositeRole`† (admin rights) | additive | "Make the helpdesk role include manage-users of realm-management in acme." |
+| `removeCompositeRole` | destructive | "Take viewer out of the auditor role in realm acme." |
+
+`updateRealmRole` changes only what you give; holders keep the role under its new name. It refuses renaming the roles
+Keycloak creates in every realm: `default-roles-<realm>`, `offline_access` and `uma_authorization`. The composite tools
+take the role that changes (`role`, with `roleClientId` for a client role) and the role it gains or loses
+(`composite`, with `compositeClientId`). `addCompositeRole` refuses a role that would contain itself, directly or
+through a cycle, which Keycloak would accept. `removeCompositeRole` removes only a role contained directly, and refuses
+any other.
+
+## Client roles
+
+These tools manage and grant the roles of one client. The create, update and delete tools refuse the clients Keycloak
+creates in every realm (`realm-management`, `account`, `broker` and `admin-cli`), whose roles Keycloak itself relies
+on; their roles can still be granted.
+
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `createClientRole` | additive | "Create a role invoices:write for client billing-api in realm acme." |
+| `updateClientRole` | destructive | "Describe the invoices:write role of billing-api as 'Create and change invoices'." |
+| `deleteClientRole`† | destructive | "Delete the role invoices:write of billing-api in realm acme." |
+| `assignClientRole` | additive | "Give bob the invoices:write role of billing-api in realm acme." |
+| `assignClientRole`† (admin rights) | additive | "Give bob the view-users role of realm-management in acme." |
+| `unassignClientRole` | destructive | "Remove invoices:write of billing-api from bob in realm acme." |
+
+`unassignClientRole` refuses a role the user does not hold directly; roles inherited through groups or composites stay.
 
 ## Groups
 
 `addUserToGroup` asks you to [confirm](configuration.md#confirmations) when the group or one of its parent groups
 maps admin rights, since members inherit those roles. The check and the dialog are the same as for `assignRealmRole`.
+`moveGroup` asks when the new parent groups map admin rights, and `assignGroupRole` when the role carries them: every
+member, of the group and of its subgroups, gains them at once.
 
 | Tool | Effect | Example prompt |
 |---|---|---|
@@ -362,6 +394,17 @@ maps admin rights, since members inherit those roles. The check and the dialog a
 | `addUserToGroup`† (admin rights) | additive | "Add jdoe to /it/admins in realm acme." |
 | `removeUserFromGroup` | destructive | "Remove jdoe from /finance in realm acme." |
 | `deleteGroup`† | destructive | "Delete the group /finance/audit in realm acme." |
+| `updateGroup` | destructive | "Rename the group /finance to accounting in realm acme." |
+| `moveGroup` | destructive | "Move /payables under /finance in realm acme." |
+| `moveGroup`† (admin rights) | destructive | "Move /helpdesk under /it/admins in realm acme." |
+| `assignGroupRole` | additive | "Give every member of /support the ticket-agent role in realm acme." |
+| `assignGroupRole`† (admin rights) | additive | "Map view-users of realm-management to /support in realm acme." |
+| `unassignGroupRole` | destructive | "Take the ticket-agent role off /support in realm acme." |
+
+`updateGroup` sets the supplied attribute keys and keeps the others; subgroups follow a rename. `moveGroup` moves the
+group with its subgroups and members, under `parentPath` or to the top level, and refuses a destination inside the
+group itself. `assignGroupRole` and `unassignGroupRole` take a realm role, or a client role with `roleClientId`;
+`unassignGroupRole` refuses a role that is not mapped to the group.
 
 ## Keycloak documentation
 
