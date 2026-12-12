@@ -329,6 +329,21 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void deletePasswordDialogSaysTheUserCannotLogInWithAPassword() {
+        String realm = createRealm();
+        RealmResource kc = keycloak.realm(realm);
+        kc.users().create(UserHelpdeskToolsTest.user("alice", "alice@example.org", "alice")).close();
+        String userId = kc.users().search("alice", true).getFirst().getId();
+        String passwordId = kc.users().get(userId).credentials().getFirst().getId();
+
+        declines("deleteUserCredential", Map.of("realm", realm, "userId", userId, "expectedUsername", "alice",
+                "credentialId", passwordId), "password", passwordId, "alice", userId, realm,
+                "cannot log in with a password");
+
+        assertEquals(1, kc.users().get(userId).credentials().size());
+    }
+
+    @Test
     void deleteGroupDeclinedThenAccepted() {
         GroupRepresentation group = new GroupRepresentation();
         group.setName(tmp());

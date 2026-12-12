@@ -1,0 +1,209 @@
+package io.github.strengthened.keycloakmcp.tools;
+
+import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.keycloak.admin.client.Keycloak;
+import org.keycloak.admin.client.resource.RealmResource;
+import org.keycloak.representations.idm.CredentialRepresentation;
+import org.keycloak.representations.idm.RealmRepresentation;
+import org.keycloak.representations.idm.UserRepresentation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.github.strengthened.keycloakmcp.McpClients;
+import io.quarkiverse.mcp.server.ToolResponse;
+import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
+import io.quarkus.test.junit.QuarkusTest;
+
+/** The user helpdesk tools in flag mode, each test in its own throwaway realm with alice (password) and bob (none). */
+@QuarkusTest
+class UserHelpdeskToolsTest {
+
+    static final ObjectMapper JSON = new ObjectMapper();
+    static final String PREFIX = "tmp-uh-";
+
+    @Inject
+    Keycloak keycloak;
+
+    String realm;
+    String alice;
+    String bob;
+
+    @BeforeEach
+    void createRealm() {
+        RealmRepresentation created = new RealmRepresentation();
+        created.setRealm(PREFIX + UUID.randomUUID());
+        created.setEnabled(true);
+        created.setUsers(List.of(user("alice", "alice@example.org", "alice"), user("bob", "bob@example.org", null)));
+        keycloak.realms().create(created);
+        realm = created.getRealm();
+        alice = id("alice");
+        bob = id("bob");
+    }
+
+    @AfterEach
+    void deleteRealms() {
+        keycloak.realms().findAll().stream().filter(r -> r.getRealm().startsWith(PREFIX))
+                .forEach(r -> keycloak.realm(r.getRealm()).remove());
+    }
+
+    static UserRepresentation user(String username, String email, String password) {
+        UserRepresentation user = new UserRepresentation();
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setFirstName(username);
+        user.setLastName("Test");
+        user.setEmailVerified(true);
+        user.setEnabled(true);
+        if (password != null) {
+            CredentialRepresentation credential = new CredentialRepresentation();
+            credential.setType(CredentialRepresentation.PASSWORD);
+            credential.setValue(password);
+            credential.setTemporary(false);
+            user.setCredentials(List.of(credential));
+        }
+        return user;
+    }
+
+    RealmResource kc() {
+        return keycloak.realm(realm);
+    }
+
+    String id(String username) {
+        return kc().users().search(username, true).getFirst().getId();
+    }
+
+    List<CredentialRepresentation> credentials(String userId) {
+        return kc().users().get(userId).credentials();
+    }
+
+    Map<String, Object> args(Object... pairs) {
+        Map<String, Object> args = new HashMap<>(Map.of("realm", realm));
+        for (int i = 0; i < pairs.length; i += 2) {
+            args.put((String) pairs[i], pairs[i + 1]);
+        }
+        return args;
+    }
+
+    static void call(String tool, Map<String, Object> args, Consumer<ToolResponse> check) {
+        McpStreamableTestClient client = McpClients.connected();
+        client.when().toolsCall(tool, args, check).thenAssertResults();
+        client.disconnect();
+    }
+
+    static JsonNode json(ToolResponse response) {
+        try {
+            return JSON.readTree(text(response));
+        } catch (Exception e) {
+            throw new AssertionError(text(response), e);
+        }
+    }
+
+    static Consumer<ToolResponse> ok(Consumer<JsonNode> check) {
+        return response -> {
+            assertFalse(response.isError(), text(response));
+            check.accept(json(response));
+        };
+    }
+
+    static Consumer<ToolResponse> okText(String... parts) {
+        return response -> {
+            assertFalse(response.isError(), text(response));
+            for (String part : parts) {
+                assertTrue(text(response).contains(part), part + " missing in: " + text(response));
+            }
+        };
+    }
+
+    static Consumer<ToolResponse> error(String... parts) {
+        return response -> {
+            assertTrue(response.isError(), text(response));
+            for (String part : parts) {
+                assertTrue(text(response).contains(part), part + " missing in: " + text(response));
+            }
+        };
+    }
+
+    // Credentials
+
+    @Test
+    void listsCredentialsWithoutTheirData() {
+        String passwordId = credentials(alice).getFirst().getId();
+
+        call("listUserCredentials", args("userId", alice), ok(list -> {
+            assertEquals(1, list.size(), list.toString());
+            JsonNode password = list.get(0);
+            assertEquals(passwordId, password.path("id").asText());
+            assertEquals("password", password.path("type").asText());
+            assertTrue(password.path("createdDate").asLong() > 0, password.toString());
+            assertFalse(password.has("credentialData"), password.toString());
+            assertFalse(password.has("secretData"), password.toString());
+        }));
+    }
+
+    @Test
+    void listsNoCredentialsForAUserWithout() {
+        call("listUserCredentials", args("userId", bob), ok(list -> assertEquals(0, list.size(), list.toString())));
+    }
+
+    @Test
+    void deletesACredentialWithConfirm() {
+        String passwordId = credentials(alice).getFirst().getId();
+
+        call("deleteUserCredential", args("userId", alice, "expectedUsername", "alice", "credentialId", passwordId,
+                "confirm", true), okText("password", passwordId, "alice"));
+
+        assertTrue(credentials(alice).isEmpty());
+    }
+
+    @Test
+    void unknownCredentialChangesNothing() {
+        call("deleteUserCredential", args("userId", alice, "expectedUsername", "alice", "credentialId", "nope",
+                "confirm", true),
+                error("Credential nope not found for user alice in realm " + realm,
+                        "Nothing was changed"));
+
+        assertEquals(1, credentials(alice).size());
+    }
+
+    @Test
+    void deleteWithoutConfirmIsRefused() {
+        String passwordId = credentials(alice).getFirst().getId();
+
+        call("deleteUserCredential", args("userId", alice, "expectedUsername", "alice", "credentialId", passwordId),
+                error("confirm=true"));
+
+        assertEquals(1, credentials(alice).size());
+    }
+
+    @Test
+    void deleteForAnotherUsernameIsRefused() {
+        String passwordId = credentials(alice).getFirst().getId();
+
+        call("deleteUserCredential", args("userId", alice, "expectedUsername", "bob", "credentialId", passwordId,
+                "confirm", true), error("is alice, not bob"));
+
+        assertEquals(1, credentials(alice).size());
+    }
+
+    @Test
+    void deleteInMasterIsRefused() {
+        call("deleteUserCredential", Map.of("realm", "master", "userId", alice, "expectedUsername", "alice",
+                "credentialId", "x", "confirm", true), error("refused for the master realm"));
+    }
+}
