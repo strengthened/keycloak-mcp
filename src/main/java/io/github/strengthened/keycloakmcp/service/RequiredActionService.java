@@ -34,6 +34,9 @@ public class RequiredActionService {
     @Inject
     AuthenticationFlowService authenticationFlows;
 
+    @Inject
+    AuthenticationFlowUsageService flowUsage;
+
     private AuthenticationManagementResource flows(String realm) {
         return keycloak.realm(realm).flows();
     }
@@ -149,7 +152,7 @@ public class RequiredActionService {
         if (authenticator == null) {
             return consequence;
         }
-        Map<String, List<String>> uses = authenticationFlows.uses(realm);
+        Map<String, List<String>> uses = flowUsage.uses(realm);
         Map<String, List<AuthenticationExecutionInfoRepresentation>> executions = new HashMap<>();
         uses.keySet().forEach(flow -> executions.put(flow, authenticationFlows.executions(realm, flow)));
         List<String> flows = LockoutCheck.requiringFlows(authenticator, executions, uses);

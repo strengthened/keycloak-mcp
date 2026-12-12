@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -17,18 +16,13 @@ import org.keycloak.admin.client.resource.AuthenticationManagementResource;
 import org.keycloak.representations.idm.AuthenticationExecutionInfoRepresentation;
 import org.keycloak.representations.idm.AuthenticationFlowRepresentation;
 import org.keycloak.representations.idm.AuthenticatorConfigRepresentation;
-import org.keycloak.representations.idm.ClientRepresentation;
-import org.keycloak.representations.idm.IdentityProviderRepresentation;
-import org.keycloak.representations.idm.RealmRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.AuthenticationFlowDetail;
 import io.github.strengthened.keycloakmcp.model.AuthenticationFlowSummary;
 import io.github.strengthened.keycloakmcp.model.AuthenticatorType;
-import io.github.strengthened.keycloakmcp.model.ClientFlowBinding;
 import io.github.strengthened.keycloakmcp.model.FlowType;
 import io.github.strengthened.keycloakmcp.model.MoveDirection;
 import io.github.strengthened.keycloakmcp.model.ProtocolMapperType;
-import io.github.strengthened.keycloakmcp.model.RealmFlowSlot;
 import io.github.strengthened.keycloakmcp.model.Requirement;
 import io.github.strengthened.keycloakmcp.model.SubFlowType;
 import io.quarkiverse.mcp.server.ToolCallException;
@@ -41,21 +35,21 @@ public class AuthenticationFlowService {
     Keycloak keycloak;
 
     @Inject
-    ClientService clients;
+    AuthenticationFlowUsageService usage;
 
     private AuthenticationManagementResource flows(String realm) {
         return keycloak.realm(realm).flows();
     }
 
     public List<AuthenticationFlowSummary> list(String realm) {
-        Map<String, List<String>> uses = uses(realm);
+        Map<String, List<String>> uses = usage.uses(realm);
         return topLevel(realm).stream()
                 .map(flow -> summary(flow, uses))
                 .toList();
     }
 
     public AuthenticationFlowDetail get(String realm, String alias) {
-        AuthenticationFlowSummary flow = summary(find(realm, alias), uses(realm));
+        AuthenticationFlowSummary flow = summary(find(realm, alias), usage.uses(realm));
         List<AuthenticationFlowDetail.Execution> executions = executions(realm, alias).stream()
                 .map(execution -> execution(realm, execution))
                 .toList();
@@ -89,7 +83,7 @@ public class AuthenticationFlowService {
             throw new ToolCallException("Authentication flow " + alias + " is built in and cannot be deleted."
                     + " Nothing was changed.");
         }
-        List<String> users = uses(realm).getOrDefault(alias, List.of());
+        List<String> users = usage.uses(realm).getOrDefault(alias, List.of());
         if (!users.isEmpty()) {
             throw new ToolCallException("Authentication flow " + alias + " is in use by " + String.join(", ", users)
                     + ". Bind another flow there first. Nothing was changed.");
@@ -300,49 +294,6 @@ public class AuthenticationFlowService {
                 "Execution " + executionId + " not found in authentication flow " + flowAlias + " of realm " + realm);
     }
 
-    /**
-     * Binds a top-level flow to a realm slot and returns the alias it replaces. Keycloak 26.8.2 answers an unknown alias
-     * with a 500, so the flow and its type are checked first.
-     *
-     * @param confirm runs after the checks and before the write; it throws to refuse
-     */
-    public String bind(String realm, RealmFlowSlot slot, String flowAlias, Runnable confirm) {
-        bindable(realm, flowAlias, slot.flowType(), slot.name());
-        String previous = slot.alias(KeycloakErrors.call(() -> keycloak.realm(realm).toRepresentation()));
-        confirm.run();
-        RealmRepresentation update = new RealmRepresentation();
-        slot.bind(update, flowAlias);
-        KeycloakErrors.run(() -> keycloak.realm(realm).update(update));
-        return previous;
-    }
-
-    /**
-     * Sets a client's flow override to a top-level basic flow, or clears it when {@code flowAlias} is null. Keycloak
-     * keeps an override the map leaves out, so clearing sends an empty value.
-     *
-     * @param confirm runs after the checks and before the write; it throws to refuse
-     */
-    public void override(String realm, String clientId, ClientFlowBinding binding, String flowAlias,
-            Runnable confirm) {
-        ClientRepresentation client = clients.find(realm, clientId);
-        String flowId = flowAlias == null ? "" : bindable(realm, flowAlias, "basic-flow", binding.name()).getId();
-        confirm.run();
-        Map<String, String> overrides = client.getAuthenticationFlowBindingOverrides() == null ? new HashMap<>()
-                : new HashMap<>(client.getAuthenticationFlowBindingOverrides());
-        overrides.put(binding.key(), flowId);
-        client.setAuthenticationFlowBindingOverrides(overrides);
-        KeycloakErrors.run(() -> keycloak.realm(realm).clients().get(client.getId()).update(client));
-    }
-
-    private AuthenticationFlowRepresentation bindable(String realm, String flowAlias, String flowType, String target) {
-        AuthenticationFlowRepresentation flow = find(realm, flowAlias);
-        if (!flowType.equals(flow.getProviderId())) {
-            throw new ToolCallException("Authentication flow " + flowAlias + " is a " + flow.getProviderId() + "; "
-                    + target + " takes a " + flowType + ". Nothing was changed.");
-        }
-        return flow;
-    }
-
     /** Every type of the server, or one type with its config properties when {@code providerId} is given. */
     public List<AuthenticatorType> types(String realm, String providerId) {
         List<AuthenticatorType> types = new ArrayList<>();
@@ -373,46 +324,6 @@ public class AuthenticationFlowService {
         for (Map<String, Object> provider : KeycloakErrors.call(providers)) {
             types.add(new AuthenticatorType((String) provider.get("id"), (String) provider.get("displayName"),
                     (String) provider.get("description"), kind, null));
-        }
-    }
-
-    /**
-     * Who runs each flow, by flow alias, as {@code KeycloakModelUtils.isFlowUsed} checks it: realm slots, client
-     * browser and direct grant overrides, identity provider first and post broker login flows.
-     */
-    Map<String, List<String>> uses(String realm) {
-        Map<String, List<String>> uses = new HashMap<>();
-        RealmRepresentation realmRep = KeycloakErrors.call(() -> keycloak.realm(realm).toRepresentation());
-        for (RealmFlowSlot slot : RealmFlowSlot.values()) {
-            use(uses, slot.alias(realmRep), "realm: " + slot);
-        }
-        Map<String, String> aliasById = KeycloakErrors.call(() -> flows(realm).getFlows()).stream()
-                .collect(Collectors.toMap(AuthenticationFlowRepresentation::getId,
-                        AuthenticationFlowRepresentation::getAlias));
-        List<ClientRepresentation> clients = KeycloakErrors.call(() -> keycloak.realm(realm).clients().findAll());
-        for (ClientRepresentation client : clients) {
-            Map<String, String> overrides = client.getAuthenticationFlowBindingOverrides();
-            if (overrides != null) {
-                for (ClientFlowBinding binding : ClientFlowBinding.values()) {
-                    use(uses, aliasById.get(overrides.get(binding.key())),
-                            "client " + client.getClientId() + ": " + binding);
-                }
-            }
-        }
-        List<IdentityProviderRepresentation> providers = KeycloakErrors
-                .call(() -> keycloak.realm(realm).identityProviders().findAll());
-        for (IdentityProviderRepresentation provider : providers) {
-            use(uses, provider.getFirstBrokerLoginFlowAlias(),
-                    "identity provider " + provider.getAlias() + ": FIRST_BROKER_LOGIN");
-            use(uses, provider.getPostBrokerLoginFlowAlias(),
-                    "identity provider " + provider.getAlias() + ": POST_BROKER_LOGIN");
-        }
-        return uses;
-    }
-
-    private static void use(Map<String, List<String>> uses, String alias, String user) {
-        if (alias != null && !alias.isBlank()) {
-            uses.computeIfAbsent(alias, a -> new ArrayList<>()).add(user);
         }
     }
 
