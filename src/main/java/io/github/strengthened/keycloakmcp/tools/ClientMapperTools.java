@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.tools;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -12,6 +13,7 @@ import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.ClientDetail;
+import io.github.strengthened.keycloakmcp.model.TokenKind;
 import io.github.strengthened.keycloakmcp.service.ClientMapperService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
@@ -97,5 +99,16 @@ public class ClientMapperTools {
                 "Remove role " + role + (owner == null ? "" : " of client " + owner) + " from the scope mappings of client "
                         + clientId + " in realm " + realm + "? Tokens for " + clientId + " stop carrying it.");
         return clientMappers.removeScopeMapping(realm, clientId, role, owner);
+    }
+
+    @Tool(title = "Get example token", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show the claims Keycloak would put into a user's access token, ID token or userinfo response for an OpenID Connect client: roles (after scope mappings and fullScopeAllowed), mapper claims and the scope claim. Use it to find out why an app misses a role or a claim. The result is claims only, not a signed or usable token, and creates no session. Keycloak issues it for a disabled user too and does not check required actions, so it does not show whether the user can sign in. Refused for SAML clients.")
+    Map<String, Object> getExampleToken(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = CLIENT_ID) @NotBlank String clientId,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = "ACCESS (default), ID or USERINFO") Optional<TokenKind> kind,
+            @ToolArg(description = "Extra client scope names to request, such as optional scopes of the client; the default scopes always apply") Optional<List<@NotBlank String>> scope) {
+        return clientMappers.exampleToken(realm, clientId, userId, kind.orElse(TokenKind.ACCESS),
+                scope.orElse(List.of()));
     }
 }

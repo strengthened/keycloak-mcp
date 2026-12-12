@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -11,11 +12,13 @@ import org.keycloak.admin.client.resource.ProtocolMappersResource;
 import org.keycloak.admin.client.resource.RoleScopeResource;
 import org.keycloak.admin.client.resource.RolesResource;
 import org.keycloak.representations.idm.ClientRepresentation;
+import org.keycloak.representations.idm.ClientScopeRepresentation;
 import org.keycloak.representations.idm.ProtocolMapperRepresentation;
 import org.keycloak.representations.idm.ProtocolMapperTypeRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.ClientDetail;
+import io.github.strengthened.keycloakmcp.model.TokenKind;
 import io.quarkiverse.mcp.server.ToolCallException;
 
 /** A client's own protocol mappers, its role scope mappings and its example tokens; OpenID Connect clients only. */
@@ -33,6 +36,9 @@ public class ClientMapperService {
 
     @Inject
     ClientScopeMapperService scopeMappers;
+
+    @Inject
+    UserService users;
 
     public ClientDetail addMapper(String realm, String clientId, String name, String mapperType,
             Map<String, String> config) {
@@ -106,6 +112,39 @@ public class ClientMapperService {
 
     private static String ofClient(String roleClientId) {
         return roleClientId == null ? "" : " of client " + roleClientId;
+    }
+
+    /**
+     * Keycloak ignores an unknown scope name silently, so every name must be {@code openid} or a default or optional
+     * client scope of the client. An unknown user gets the 404 of {@link UserService#get}.
+     */
+    public Map<String, Object> exampleToken(String realm, String clientId, String userId, TokenKind kind,
+            List<String> scope) {
+        ClientRepresentation client = oidcClient(realm, clientId);
+        users.get(realm, userId);
+        var resource = keycloak.realm(realm).clients().get(client.getId());
+        List<String> optional = KeycloakErrors.call(() -> names(resource.getOptionalClientScopes()));
+        List<String> known = new ArrayList<>(optional);
+        known.add("openid");
+        known.addAll(KeycloakErrors.call(() -> names(resource.getDefaultClientScopes())));
+        for (String name : scope) {
+            if (!known.contains(name)) {
+                throw new ToolCallException("Scope " + name + " is not a client scope of client " + clientId
+                        + " in realm " + realm + "; its optional client scopes: "
+                        + (optional.isEmpty() ? "(none)" : String.join(", ", optional)) + ".");
+            }
+        }
+        String scopes = scope.isEmpty() ? null : String.join(" ", scope);
+        ClientScopeEvaluateProxy evaluate = keycloak.proxy(ClientScopeEvaluateProxy.class);
+        return KeycloakErrors.call(() -> switch (kind) {
+            case ACCESS -> evaluate.accessToken(realm, client.getId(), userId, scopes);
+            case ID -> evaluate.idToken(realm, client.getId(), userId, scopes);
+            case USERINFO -> evaluate.userinfo(realm, client.getId(), userId, scopes);
+        });
+    }
+
+    private static List<String> names(List<ClientScopeRepresentation> scopes) {
+        return scopes.stream().map(ClientScopeRepresentation::getName).sorted().toList();
     }
 
     private ProtocolMappersResource mappers(String realm, ClientRepresentation client) {
