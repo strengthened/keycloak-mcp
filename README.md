@@ -93,6 +93,7 @@ for Java 25 and native Linux binaries. The target is Keycloak 26.
 | [Prompts](docs/prompts.md) | The prompts for auditing a realm, troubleshooting a sign-in, setting up a client and reviewing an upgrade |
 | [Skills](docs/skills.md) | The Agent Skills for longer jobs |
 | [Helm chart](charts/keycloak-mcp/README.md) | Values, secret options, exposure and replicas for the Kubernetes deployment |
+| [Versioning](docs/versioning.md) | What the public surface is, which changes are breaking, and the Keycloak version the tests run against |
 | [Development](docs/development.md) | Building from source, the local Keycloak, tests, native and distroless builds, quality checks, CI and releases |
 
 ## Development

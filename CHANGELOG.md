@@ -8,6 +8,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ### Added
 
+- [Versioning](docs/versioning.md) describes the public surface, which changes are breaking, and the Keycloak
+  version the tests run against.
 - Realm settings tools, one per group of `getRealm`: `updateRealmGeneral`, `updateRealmLogin`,
   `updateRealmSessions`, `updateRealmTokens`, `setPasswordPolicy`, `updateBruteForce`, `updateRealmThemes` and
   `setUnmanagedAttributePolicy`. They change only the settings given, ask for a

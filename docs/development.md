@@ -451,9 +451,12 @@ new SHA, so tag `main` after the merge, never the branch. To cut a release, with
    git commit -s -am "build: release 0.2.0"
    ```
 
-3. Run `./mvnw verify` and the [vulnerability scan](#vulnerability-scan) with `TRIVY_APP=target/quarkus-app` on
+3. Check [Versioning](versioning.md) against the release: every breaking change in the section is marked
+   **Breaking:** and fits the version number, and the Keycloak version on the page matches
+   `quarkus.keycloak.devservices.image-name` in `application.properties` and `docker/compose.yaml`.
+4. Run `./mvnw verify` and the [vulnerability scan](#vulnerability-scan) with `TRIVY_APP=target/quarkus-app` on
    that commit, then push the branch and open a pull request.
-4. After the merge, tag `main` and wait for the workflow:
+5. After the merge, tag `main` and wait for the workflow:
 
    ```bash
    git switch main && git pull --ff-only
@@ -461,8 +464,8 @@ new SHA, so tag `main` after the merge, never the branch. To cut a release, with
    git push origin v0.2.0
    ```
 
-5. Review the draft on the [releases page](https://github.com/strengthened/keycloak-mcp/releases) and publish it.
-6. Set the next development version in a second pull request, together with the chart's `appVersion` when the chart
+6. Review the draft on the [releases page](https://github.com/strengthened/keycloak-mcp/releases) and publish it.
+7. Set the next development version in a second pull request, together with the chart's `appVersion` when the chart
    follows the release (see [Chart releases](#chart-releases)):
 
    ```bash

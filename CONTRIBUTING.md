@@ -79,6 +79,7 @@ Run the tests and the formatter check before you open a pull request:
 ./mvnw verify
 ```
 
-Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
+Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). A change to the
+public surface follows [Versioning](docs/versioning.md): mark a breaking change with **Breaking:** in the changelog.
 
 Opening an issue or pull request creates no obligation for the maintainer to review, merge, or answer it.
