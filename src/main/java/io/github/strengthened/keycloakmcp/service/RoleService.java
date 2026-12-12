@@ -25,6 +25,9 @@ import io.quarkiverse.mcp.server.ToolCallException;
 @Singleton
 public class RoleService {
 
+    /** Clients Keycloak creates in every realm; their roles are Keycloak's own and stay as they are. */
+    static final Set<String> BUILT_IN_CLIENTS = Set.of("realm-management", "account", "broker", "admin-cli");
+
     /** Realm roles Keycloak creates in every realm, besides {@code default-roles-<realm>}. */
     static final Set<String> BUILT_IN_ROLES = Set.of("offline_access", "uma_authorization");
 
@@ -193,6 +196,49 @@ public class RoleService {
                 .orElseThrow(() -> new ToolCallException("Role " + label(role, roleClientId) + " does not contain "
                         + label(composite, compositeClientId) + ". Nothing was changed.")));
         KeycloakErrors.run(() -> byId.deleteComposites(found.getId(), List.of(contained)));
+    }
+
+    /** Refuses role writes on the clients Keycloak creates in every realm. */
+    public static void checkWritableClient(String clientId) {
+        if (BUILT_IN_CLIENTS.contains(clientId)) {
+            throw new ToolCallException("Client " + clientId + " is built into Keycloak; its roles cannot change."
+                    + " Nothing was changed.");
+        }
+    }
+
+    public RoleSummary createClientRole(String realm, String clientId, String name, String description) {
+        checkWritableClient(clientId);
+        RoleRepresentation role = new RoleRepresentation();
+        role.setName(name);
+        role.setDescription(description);
+        var roles = keycloak.realm(realm).clients().get(clients.find(realm, clientId).getId()).roles();
+        return KeycloakErrors.call(() -> {
+            roles.create(role);
+            return summary(roles.get(name).toRepresentation());
+        });
+    }
+
+    public void deleteClientRole(String realm, String clientId, String name) {
+        checkWritableClient(clientId);
+        RoleRepresentation found = find(realm, name, clientId);
+        KeycloakErrors.run(() -> keycloak.realm(realm).rolesById().deleteRole(found.getId()));
+    }
+
+    public void assignClientRole(String realm, String userId, String clientId, RoleRepresentation role) {
+        String id = clients.find(realm, clientId).getId();
+        KeycloakErrors.run(() -> keycloak.realm(realm).users().get(userId).roles().clientLevel(id).add(List.of(role)));
+    }
+
+    /** Keycloak answers the removal of a role the user does not hold with 204, so the mapping is looked up first. */
+    public void unassignClientRole(String realm, String userId, String username, String clientId, String role) {
+        var mappings = keycloak.realm(realm).users().get(userId).roles()
+                .clientLevel(clients.find(realm, clientId).getId());
+        RoleRepresentation held = KeycloakErrors.call(() -> mappings.listAll().stream()
+                .filter(r -> r.getName().equals(role))
+                .findFirst()
+                .orElseThrow(() -> new ToolCallException("User " + username + " does not hold role "
+                        + label(role, clientId) + " directly. Nothing was changed.")));
+        KeycloakErrors.run(() -> mappings.remove(List.of(held)));
     }
 
     /** "r1", or "read of client api" for a client role. */

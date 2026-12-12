@@ -357,6 +357,36 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void deleteClientRoleDeclined() {
+        String clientId = createClient();
+        RoleRepresentation role = new RoleRepresentation();
+        role.setName("tmp-role");
+        acme().clients().get(clientUuid(clientId)).roles().create(role);
+
+        declines("deleteClientRole", Map.of("realm", "acme", "clientId", clientId, "name", "tmp-role"), "tmp-role",
+                clientId, "acme", "Irreversible");
+
+        assertEquals("tmp-role", acme().clients().get(clientUuid(clientId)).roles().get("tmp-role").toRepresentation()
+                .getName());
+    }
+
+    @Test
+    void assigningAnAdminClientRoleDeclinedThenAccepted() {
+        String userId = jdoeId();
+        String rm = clientUuid("realm-management");
+        Map<String, Object> args = Map.of("realm", "acme", "userId", userId, "expectedUsername", "jdoe", "clientId",
+                "realm-management", "role", "view-events");
+
+        declines("assignClientRole", args, "view-events", userId, "acme");
+        assertTrue(acme().users().get(userId).roles().clientLevel(rm).listAll().stream()
+                .noneMatch(r -> r.getName().equals("view-events")));
+
+        accepts("assignClientRole", args);
+        acme().users().get(userId).roles().clientLevel(rm)
+                .remove(List.of(acme().clients().get(rm).roles().get("view-events").toRepresentation()));
+    }
+
+    @Test
     void joiningAnOrdinaryGroupSendsNoDialog() {
         String path = createGroup();
         String userId = jdoeId();
