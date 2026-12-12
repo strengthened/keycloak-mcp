@@ -366,6 +366,28 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void removeScopeMappingDeclined() {
+        RoleRepresentation role = new RoleRepresentation();
+        role.setName(tmp());
+        acme().roles().create(role);
+        ClientRepresentation client = new ClientRepresentation();
+        client.setClientId(tmp());
+        client.setFullScopeAllowed(false);
+        String id;
+        try (var response = acme().clients().create(client)) {
+            id = CreatedResponseUtil.getCreatedId(response);
+        }
+        acme().clients().get(id).getScopeMappings().realmLevel()
+                .add(List.of(acme().roles().get(role.getName()).toRepresentation()));
+
+        declines("removeScopeMapping", Map.of("realm", "acme", "clientId", client.getClientId(), "role",
+                role.getName()), role.getName(), client.getClientId(), "acme", "stop carrying it");
+
+        assertTrue(acme().clients().get(id).getScopeMappings().realmLevel().listAll().stream()
+                .anyMatch(r -> r.getName().equals(role.getName())));
+    }
+
+    @Test
     void clearAllLockoutsDialogNamesTheRealm() {
         String realm = createRealm();
 
