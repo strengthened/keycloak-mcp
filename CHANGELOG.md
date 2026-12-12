@@ -24,6 +24,7 @@ All notable changes to keycloak-mcp are listed here. The format follows
   timeouts move from `tokens` to `sessions`. New fields: the HTML display name, user-managed access, organizations,
   admin permissions, editable usernames, remember-me and client offline session lifespans, login and action token
   lifespans, the signature algorithm, device code settings, `themes` and `localization`.
+- Quarkus 3.40.2 (was 3.40.1.2) and quarkus-mcp-server 2.1.1 (was 2.1.0).
 
 ## [0.6.0] - 2026-12-08
 
