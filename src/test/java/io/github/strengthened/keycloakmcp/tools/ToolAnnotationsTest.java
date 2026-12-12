@@ -37,6 +37,8 @@ class ToolAnnotationsTest {
     static final Hints ADD = new Hints(false, false, true, false);
     /** Changes or removes existing state; a repeat changes nothing. */
     static final Hints CHANGE = new Hints(false, true, true, false);
+    /** Sends something out of Keycloak, such as an email, on each call. */
+    static final Hints SEND = new Hints(false, false, false, true);
     /** Changes existing state again on each call. */
     static final Hints STEP = new Hints(false, true, false, false);
 
@@ -161,7 +163,8 @@ class ToolAnnotationsTest {
             entry("deleteUser", CHANGE),
             // UserHelpdeskTools
             entry("listUserCredentials", READ),
-            entry("deleteUserCredential", CHANGE));
+            entry("deleteUserCredential", CHANGE),
+            entry("sendActionsEmail", SEND));
 
     @Test
     void everyToolHasATitleAndItsHints() {

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import org.keycloak.representations.idm.UserRepresentation;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.github.strengthened.keycloakmcp.FakeSmtp;
 import io.github.strengthened.keycloakmcp.McpClients;
 import io.quarkiverse.mcp.server.ToolResponse;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
@@ -205,5 +207,85 @@ class UserHelpdeskToolsTest {
     void deleteInMasterIsRefused() {
         call("deleteUserCredential", Map.of("realm", "master", "userId", alice, "expectedUsername", "alice",
                 "credentialId", "x", "confirm", true), error("refused for the master realm"));
+    }
+
+    // Action emails
+
+    void useSmtp(FakeSmtp smtp) throws Exception {
+        RealmRepresentation settings = kc().toRepresentation();
+        settings.setSmtpServer(Map.of("host", FakeSmtp.host(), "port", String.valueOf(smtp.port()),
+                "from", "keycloak@example.org"));
+        kc().update(settings);
+    }
+
+    @Test
+    void sendsTheActionsEmailWithTheLifespanGiven() throws Exception {
+        try (FakeSmtp smtp = new FakeSmtp()) {
+            useSmtp(smtp);
+
+            call("sendActionsEmail", args("userId", alice, "expectedUsername", "alice", "actions",
+                    List.of("UPDATE_PASSWORD"), "lifespanSeconds", 600),
+                    okText("UPDATE_PASSWORD", "alice@example.org", "alice", "600 seconds"));
+
+            FakeSmtp.Message message = smtp.awaitMessage(Duration.ofSeconds(10));
+            assertEquals(List.of("<alice@example.org>"), message.recipients());
+            assertTrue(message.data().contains("10 minutes"), message.data());
+        }
+    }
+
+    @Test
+    void omittedLifespanNamesTheRealmDefault() throws Exception {
+        try (FakeSmtp smtp = new FakeSmtp()) {
+            useSmtp(smtp);
+
+            call("sendActionsEmail", args("userId", alice, "expectedUsername", "alice", "actions",
+                    List.of("VERIFY_EMAIL")), okText("VERIFY_EMAIL", "43200 seconds"));
+
+            smtp.awaitMessage(Duration.ofSeconds(10));
+        }
+    }
+
+    @Test
+    void withoutSmtpTheEmailFailsNamingTheSmtpSettings() {
+        call("sendActionsEmail", args("userId", alice, "expectedUsername", "alice", "actions",
+                List.of("UPDATE_PASSWORD")), error("SMTP", "Nothing was sent"));
+    }
+
+    @Test
+    void unknownOrDisabledActionsAreRefusedBeforeSending() {
+        call("sendActionsEmail", args("userId", alice, "expectedUsername", "alice", "actions", List.of("NOPE")),
+                error("NOPE", "UPDATE_PASSWORD", "Nothing was sent"));
+        // A fresh realm registers TERMS_AND_CONDITIONS disabled
+        call("sendActionsEmail", args("userId", alice, "expectedUsername", "alice", "actions",
+                List.of("UPDATE_PASSWORD", "TERMS_AND_CONDITIONS")), error("TERMS_AND_CONDITIONS", "Nothing was sent"));
+    }
+
+    @Test
+    void aUserWithoutEmailIsRefused() {
+        UserRepresentation updated = kc().users().get(bob).toRepresentation();
+        updated.setEmail("");
+        kc().users().get(bob).update(updated);
+
+        call("sendActionsEmail", args("userId", bob, "expectedUsername", "bob", "actions", List.of("UPDATE_PASSWORD")),
+                error("bob", "no email address", "Nothing was sent"));
+    }
+
+    @Test
+    void aRedirectWithoutClientIsRefused() {
+        call("sendActionsEmail", args("userId", alice, "expectedUsername", "alice", "actions",
+                List.of("UPDATE_PASSWORD"), "redirectUri", "https://app.example.org/"),
+                error("redirectUri needs clientId", "Nothing was sent"));
+    }
+
+    @Test
+    void emptyActionsAreRefused() {
+        call("sendActionsEmail", args("userId", alice, "expectedUsername", "alice", "actions", List.of()),
+                response -> assertTrue(response.isError(), text(response)));
+    }
+
+    @Test
+    void sendInMasterIsRefused() {
+        call("sendActionsEmail", Map.of("realm", "master", "userId", alice, "expectedUsername", "alice", "actions",
+                List.of("UPDATE_PASSWORD")), error("refused for the master realm"));
     }
 }

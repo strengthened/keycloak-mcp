@@ -9,7 +9,9 @@ import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.UserResource;
 import org.keycloak.representations.idm.CredentialRepresentation;
 
+import io.github.strengthened.keycloakmcp.model.RequiredActionSummary;
 import io.github.strengthened.keycloakmcp.model.UserCredential;
+import io.github.strengthened.keycloakmcp.model.UserDetail;
 import io.quarkiverse.mcp.server.ToolCallException;
 
 /** A user's credentials, action emails and brute-force lockouts: the helpdesk side of a user. */
@@ -19,6 +21,12 @@ public class UserHelpdeskService {
     @Inject
     @Caller
     Keycloak keycloak;
+
+    @Inject
+    UserService users;
+
+    @Inject
+    RequiredActionService requiredActions;
 
     public List<UserCredential> credentials(String realm, String userId) {
         return KeycloakErrors.call(() -> user(realm, userId).credentials().stream()
@@ -37,6 +45,49 @@ public class UserHelpdeskService {
 
     public void deleteCredential(String realm, String userId, String credentialId) {
         KeycloakErrors.run(() -> user(realm, userId).removeCredential(credentialId));
+    }
+
+    /**
+     * Sends the user an email with links for {@code actions}, after the checks Keycloak would fail on, so nothing is
+     * sent half-checked. {@code lifespan}, {@code clientId} and {@code redirectUri} may be null. Returns the summary
+     * line for the tool.
+     */
+    public String sendActionsEmail(String realm, String userId, String expectedUsername, List<String> actions,
+            Integer lifespan, String clientId, String redirectUri) {
+        if (redirectUri != null && clientId == null) {
+            throw new ToolCallException("redirectUri needs clientId, the client whose redirect URIs allow it."
+                    + " Nothing was sent.");
+        }
+        UserDetail user = users.get(realm, userId);
+        String username = UserService.requireExpected(realm, userId, user.username(), expectedUsername);
+        if (user.email() == null || user.email().isBlank()) {
+            throw new ToolCallException("User " + username + " has no email address. Nothing was sent.");
+        }
+        List<String> enabled = requiredActions.list(realm).stream()
+                .filter(RequiredActionSummary::enabled)
+                .map(RequiredActionSummary::alias)
+                .toList();
+        List<String> refused = actions.stream().filter(action -> !enabled.contains(action)).toList();
+        if (!refused.isEmpty()) {
+            throw new ToolCallException("Not an enabled required action of realm " + realm + ": "
+                    + String.join(", ", refused) + ". Enabled: " + String.join(", ", enabled) + ". Nothing was sent.");
+        }
+        Integer seconds = lifespan != null ? lifespan
+                : KeycloakErrors.call(() -> keycloak.realm(realm).toRepresentation()
+                        .getActionTokenGeneratedByAdminLifespan());
+        try {
+            KeycloakErrors.run(() -> user(realm, userId).executeActionsEmail(clientId, redirectUri, lifespan, actions));
+        } catch (ToolCallException e) {
+            // Keycloak answers 500 "Failed to send ..." when the realm has no SMTP settings or the server refuses
+            if (e.getMessage().startsWith("Keycloak returned 500") && e.getMessage().contains("Failed to send")) {
+                throw new ToolCallException("Keycloak could not send the email; check the realm's SMTP settings ("
+                        + e.getMessage() + "). Nothing was sent.");
+            }
+            throw e;
+        }
+        return "Sent " + String.join(", ", actions) + " to " + user.email() + " of user " + username + " in realm "
+                + realm + "; the link is valid for "
+                + (seconds == null ? "the realm's default time" : seconds + " seconds") + ".";
     }
 
     private UserResource user(String realm, String userId) {
