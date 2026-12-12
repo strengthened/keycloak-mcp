@@ -10,6 +10,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
+import org.keycloak.representations.idm.RoleRepresentation;
+
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
@@ -19,6 +21,7 @@ import io.github.strengthened.keycloakmcp.model.UserSummary;
 import io.github.strengthened.keycloakmcp.service.AdminGrants;
 import io.github.strengthened.keycloakmcp.service.UserService;
 import io.github.strengthened.keycloakmcp.service.GroupService;
+import io.github.strengthened.keycloakmcp.service.RoleService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -38,6 +41,9 @@ public class GroupTools {
 
     @Inject
     UserService users;
+
+    @Inject
+    RoleService roles;
 
     @Tool(title = "List groups", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List every group in a realm, subgroups included, each with its full path such as /finance/payables.")
     List<GroupSummary> listGroups(@ToolArg(description = "Realm name") @NotBlank String realm) {
@@ -101,6 +107,41 @@ public class GroupTools {
             }
         }
         return groups.move(realm, path, parent);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Assign group role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Map a realm role, or a role of a client, to a group; every member and every member of its subgroups gains it. A role already mapped stays as it is. When the role carries roles of the realm-management client (admin rights), directly or through composites, "
+            + Confirmation.ASKS_LOWER + " Returns the group. Refused for the master realm.")
+    GroupDetail assignGroupRole(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Group path, for example /support") @NotBlank String path,
+            @ToolArg(description = "Role name") @NotBlank String role,
+            @ToolArg(description = ClientMapperTools.ROLE_CLIENT_ID) Optional<String> roleClientId,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        String owner = roleClientId.filter(id -> !id.isBlank()).orElse(null);
+        String label = RoleService.label(role, owner);
+        groups.get(realm, path);
+        RoleRepresentation found = roles.find(realm, role, owner);
+        AdminGrants.Check check = adminGrants.ofRole(realm, found);
+        if (check.needsConfirmation()) {
+            confirmation.require("assignGroupRole", elicitation, confirm,
+                    "Map role " + label + " to group " + path + " in realm " + realm
+                            + "? Every member gains it. " + check.consequence(),
+                    "Mapping role " + label + " to group " + path + " in realm " + realm + " needs confirm=true. "
+                            + check.consequence() + " Call again with confirm=true to proceed.");
+        }
+        return groups.assignRole(realm, path, found, owner);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Unassign group role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a realm role, or a role of a client, from a group's role mappings; members keep it only through other groups, composites or their own mappings. A role that is not mapped to the group is refused. Returns the group. Refused for the master realm.")
+    GroupDetail unassignGroupRole(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Group path, for example /support") @NotBlank String path,
+            @ToolArg(description = "Role name") @NotBlank String role,
+            @ToolArg(description = ClientMapperTools.ROLE_CLIENT_ID) Optional<String> roleClientId) {
+        return groups.unassignRole(realm, path, role, roleClientId.filter(id -> !id.isBlank()).orElse(null));
     }
 
     @ToolGuardrails(input = ProtectMaster.class)

@@ -328,6 +328,20 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void mappingAnAdminRoleToAGroupDeclinedThenAccepted() {
+        String path = createGroup();
+        String role = createRoleCarrying("manage-users");
+        Map<String, Object> args = Map.of("realm", "acme", "path", path, "role", role);
+
+        declines("assignGroupRole", args, role, path, "acme", "Every member gains it", "manage-users");
+        assertTrue(acme().groups().group(acme().getGroupByPath(path).getId()).roles().realmLevel().listAll().isEmpty());
+
+        accepts("assignGroupRole", args);
+        assertEquals(role, acme().groups().group(acme().getGroupByPath(path).getId()).roles().realmLevel().listAll()
+                .getFirst().getName());
+    }
+
+    @Test
     void joiningAnOrdinaryGroupSendsNoDialog() {
         String path = createGroup();
         String userId = jdoeId();

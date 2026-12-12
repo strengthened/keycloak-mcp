@@ -94,6 +94,25 @@ public class RoleService {
         KeycloakErrors.run(() -> keycloak.realm(realm).roles().deleteRole(name));
     }
 
+    /**
+     * The stored realm role, or the role of client {@code roleClientId}; mapping and composite calls need it in the body,
+     * since a name alone gives a 404 or a 500.
+     */
+    public RoleRepresentation find(String realm, String name, String roleClientId) {
+        RolesResource roles = roleClientId == null ? keycloak.realm(realm).roles()
+                : keycloak.realm(realm).clients().get(clients.find(realm, roleClientId).getId()).roles();
+        return KeycloakErrors.call(() -> roles.list(name, true).stream()
+                .filter(role -> role.getName().equals(name))
+                .findFirst()
+                .orElseThrow(() -> new ToolCallException("Role " + label(name, roleClientId) + " not found in realm "
+                        + realm)));
+    }
+
+    /** "r1", or "read of client api" for a client role. */
+    public static String label(String name, String roleClientId) {
+        return roleClientId == null ? name : name + " of client " + roleClientId;
+    }
+
     private RoleRepresentation realmRole(String realm, String name) {
         return keycloak.realm(realm).roles().get(name).toRepresentation();
     }

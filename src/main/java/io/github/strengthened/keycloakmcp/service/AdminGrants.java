@@ -61,6 +61,11 @@ public class AdminGrants {
         return unlessForbidden(() -> adminRoles(resource, List.of(resource.roles().get(role).toRepresentation())));
     }
 
+    /** The admin roles that granting {@code role}, a realm or client role read back from Keycloak, carries. */
+    public Check ofRole(String realm, RoleRepresentation role) {
+        return unlessForbidden(() -> adminRoles(keycloak.realm(realm), List.of(role)));
+    }
+
     /**
      * The admin roles that joining the group at {@code path} carries: the roles mapped to the group and to every
      * parent group, since members inherit those too.

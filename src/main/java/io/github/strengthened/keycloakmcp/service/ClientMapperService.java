@@ -10,7 +10,6 @@ import jakarta.inject.Singleton;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.ProtocolMappersResource;
 import org.keycloak.admin.client.resource.RoleScopeResource;
-import org.keycloak.admin.client.resource.RolesResource;
 import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.representations.idm.ClientScopeRepresentation;
 import org.keycloak.representations.idm.ProtocolMapperRepresentation;
@@ -39,6 +38,9 @@ public class ClientMapperService {
 
     @Inject
     UserService users;
+
+    @Inject
+    RoleService roles;
 
     public ClientDetail addMapper(String realm, String clientId, String name, String mapperType,
             Map<String, String> config) {
@@ -70,7 +72,7 @@ public class ClientMapperService {
     public ClientDetail addScopeMapping(String realm, String clientId, String role, String roleClientId) {
         ClientRepresentation client = oidcClient(realm, clientId);
         RoleScopeResource scope = scope(realm, client, roleClientId);
-        RoleRepresentation found = role(realm, roleClientId, role);
+        RoleRepresentation found = roles.find(realm, role, roleClientId);
         KeycloakErrors.run(() -> scope.add(List.of(found)));
         return clients.get(realm, clientId);
     }
@@ -97,17 +99,6 @@ public class ClientMapperService {
         var mappings = keycloak.realm(realm).clients().get(client.getId()).getScopeMappings();
         return roleClientId == null ? mappings.realmLevel()
                 : mappings.clientLevel(clients.find(realm, roleClientId).getId());
-    }
-
-    /** Keycloak needs the stored role in the body; a name alone gives a 500. */
-    private RoleRepresentation role(String realm, String roleClientId, String name) {
-        RolesResource roles = roleClientId == null ? keycloak.realm(realm).roles()
-                : keycloak.realm(realm).clients().get(clients.find(realm, roleClientId).getId()).roles();
-        return KeycloakErrors.call(() -> roles.list(name, true).stream()
-                .filter(role -> role.getName().equals(name))
-                .findFirst()
-                .orElseThrow(() -> new ToolCallException("Role " + name + ofClient(roleClientId)
-                        + " not found in realm " + realm)));
     }
 
     private static String ofClient(String roleClientId) {

@@ -177,9 +177,61 @@ class GroupsRolesToolsTest {
                 ok(group -> assertEquals("/a/b", group.get("path").asText())));
     }
 
+    // Group roles
+
+    List<String> groupRealmRoles(String path) {
+        return kc().groups().group(byPath(path).getId()).roles().realmLevel().listAll().stream()
+                .map(RoleRepresentation::getName).sorted().toList();
+    }
+
+    @Test
+    void mapsRealmAndClientRolesToAGroup() {
+        call("assignGroupRole", args("path", "/a", "role", "r1"),
+                ok(group -> assertEquals("r1", group.at("/realmRoles/0").asText())));
+        call("assignGroupRole", args("path", "/a", "role", "read", "roleClientId", "api"),
+                ok(group -> assertEquals("read", group.at("/clientRoles/api/0").asText())));
+        call("assignGroupRole", args("path", "/a", "role", "r1"), ok(group -> {
+        }));
+        assertEquals(List.of("r1"), groupRealmRoles("/a"));
+    }
+
+    @Test
+    void mappingAnUnknownRoleFails() {
+        call("assignGroupRole", args("path", "/a", "role", "nope"), error("Role nope not found in realm " + realm));
+        call("assignGroupRole", args("path", "/a", "role", "nope", "roleClientId", "api"),
+                error("Role nope of client api not found in realm " + realm));
+        assertEquals(List.of(), groupRealmRoles("/a"));
+    }
+
+    @Test
+    void mappingAnAdminRoleNeedsConfirm() {
+        call("assignGroupRole", args("path", "/a", "role", "manage-users", "roleClientId", "realm-management"),
+                error("manage-users", "confirm=true"));
+        kc().roles().get("r3").addComposites(List.of(adminRole("view-users")));
+        call("assignGroupRole", args("path", "/a", "role", "r3"), error("view-users", "confirm=true"));
+        assertEquals(List.of(), groupRealmRoles("/a"));
+
+        call("assignGroupRole", args("path", "/a", "role", "r3", "confirm", true),
+                ok(group -> assertEquals("r3", group.at("/realmRoles/0").asText())));
+    }
+
+    @Test
+    void unmapsARoleAndRefusesAnUnmappedOne() {
+        call("assignGroupRole", args("path", "/a", "role", "r1"), ok(group -> {
+        }));
+        call("unassignGroupRole", args("path", "/a", "role", "r1"),
+                ok(group -> assertEquals(0, group.get("realmRoles").size())));
+        call("unassignGroupRole", args("path", "/a", "role", "r2"),
+                error("Role r2 is not mapped to group /a in realm " + realm + ". Nothing was changed."));
+        call("unassignGroupRole", args("path", "/a", "role", "read", "roleClientId", "api"),
+                error("Role read of client api is not mapped to group /a"));
+    }
+
     @Test
     void groupWritesRefuseTheMasterRealm() {
         call("updateGroup", Map.of("realm", "master", "path", "/a", "name", "x"), error("master"));
         call("moveGroup", Map.of("realm", "master", "path", "/a"), error("master"));
+        call("assignGroupRole", Map.of("realm", "master", "path", "/a", "role", "r1"), error("master"));
+        call("unassignGroupRole", Map.of("realm", "master", "path", "/a", "role", "r1"), error("master"));
     }
 }
