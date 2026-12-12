@@ -344,6 +344,13 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void clearAllLockoutsDialogNamesTheRealm() {
+        String realm = createRealm();
+
+        declines("clearAllLockouts", Map.of("realm", realm), realm, "every user", "try again at once");
+    }
+
+    @Test
     void deleteGroupDeclinedThenAccepted() {
         GroupRepresentation group = new GroupRepresentation();
         group.setName(tmp());

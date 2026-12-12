@@ -164,7 +164,10 @@ class ToolAnnotationsTest {
             // UserHelpdeskTools
             entry("listUserCredentials", READ),
             entry("deleteUserCredential", CHANGE),
-            entry("sendActionsEmail", SEND));
+            entry("sendActionsEmail", SEND),
+            entry("getUserLockout", READ),
+            entry("clearUserLockout", CHANGE),
+            entry("clearAllLockouts", CHANGE));
 
     @Test
     void everyToolHasATitleAndItsHints() {
