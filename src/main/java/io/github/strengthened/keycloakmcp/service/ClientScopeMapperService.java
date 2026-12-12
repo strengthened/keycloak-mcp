@@ -55,11 +55,7 @@ public class ClientScopeMapperService {
         ProtocolMapperTypeRepresentation type = oidcType(mapperType);
         checkConfig(type, config.keySet());
         checkRequired(type, config.keySet());
-        ProtocolMapperRepresentation mapper = new ProtocolMapperRepresentation();
-        mapper.setName(name);
-        mapper.setProtocol(OIDC);
-        mapper.setProtocolMapper(mapperType);
-        mapper.setConfig(new HashMap<>(config));
+        ProtocolMapperRepresentation mapper = newMapper(name, mapperType, config);
         KeycloakErrors.createdId(
                 () -> keycloak.realm(realm).clientScopes().get(scopeId).getProtocolMappers().createMapper(mapper));
         return scopes.get(realm, scope);
@@ -70,9 +66,7 @@ public class ClientScopeMapperService {
         ClientScopeRepresentation found = scopes.oidcScope(realm, scope);
         ProtocolMapperRepresentation mapper = find(realm, found, name);
         checkConfig(oidcType(mapper.getProtocolMapper()), config.keySet());
-        Map<String, String> merged = mapper.getConfig() == null ? new HashMap<>() : new HashMap<>(mapper.getConfig());
-        merged.putAll(config);
-        mapper.setConfig(merged);
+        merge(mapper, config);
         KeycloakErrors.run(() -> keycloak.realm(realm).clientScopes().get(found.getId()).getProtocolMappers()
                 .update(mapper.getId(), mapper));
         return scopes.get(realm, scope);
@@ -83,6 +77,22 @@ public class ClientScopeMapperService {
         String id = find(realm, found, name).getId();
         KeycloakErrors.run(() -> keycloak.realm(realm).clientScopes().get(found.getId()).getProtocolMappers()
                 .delete(id));
+    }
+
+    static ProtocolMapperRepresentation newMapper(String name, String mapperType, Map<String, String> config) {
+        ProtocolMapperRepresentation mapper = new ProtocolMapperRepresentation();
+        mapper.setName(name);
+        mapper.setProtocol(OIDC);
+        mapper.setProtocolMapper(mapperType);
+        mapper.setConfig(new HashMap<>(config));
+        return mapper;
+    }
+
+    /** Keycloak replaces a mapper's whole config on update, so the supplied keys go into the stored ones. */
+    static void merge(ProtocolMapperRepresentation mapper, Map<String, String> config) {
+        Map<String, String> merged = mapper.getConfig() == null ? new HashMap<>() : new HashMap<>(mapper.getConfig());
+        merged.putAll(config);
+        mapper.setConfig(merged);
     }
 
     private static ProtocolMapperRepresentation find(String realm, ClientScopeRepresentation scope, String name) {
@@ -99,7 +109,7 @@ public class ClientScopeMapperService {
         MapperConfig.check(type.getId(), type.getProperties(), keys);
     }
 
-    private ProtocolMapperTypeRepresentation oidcType(String id) {
+    ProtocolMapperTypeRepresentation oidcType(String id) {
         return oidcTypes().stream()
                 .filter(type -> type.getId().equals(id))
                 .findFirst()

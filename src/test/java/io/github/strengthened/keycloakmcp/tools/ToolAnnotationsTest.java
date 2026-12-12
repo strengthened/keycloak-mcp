@@ -64,6 +64,10 @@ class ToolAnnotationsTest {
             entry("addClientScopeMapper", CREATE),
             entry("updateClientScopeMapper", CHANGE),
             entry("deleteClientScopeMapper", CHANGE),
+            // ClientMapperTools
+            entry("addClientMapper", CREATE),
+            entry("updateClientMapper", CHANGE),
+            entry("deleteClientMapper", CHANGE),
             // ClientScopeTools
             entry("listClientScopes", READ),
             entry("getClientScope", READ),
