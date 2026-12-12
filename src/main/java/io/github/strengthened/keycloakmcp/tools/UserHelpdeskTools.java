@@ -1,10 +1,13 @@
 package io.github.strengthened.keycloakmcp.tools;
 
 import java.util.List;
+import java.util.Optional;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
@@ -53,6 +56,20 @@ public class UserHelpdeskTools {
         helpdesk.deleteCredential(realm, userId, credentialId);
         return "Deleted the " + credential.type() + " credential " + credentialId + " of user " + username
                 + " in realm " + realm;
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Send actions email", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true), description = "Email a user a link to carry out required actions, such as UPDATE_PASSWORD, CONFIGURE_TOTP or VERIFY_EMAIL (a verification email). Each action must be enabled in the realm (listRequiredActions). The realm needs working SMTP settings. Each call sends a new email. Refused for the master realm.")
+    String sendActionsEmail(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
+            @ToolArg(description = "Required action aliases, e.g. [\"UPDATE_PASSWORD\"]") @NotEmpty List<@NotBlank String> actions,
+            @ToolArg(description = "How long the link stays valid, in seconds; default: the realm's lifespan for admin-sent actions (12 hours unless changed)") Optional<@Min(1) Integer> lifespanSeconds,
+            @ToolArg(description = "clientId of the client to return to after the actions; needed with redirectUri") Optional<String> clientId,
+            @ToolArg(description = "Where to send the user afterwards; must be a redirect URI the client allows") Optional<String> redirectUri) {
+        return helpdesk.sendActionsEmail(realm, userId, expectedUsername, actions, lifespanSeconds.orElse(null),
+                clientId.orElse(null), redirectUri.orElse(null));
     }
 
     static String deleteQuestion(String realm, String userId, String username, UserCredential credential) {
