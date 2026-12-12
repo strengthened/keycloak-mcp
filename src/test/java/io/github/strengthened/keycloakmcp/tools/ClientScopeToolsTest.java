@@ -272,7 +272,7 @@ class ClientScopeToolsTest {
                 .thenAssertResults();
 
         client.when()
-                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "name", name, "type",
+                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope", name, "type",
                         "optional"), response -> {
                             assertFalse(response.isError(), text(response));
                             JsonNode scopes = readTree(text(response));
@@ -284,7 +284,7 @@ class ClientScopeToolsTest {
         assertFalse(List.of(tokenScopeClaim(clientId, null).split(" ")).contains(name));
 
         client.when()
-                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "name", name, "type",
+                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope", name, "type",
                         "default"), response -> {
                             assertFalse(response.isError(), text(response));
                             JsonNode scopes = readTree(text(response));
@@ -296,7 +296,7 @@ class ClientScopeToolsTest {
 
         for (int i = 0; i < 2; i++) {
             client.when()
-                    .toolsCall("removeClientScopeFromClient", Map.of("realm", "acme", "clientId", clientId, "name",
+                    .toolsCall("removeClientScopeFromClient", Map.of("realm", "acme", "clientId", clientId, "scope",
                             name), response -> {
                                 assertFalse(response.isError(), text(response));
                                 JsonNode scopes = readTree(text(response));
@@ -327,35 +327,45 @@ class ClientScopeToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("addClientScopeToClient", Map.of("realm", "master", "clientId", "admin-cli", "name", "phone",
+                .toolsCall("addClientScopeToClient", Map.of("realm", "master", "clientId", "admin-cli", "scope", "phone",
                         "type", "optional"), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("refused for the master realm"), text(response));
                         })
-                .toolsCall("removeClientScopeFromClient", Map.of("realm", "master", "clientId", "admin-cli", "name",
+                .toolsCall("removeClientScopeFromClient", Map.of("realm", "master", "clientId", "admin-cli", "scope",
                         "roles"), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("refused for the master realm"), text(response));
                         })
-                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "name",
+                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope",
                         saml.getName(), "type", "optional"), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("uses protocol saml"), text(response));
                         })
-                .toolsCall("removeClientScopeFromClient", Map.of("realm", "acme", "clientId", clientId, "name",
+                .toolsCall("removeClientScopeFromClient", Map.of("realm", "acme", "clientId", clientId, "scope",
                         saml.getName()), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("uses protocol saml"), text(response));
                         })
-                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "name", "phone",
+                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope", "phone",
                         "type", "sometimes"), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("default or optional"), text(response));
                         })
-                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", "nope", "name", "phone",
+                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", "nope", "scope", "phone",
                         "type", "optional"), response -> {
                             assertTrue(response.isError());
                             assertEquals("Client nope not found in realm acme", text(response));
+                        })
+                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "name", "phone",
+                        "type", "optional"), response -> {
+                            assertTrue(response.isError(), "the old argument name is gone: " + text(response));
+                            assertTrue(text(response).contains("scope"), text(response));
+                        })
+                .toolsCall("removeClientScopeFromClient", Map.of("realm", "acme", "clientId", clientId, "name",
+                        "phone"), response -> {
+                            assertTrue(response.isError(), "the old argument name is gone: " + text(response));
+                            assertTrue(text(response).contains("scope"), text(response));
                         })
                 .thenAssertResults();
 
@@ -480,14 +490,14 @@ class ClientScopeToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "name", name, "role", "viewer"), response -> {
+                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "scope", name, "role", "viewer"), response -> {
                     assertFalse(response.isError(), text(response));
                     assertEquals("viewer", readTree(text(response)).at("/realmRoles/0").asText(), text(response));
                 })
                 .thenAssertResults();
         client.when()
-                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "name", name, "role", "invoice-reader",
-                        "clientId", clientId), response -> {
+                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "scope", name, "role", "invoice-reader",
+                        "roleClientId", clientId), response -> {
                             assertFalse(response.isError(), text(response));
                         })
                 .thenAssertResults();
@@ -501,14 +511,14 @@ class ClientScopeToolsTest {
                 })
                 .thenAssertResults();
         client.when()
-                .toolsCall("removeClientScopeRole", Map.of("realm", "acme", "name", name, "role", "viewer"),
+                .toolsCall("removeClientScopeRole", Map.of("realm", "acme", "scope", name, "role", "viewer"),
                         response -> {
                             assertFalse(response.isError(), text(response));
                         })
                 .thenAssertResults();
         client.when()
-                .toolsCall("removeClientScopeRole", Map.of("realm", "acme", "name", name, "role", "invoice-reader",
-                        "clientId", clientId), response -> {
+                .toolsCall("removeClientScopeRole", Map.of("realm", "acme", "scope", name, "role", "invoice-reader",
+                        "roleClientId", clientId), response -> {
                             assertFalse(response.isError(), text(response));
                             JsonNode scope = readTree(text(response));
                             assertEquals(0, scope.get("realmRoles").size(), text(response));
@@ -533,37 +543,46 @@ class ClientScopeToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "name", name, "role", "nope"), response -> {
+                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "scope", name, "role", "nope"), response -> {
                     assertTrue(response.isError());
                     assertEquals("Role nope not found in realm acme", text(response));
                 })
-                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "name", name, "role", "nope", "clientId",
+                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "scope", name, "role", "nope", "roleClientId",
                         "reports-service"), response -> {
                             assertTrue(response.isError());
                             assertEquals("Role nope not found in client reports-service of realm acme",
                                     text(response));
                         })
-                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "name", name, "role", "viewer", "clientId",
+                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "scope", name, "role", "viewer", "roleClientId",
                         "nope"), response -> {
                             assertTrue(response.isError());
                             assertEquals("Client nope not found in realm acme", text(response));
                         })
-                .toolsCall("addClientScopeRole", Map.of("realm", "master", "name", "roles", "role", "admin"),
+                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "name", name, "role", "viewer"), response -> {
+                    assertTrue(response.isError(), "the old argument name is gone: " + text(response));
+                    assertTrue(text(response).contains("scope"), text(response));
+                })
+                .toolsCall("removeClientScopeRole", Map.of("realm", "acme", "name", name, "role", "viewer"),
+                        response -> {
+                            assertTrue(response.isError(), "the old argument name is gone: " + text(response));
+                            assertTrue(text(response).contains("scope"), text(response));
+                        })
+                .toolsCall("addClientScopeRole", Map.of("realm", "master", "scope", "roles", "role", "admin"),
                         response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("refused for the master realm"), text(response));
                         })
-                .toolsCall("removeClientScopeRole", Map.of("realm", "master", "name", "roles", "role", "admin"),
+                .toolsCall("removeClientScopeRole", Map.of("realm", "master", "scope", "roles", "role", "admin"),
                         response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("refused for the master realm"), text(response));
                         })
-                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "name", saml.getName(), "role", "viewer"),
+                .toolsCall("addClientScopeRole", Map.of("realm", "acme", "scope", saml.getName(), "role", "viewer"),
                         response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("uses protocol saml"), text(response));
                         })
-                .toolsCall("removeClientScopeRole", Map.of("realm", "acme", "name", saml.getName(), "role",
+                .toolsCall("removeClientScopeRole", Map.of("realm", "acme", "scope", saml.getName(), "role",
                         "viewer"), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("uses protocol saml"), text(response));

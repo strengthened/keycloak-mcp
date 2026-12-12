@@ -138,7 +138,8 @@ clients.
 
 ## Client scopes
 
-Scopes are addressed by name. The list and get tools show SAML scopes too; the write tools change OpenID Connect
+Scopes are addressed by name: `name` in the tools about the scope itself, `scope` in the tools about its mappers
+and roles and about the clients that use it. The list and get tools show SAML scopes too; the write tools change OpenID Connect
 scopes only and refuse a SAML scope. `deleteClientScope` refuses the scopes Keycloak creates in every realm, such as
 `roles` and `profile`, because deleting one changes every token in the realm. Those scopes can still be updated and
 assigned.

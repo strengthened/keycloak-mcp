@@ -92,9 +92,9 @@ public class ClientScopeTools {
     ClientClientScopes addClientScopeToClient(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId,
-            @ToolArg(description = "Client scope name") @NotBlank String name,
+            @ToolArg(description = "Client scope name") @NotBlank String scope,
             @ToolArg(description = "default or optional") @Pattern(regexp = "default|optional", message = "must be default or optional") String type) {
-        return scopes.addToClient(realm, clientId, name, type);
+        return scopes.addToClient(realm, clientId, scope, type);
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
@@ -102,8 +102,8 @@ public class ClientScopeTools {
     ClientClientScopes removeClientScopeFromClient(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId,
-            @ToolArg(description = "Client scope name") @NotBlank String name) {
-        return scopes.removeFromClient(realm, clientId, name);
+            @ToolArg(description = "Client scope name") @NotBlank String scope) {
+        return scopes.removeFromClient(realm, clientId, scope);
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
@@ -122,23 +122,23 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Add role to client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Map a role to an OpenID Connect client scope: a realm role, or a client role when clientId is given. A client that uses the scope can then carry that role in its tokens. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Add role to client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Map a role to an OpenID Connect client scope: a realm role, or a client role when roleClientId is given. A client that uses the scope can then carry that role in its tokens. Refused for the master realm and for SAML scopes.")
     ClientScopeDetail addClientScopeRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
-            @ToolArg(description = "Client scope name") @NotBlank String name,
+            @ToolArg(description = "Client scope name") @NotBlank String scope,
             @ToolArg(description = "Role name") @NotBlank String role,
-            @ToolArg(description = "Client id that owns the role, for a client role; omit for a realm role") Optional<String> clientId) {
-        return scopes.addRole(realm, name, role, clientId.orElse(null));
+            @ToolArg(description = "Client id that owns the role, for a client role; omit for a realm role") Optional<String> roleClientId) {
+        return scopes.addRole(realm, scope, role, roleClientId.orElse(null));
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Remove role from client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a role mapping from an OpenID Connect client scope: a realm role, or a client role when clientId is given. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Remove role from client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a role mapping from an OpenID Connect client scope: a realm role, or a client role when roleClientId is given. Refused for the master realm and for SAML scopes.")
     ClientScopeDetail removeClientScopeRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
-            @ToolArg(description = "Client scope name") @NotBlank String name,
+            @ToolArg(description = "Client scope name") @NotBlank String scope,
             @ToolArg(description = "Role name") @NotBlank String role,
-            @ToolArg(description = "Client id that owns the role, for a client role; omit for a realm role") Optional<String> clientId) {
-        return scopes.removeRole(realm, name, role, clientId.orElse(null));
+            @ToolArg(description = "Client id that owns the role, for a client role; omit for a realm role") Optional<String> roleClientId) {
+        return scopes.removeRole(realm, scope, role, roleClientId.orElse(null));
     }
 
     private static ClientScopeInput input(Optional<String> description, Optional<Boolean> includeInTokenScope,
