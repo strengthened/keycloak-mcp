@@ -1,0 +1,66 @@
+package io.github.strengthened.keycloakmcp.tools;
+
+import java.util.List;
+
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.validation.constraints.NotBlank;
+
+import io.github.strengthened.keycloakmcp.guard.Confirmation;
+import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
+import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
+import io.github.strengthened.keycloakmcp.model.UserCredential;
+import io.github.strengthened.keycloakmcp.service.UserHelpdeskService;
+import io.github.strengthened.keycloakmcp.service.UserService;
+import io.quarkiverse.mcp.server.Elicitation;
+import io.quarkiverse.mcp.server.Tool;
+import io.quarkiverse.mcp.server.ToolArg;
+import io.quarkiverse.mcp.server.ToolGuardrails;
+
+@Singleton
+public class UserHelpdeskTools {
+
+    @Inject
+    UserHelpdeskService helpdesk;
+
+    @Inject
+    UserService users;
+
+    @Inject
+    Confirmation confirmation;
+
+    @Tool(title = "List user credentials", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List a user's credentials (password, OTP devices, passkeys and so on) with id, type, the label the user gave it and creation time, in the order Keycloak tries them. Never returns credential data.")
+    List<UserCredential> listUserCredentials(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId) {
+        return helpdesk.credentials(realm, userId);
+    }
+
+    @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
+    @Tool(title = "Delete user credential", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete one of a user's credentials, such as a lost OTP device; listUserCredentials shows the ids. The user must set it up again, and without a password cannot log in with one. "
+            + Confirmation.ASKS + " Refused for the master realm.")
+    String deleteUserCredential(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
+            @ToolArg(description = "Credential id, as listed by listUserCredentials") @NotBlank String credentialId,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        String username = users.expect(realm, userId, expectedUsername);
+        UserCredential credential = helpdesk.credential(realm, userId, username, credentialId);
+        confirmation.require("deleteUserCredential", elicitation, confirm, deleteQuestion(realm, userId, username,
+                credential));
+        helpdesk.deleteCredential(realm, userId, credentialId);
+        return "Deleted the " + credential.type() + " credential " + credentialId + " of user " + username
+                + " in realm " + realm;
+    }
+
+    static String deleteQuestion(String realm, String userId, String username, UserCredential credential) {
+        String label = credential.userLabel() == null ? "" : " \"" + credential.userLabel() + "\"";
+        String effect = "password".equals(credential.type())
+                ? "Until a new password is set, the user cannot log in with a password."
+                : "The user must set it up again.";
+        return "Delete the " + credential.type() + " credential" + label + " (" + credential.id() + ") of "
+                + UserService.label(username, userId) + " in realm " + realm + "? " + effect;
+    }
+}

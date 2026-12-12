@@ -158,7 +158,10 @@ class ToolAnnotationsTest {
             entry("createUser", CREATE),
             entry("updateUser", CHANGE),
             entry("resetPassword", STEP),
-            entry("deleteUser", CHANGE));
+            entry("deleteUser", CHANGE),
+            // UserHelpdeskTools
+            entry("listUserCredentials", READ),
+            entry("deleteUserCredential", CHANGE));
 
     @Test
     void everyToolHasATitleAndItsHints() {
