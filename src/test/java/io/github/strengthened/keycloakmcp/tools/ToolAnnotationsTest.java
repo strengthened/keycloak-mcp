@@ -70,6 +70,7 @@ class ToolAnnotationsTest {
             entry("deleteClientMapper", CHANGE),
             entry("addScopeMapping", ADD),
             entry("removeScopeMapping", CHANGE),
+            entry("getExampleToken", READ),
             // ClientScopeTools
             entry("listClientScopes", READ),
             entry("getClientScope", READ),

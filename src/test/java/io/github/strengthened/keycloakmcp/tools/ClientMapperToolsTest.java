@@ -18,10 +18,12 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.keycloak.admin.client.CreatedResponseUtil;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.ClientResource;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.representations.idm.ClientRepresentation;
+import org.keycloak.representations.idm.ClientScopeRepresentation;
 import org.keycloak.representations.idm.ProtocolMapperRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
@@ -290,5 +292,75 @@ class ClientMapperToolsTest {
         Map<String, Object> master = args("clientId", "admin-cli", "role", "admin");
         master.put("realm", "master");
         call("addScopeMapping", master, error("master"));
+    }
+
+    // Example tokens
+
+    void mapApiRead() {
+        String api = kc().clients().findByClientId("api").getFirst().getId();
+        client("app").getScopeMappings().clientLevel(api)
+                .add(List.of(kc().clients().get(api).roles().get("read").toRepresentation()));
+    }
+
+    void addOptionalScope(String name) {
+        ClientScopeRepresentation scope = new ClientScopeRepresentation();
+        scope.setName(name);
+        scope.setProtocol("openid-connect");
+        scope.setAttributes(Map.of("include.in.token.scope", "true"));
+        String id;
+        try (var response = kc().clientScopes().create(scope)) {
+            id = CreatedResponseUtil.getCreatedId(response);
+        }
+        client("app").addOptionalClientScope(id);
+    }
+
+    @Test
+    void exampleAccessTokenShowsTheMappedRolesAndClaims() {
+        addTenant("app");
+        mapApiRead();
+
+        call("getExampleToken", args("clientId", "app", "userId", alice), ok(token -> {
+            assertEquals("Bearer", token.path("typ").asText());
+            assertEquals("[\"read\"]", token.path("resource_access").path("api").path("roles").toString());
+            assertFalse(token.has("realm_access"), token.toString());
+            assertEquals("acme", token.path("tenant").asText());
+            assertEquals("alice", token.path("preferred_username").asText());
+        }));
+    }
+
+    @Test
+    void exampleIdTokenAndUserinfo() {
+        addTenant("app");
+
+        call("getExampleToken", args("clientId", "app", "userId", alice, "kind", "ID"), ok(token -> {
+            assertEquals("ID", token.path("typ").asText());
+            assertEquals("acme", token.path("tenant").asText());
+        }));
+        call("getExampleToken", args("clientId", "app", "userId", alice, "kind", "USERINFO"), ok(token -> {
+            assertEquals(alice, token.path("sub").asText());
+            assertEquals("acme", token.path("tenant").asText());
+            assertFalse(token.has("typ"), token.toString());
+        }));
+    }
+
+    @Test
+    void scopeAddsAnOptionalClientScope() {
+        addOptionalScope("extra");
+
+        call("getExampleToken", args("clientId", "app", "userId", alice, "scope", List.of("openid", "extra")),
+                ok(token -> assertTrue(List.of(token.path("scope").asText().split(" ")).contains("extra"),
+                        token.toString())));
+        call("getExampleToken", args("clientId", "app", "userId", alice), ok(token -> assertFalse(
+                List.of(token.path("scope").asText().split(" ")).contains("extra"), token.toString())));
+    }
+
+    @Test
+    void exampleTokenRefusesAnUnknownScopeUserOrSamlClient() {
+        addOptionalScope("extra");
+
+        call("getExampleToken", args("clientId", "app", "userId", alice, "scope", List.of("nope")),
+                error("nope", "not a client scope of client app", "extra"));
+        call("getExampleToken", args("clientId", "app", "userId", UUID.randomUUID().toString()), error("404"));
+        call("getExampleToken", args("clientId", "saml-app", "userId", alice), error("Client saml-app is a saml client"));
     }
 }
