@@ -690,6 +690,22 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void defaultGroupDeclinedThenAccepted() {
+        String realm = createRealm();
+        GroupRepresentation group = new GroupRepresentation();
+        group.setName("staff");
+        keycloak.realm(realm).groups().add(group).close();
+        Map<String, Object> args = Map.of("realm", realm, "path", "/staff");
+
+        declines("addDefaultGroup", args, "Make group /staff a default group of realm " + realm
+                + ": users created from now on join it. Realm-level change.");
+        assertTrue(keycloak.realm(realm).getDefaultGroups().isEmpty());
+
+        accepts("addDefaultGroup", args);
+        assertEquals("/staff", keycloak.realm(realm).getDefaultGroups().getFirst().getPath());
+    }
+
+    @Test
     void turningEventsOffDeclinedThenAccepted() {
         RealmEventsConfigRepresentation before = acme().getRealmEventsConfig();
         try {
