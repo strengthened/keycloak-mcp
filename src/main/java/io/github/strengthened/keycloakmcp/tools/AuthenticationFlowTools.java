@@ -21,6 +21,7 @@ import io.github.strengthened.keycloakmcp.model.MoveDirection;
 import io.github.strengthened.keycloakmcp.model.RealmFlowSlot;
 import io.github.strengthened.keycloakmcp.model.Requirement;
 import io.github.strengthened.keycloakmcp.model.SubFlowType;
+import io.github.strengthened.keycloakmcp.service.AuthenticationFlowBindingService;
 import io.github.strengthened.keycloakmcp.service.AuthenticationFlowService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
@@ -35,6 +36,9 @@ public class AuthenticationFlowTools {
 
     @Inject
     AuthenticationFlowService flows;
+
+    @Inject
+    AuthenticationFlowBindingService bindings;
 
     @Tool(title = "List authentication flows", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the top-level authentication flows of a realm: alias, description, type (basic-flow or client-flow), whether it is built in, and what uses it (usedBy): realm bindings such as 'realm: BROWSER', client overrides such as 'client kiosk: BROWSER', identity providers such as 'identity provider corp: FIRST_BROKER_LOGIN'. A flow with an empty usedBy affects no sign-in.")
     List<AuthenticationFlowSummary> listAuthenticationFlows(
@@ -187,7 +191,7 @@ public class AuthenticationFlowTools {
             @ToolArg(description = "Alias of a top-level flow") @NotBlank String flowAlias,
             @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
             Elicitation elicitation) {
-        String previous = flows.bind(realm, slot, flowAlias,
+        String previous = bindings.bind(realm, slot, flowAlias,
                 () -> confirmation.require("bindRealmFlow", elicitation, confirm,
                         "Bind authentication flow " + flowAlias + " to " + slot + " in realm " + realm
                                 + "? Every such sign-in in the realm runs it at once."));
@@ -210,7 +214,7 @@ public class AuthenticationFlowTools {
                         + alias + "? The client's sign-ins run it at once.")
                 .orElse("Clear the " + binding + " flow override of client " + clientId + " in realm " + realm
                         + "? The client then uses the realm's flow.");
-        flows.override(realm, clientId, binding, flowAlias.orElse(null),
+        bindings.override(realm, clientId, binding, flowAlias.orElse(null),
                 () -> confirmation.require("setClientFlowOverride", elicitation, confirm, question));
         return flowAlias
                 .map(alias -> "Set the " + binding + " flow of client " + clientId + " in realm " + realm + " to "
