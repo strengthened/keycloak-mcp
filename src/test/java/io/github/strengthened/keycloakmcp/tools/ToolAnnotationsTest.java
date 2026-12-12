@@ -164,7 +164,7 @@ class ToolAnnotationsTest {
             // RoleTools
             entry("listRealmRoles", READ),
             entry("listClientRoles", READ),
-            entry("getRealmRole", READ),
+            entry("getRole", READ),
             entry("createRealmRole", CREATE),
             entry("assignRealmRole", ADD),
             entry("unassignRealmRole", CHANGE),

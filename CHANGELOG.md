@@ -50,6 +50,7 @@ All notable changes to keycloak-mcp are listed here. The format follows
   tools do: `addClientScopeToClient`, `removeClientScopeFromClient`, `addClientScopeRole` and
   `removeClientScopeRole` take `scope` instead of `name`, and `addClientScopeRole` and `removeClientScopeRole` take
   `roleClientId` instead of `clientId` for a client role, as `addScopeMapping` and `assignGroupRole` do.
+- **Breaking:** `getRealmRole` is now `getRole`, since it returns client roles too; its arguments are unchanged.
 - Quarkus 3.40.2 (was 3.40.1.2) and quarkus-mcp-server 2.1.1 (was 2.1.0).
 
 ## [0.6.0] - 2026-12-08

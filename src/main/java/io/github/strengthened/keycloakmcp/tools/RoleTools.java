@@ -51,10 +51,10 @@ public class RoleTools {
         return roles.listClientRoles(realm, clientId);
     }
 
-    @Tool(title = "Get realm role", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a realm role, or a client role when clientId is given: the roles it contains if composite"
+    @Tool(title = "Get role", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a realm role, or a client role when clientId is given: the roles it contains if composite"
             + " (client roles with their clientId), and the users and groups that hold it directly, at most `max` of each"
             + " starting at `first`. Holders through groups or composite roles are not listed.")
-    RoleDetail getRealmRole(
+    RoleDetail getRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Role name") @NotBlank String name,
             @ToolArg(description = "Client id as shown in the admin console, for a client role; omit for a realm role") Optional<String> clientId,

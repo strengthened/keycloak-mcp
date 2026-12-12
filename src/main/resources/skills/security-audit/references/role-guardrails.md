@@ -27,9 +27,9 @@ Each check carries the kcwarden monitor name.
 - **Read:** each client's fullScopeAllowed, scopeMappings and
   protocolMappers with `getClient`, and the roles of its default and
   optional scopes with `getClientClientScopes` and `getClientScope`. Expand
-  composite roles with `getRealmRole`. With full scope allowed, the client
+  composite roles with `getRole`. With full scope allowed, the client
   can carry every role its users hold: find the role's holders with
-  `getRealmRole` (users and groups).
+  `getRole` (users and groups).
 - **Allowlist entry:** a role (realm role, or client role with its
   clientId) and the clients allowed to receive it in their tokens.
 - **Finding when:** a client outside the list can carry the role, directly
@@ -59,7 +59,7 @@ Each check carries the kcwarden monitor name.
 - **Why it matters:** every member of the group gets the role, including
   members added later.
   A group that holds a composite role gets the roles it contains; read
-  them with `getRealmRole`.
+  them with `getRole`.
 
 ## ProtocolMapperWithConfig
 
@@ -88,8 +88,8 @@ Each check carries the kcwarden monitor name.
 ## RoleWithSensitiveAssociatedRole
 
 - **Read:** the composite realm roles from `listRealmRoles`, and each
-  composite's roles with `getRealmRole` (composites; client roles carry
-  their clientId). Follow nested composites with `getRealmRole` again, and
+  composite's roles with `getRole` (composites; client roles carry
+  their clientId). Follow nested composites with `getRole` again, and
   client composites with its clientId.
 - **Allowlist entry:** a role and the composite roles allowed to contain it.
 - **Finding when:** a composite role outside the list contains the role,
@@ -113,7 +113,7 @@ Each check carries the kcwarden monitor name.
   realm and client roles, its effective realm roles (through groups and
   composites) and its groups. For a client role, also check the client
   roles of its groups with `getGroup`, and expand composites with
-  `getRealmRole`.
+  `getRole`.
 - **Allowlist entry:** a role and the service accounts allowed to hold it.
 - **Finding when:** a service account outside the list holds the role,
   directly, through a group, or through a composite role.
