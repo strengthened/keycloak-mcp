@@ -6,7 +6,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import io.github.strengthened.keycloakmcp.tools.ToolAudit;
+import io.github.strengthened.keycloakmcp.audit.Outcome;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.ElicitationRequest;
 import io.quarkiverse.mcp.server.ElicitationRequest.BooleanSchema;
@@ -119,7 +119,7 @@ public class Confirmation {
 
     /** A refusal the audit records as declined: the user or the client said no. */
     private static ToolCallException declined(String reason) {
-        ToolAudit.declined();
+        Outcome.DECLINED.mark();
         return refused(reason);
     }
 }

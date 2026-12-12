@@ -14,6 +14,7 @@ import jakarta.inject.Singleton;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
+import io.github.strengthened.keycloakmcp.audit.Outcome;
 import io.quarkiverse.mcp.server.GlobalGuardrail;
 import io.quarkiverse.mcp.server.ToolCallException;
 import io.quarkiverse.mcp.server.ToolInputGuardrail;
@@ -82,7 +83,7 @@ public class ToolRateLimit implements ToolInputGuardrail {
                 : identity.getPrincipal().getName();
         long wait = acquire(key);
         if (wait > 0) {
-            ToolAudit.limited();
+            Outcome.LIMITED.mark();
             throw new ToolCallException("Too many tool calls: the limit is " + calls + " per "
                     + TimeUnit.NANOSECONDS.toSeconds(period) + " s for each user. Retry in " + wait
                     + " s. Nothing was changed.");
