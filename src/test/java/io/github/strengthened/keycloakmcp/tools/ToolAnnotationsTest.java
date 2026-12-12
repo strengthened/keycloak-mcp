@@ -112,6 +112,8 @@ class ToolAnnotationsTest {
             entry("deleteGroup", CHANGE),
             entry("updateGroup", CHANGE),
             entry("moveGroup", CHANGE),
+            entry("assignGroupRole", ADD),
+            entry("unassignGroupRole", CHANGE),
             // IdentityProviderMapperTools
             entry("listIdentityProviderMapperTypes", READ),
             entry("addIdentityProviderMapper", CREATE),

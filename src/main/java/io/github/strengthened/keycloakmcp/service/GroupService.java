@@ -12,7 +12,9 @@ import jakarta.inject.Singleton;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.GroupResource;
 import org.keycloak.admin.client.resource.GroupsResource;
+import org.keycloak.admin.client.resource.RoleScopeResource;
 import org.keycloak.representations.idm.GroupRepresentation;
+import org.keycloak.representations.idm.RoleRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.GroupDetail;
 import io.github.strengthened.keycloakmcp.model.GroupSummary;
@@ -27,6 +29,9 @@ public class GroupService {
     @Inject
     @Caller
     Keycloak keycloak;
+
+    @Inject
+    ClientService clients;
 
     public List<GroupSummary> list(String realm) {
         return KeycloakErrors.call(() -> {
@@ -98,6 +103,29 @@ public class GroupService {
             KeycloakErrors.checked(() -> groups.group(parentId).subGroup(group));
         }
         return reread(realm, group.getId());
+    }
+
+    /** Maps a role read back with {@link RoleService#find}; a mapped role stays as it is. */
+    public GroupDetail assignRole(String realm, String path, RoleRepresentation role, String roleClientId) {
+        KeycloakErrors.run(() -> mappings(realm, path, roleClientId).add(List.of(role)));
+        return get(realm, path);
+    }
+
+    /** Keycloak answers the removal of a role that is not mapped with 204, so the mapping is looked up first. */
+    public GroupDetail unassignRole(String realm, String path, String role, String roleClientId) {
+        RoleScopeResource mappings = mappings(realm, path, roleClientId);
+        RoleRepresentation mapped = KeycloakErrors.call(() -> mappings.listAll().stream()
+                .filter(r -> r.getName().equals(role))
+                .findFirst()
+                .orElseThrow(() -> new ToolCallException("Role " + RoleService.label(role, roleClientId)
+                        + " is not mapped to group " + path + " in realm " + realm + ". Nothing was changed.")));
+        KeycloakErrors.run(() -> mappings.remove(List.of(mapped)));
+        return get(realm, path);
+    }
+
+    private RoleScopeResource mappings(String realm, String path, String roleClientId) {
+        var roles = keycloak.realm(realm).groups().group(groupId(realm, path)).roles();
+        return roleClientId == null ? roles.realmLevel() : roles.clientLevel(clients.find(realm, roleClientId).getId());
     }
 
     private GroupDetail reread(String realm, String id) {
