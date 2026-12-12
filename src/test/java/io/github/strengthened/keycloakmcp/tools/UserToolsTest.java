@@ -419,6 +419,24 @@ class UserToolsTest {
         assertEquals(adminId, keycloak.realm("master").users().get(adminId).toRepresentation().getId());
     }
 
+    /** A database with a case-insensitive or space-padding collation finds the master realm under these names too. */
+    @Test
+    void userWritesRefuseMasterRealmInAnyCaseOrPadding() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        for (String realm : List.of("MASTER", "Master", "master ", " master")) {
+            client.when()
+                    .toolsCall("createUser", Map.of("realm", realm, "username", "tmp-master"), response -> {
+                        assertTrue(response.isError());
+                        assertTrue(text(response).contains("refused for the master realm"), text(response));
+                    })
+                    .thenAssertResults();
+        }
+
+        client.disconnect();
+        assertTrue(keycloak.realm("master").users().searchByUsername("tmp-master", true).isEmpty());
+    }
+
     @Test
     void updateUserChangesOnlySuppliedFields() {
         String id = createThrowawayUser();
