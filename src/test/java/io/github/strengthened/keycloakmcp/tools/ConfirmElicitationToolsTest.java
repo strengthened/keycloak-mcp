@@ -706,6 +706,19 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void smtpSettingsChangeDeclinedThenAccepted() {
+        String realm = createRealm();
+        Map<String, Object> args = Map.of("realm", realm, "host", "mail.example.test", "from", "kc@example.test");
+
+        declines("updateSmtpSettings", args, "Change SMTP settings of realm " + realm
+                + ": host (none) → \"mail.example.test\"; from (none) → \"kc@example.test\". Realm-level change.");
+        assertTrue(keycloak.realm(realm).toRepresentation().getSmtpServer().isEmpty());
+
+        accepts("updateSmtpSettings", args);
+        assertEquals("mail.example.test", keycloak.realm(realm).toRepresentation().getSmtpServer().get("host"));
+    }
+
+    @Test
     void turningEventsOffDeclinedThenAccepted() {
         RealmEventsConfigRepresentation before = acme().getRealmEventsConfig();
         try {
