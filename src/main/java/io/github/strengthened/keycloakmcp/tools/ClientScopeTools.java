@@ -6,7 +6,7 @@ import java.util.Optional;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.NotNull;
 
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
@@ -15,6 +15,8 @@ import io.github.strengthened.keycloakmcp.model.ClientClientScopes;
 import io.github.strengthened.keycloakmcp.model.ClientScopeDetail;
 import io.github.strengthened.keycloakmcp.model.ClientScopeInput;
 import io.github.strengthened.keycloakmcp.model.ClientScopeSummary;
+import io.github.strengthened.keycloakmcp.model.ClientScopeType;
+import io.github.strengthened.keycloakmcp.model.ScopeType;
 import io.github.strengthened.keycloakmcp.service.ClientScopeService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
@@ -30,7 +32,7 @@ public class ClientScopeTools {
     @Inject
     ClientScopeService scopes;
 
-    @Tool(title = "List client scopes", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the client scopes of a realm, OpenID Connect and SAML, with realmDefault telling whether new clients get each one as default, optional or not at all (none).")
+    @Tool(title = "List client scopes", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the client scopes of a realm, OpenID Connect and SAML, with realmDefault telling whether new clients get each one as default, optional or not at all (NONE).")
     List<ClientScopeSummary> listClientScopes(@ToolArg(description = "Realm name") @NotBlank String realm) {
         return scopes.list(realm);
     }
@@ -88,12 +90,12 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Add client scope to client", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Add an OpenID Connect client scope to a client as default (always in its tokens) or optional (only when the client requests it with the scope parameter). A scope the client already has as the other type is moved. Refused for the master realm and for SAML scopes.")
+    @Tool(title = "Add client scope to client", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Add an OpenID Connect client scope to a client as DEFAULT (always in its tokens) or OPTIONAL (only when the client requests it with the scope parameter). A scope the client already has as the other type is moved. Refused for the master realm and for SAML scopes.")
     ClientClientScopes addClientScopeToClient(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId,
             @ToolArg(description = "Client scope name") @NotBlank String scope,
-            @ToolArg(description = "default or optional") @Pattern(regexp = "default|optional", message = "must be default or optional") String type) {
+            @ToolArg(description = "DEFAULT (always in the client's tokens) or OPTIONAL (only when the client requests it)") @NotNull ClientScopeType type) {
         return scopes.addToClient(realm, clientId, scope, type);
     }
 
@@ -107,12 +109,12 @@ public class ClientScopeTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(title = "Set realm default client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set whether every client created from now on in the realm gets an OpenID Connect client scope as default, as optional, or not at all (none). Existing clients keep their scopes. Realm-wide change. "
+    @Tool(title = "Set realm default client scope", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set whether every client created from now on in the realm gets an OpenID Connect client scope as default, as optional, or not at all (NONE). Existing clients keep their scopes. Realm-wide change. "
             + Confirmation.ASKS + " Refused for the master realm and for SAML scopes.")
     ClientScopeSummary setRealmDefaultClientScope(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Client scope name") @NotBlank String name,
-            @ToolArg(description = "default, optional or none") @Pattern(regexp = "default|optional|none", message = "must be default, optional or none") String type,
+            @ToolArg(description = "DEFAULT, OPTIONAL or NONE") @NotNull ScopeType type,
             @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
             Elicitation elicitation) {
         confirmation.require("setRealmDefaultClientScope", elicitation, confirm,

@@ -86,10 +86,10 @@ class ClientScopeToolsTest {
                     assertFalse(response.isError(), text(response));
                     Map<String, JsonNode> byName = byName(readTree(text(response)));
                     for (String name : List.of("profile", "email", "roles")) {
-                        assertEquals("default", byName.get(name).get("realmDefault").asText(), name);
+                        assertEquals("DEFAULT", byName.get(name).get("realmDefault").asText(), name);
                         assertEquals("openid-connect", byName.get(name).get("protocol").asText(), name);
                     }
-                    assertEquals("optional", byName.get("offline_access").get("realmDefault").asText());
+                    assertEquals("OPTIONAL", byName.get("offline_access").get("realmDefault").asText());
                     assertTrue(byName.values().stream().anyMatch(s -> s.get("protocol").asText().equals("saml")),
                             byName.keySet().toString());
                     assertFalse(byName.get("profile").get("id").asText().isBlank());
@@ -273,7 +273,7 @@ class ClientScopeToolsTest {
 
         client.when()
                 .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope", name, "type",
-                        "optional"), response -> {
+                        "OPTIONAL"), response -> {
                             assertFalse(response.isError(), text(response));
                             JsonNode scopes = readTree(text(response));
                             assertTrue(names(scopes.get("optionalScopes")).contains(name), text(response));
@@ -285,7 +285,7 @@ class ClientScopeToolsTest {
 
         client.when()
                 .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope", name, "type",
-                        "default"), response -> {
+                        "DEFAULT"), response -> {
                             assertFalse(response.isError(), text(response));
                             JsonNode scopes = readTree(text(response));
                             assertTrue(names(scopes.get("defaultScopes")).contains(name), text(response));
@@ -328,7 +328,7 @@ class ClientScopeToolsTest {
 
         client.when()
                 .toolsCall("addClientScopeToClient", Map.of("realm", "master", "clientId", "admin-cli", "scope", "phone",
-                        "type", "optional"), response -> {
+                        "type", "OPTIONAL"), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("refused for the master realm"), text(response));
                         })
@@ -338,7 +338,7 @@ class ClientScopeToolsTest {
                             assertTrue(text(response).contains("refused for the master realm"), text(response));
                         })
                 .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope",
-                        saml.getName(), "type", "optional"), response -> {
+                        saml.getName(), "type", "OPTIONAL"), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("uses protocol saml"), text(response));
                         })
@@ -350,15 +350,25 @@ class ClientScopeToolsTest {
                 .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope", "phone",
                         "type", "sometimes"), response -> {
                             assertTrue(response.isError());
-                            assertTrue(text(response).contains("default or optional"), text(response));
+                            assertTrue(text(response).contains("Invalid argument [type]"), text(response));
+                        })
+                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope", "phone",
+                        "type", "optional"), response -> {
+                            assertTrue(response.isError(), "lowercase is gone: " + text(response));
+                            assertTrue(text(response).contains("Invalid argument [type]"), text(response));
+                        })
+                .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "scope", "phone",
+                        "type", "NONE"), response -> {
+                            assertTrue(response.isError(), "a client takes a scope as DEFAULT or OPTIONAL only");
+                            assertTrue(text(response).contains("Invalid argument [type]"), text(response));
                         })
                 .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", "nope", "scope", "phone",
-                        "type", "optional"), response -> {
+                        "type", "OPTIONAL"), response -> {
                             assertTrue(response.isError());
                             assertEquals("Client nope not found in realm acme", text(response));
                         })
                 .toolsCall("addClientScopeToClient", Map.of("realm", "acme", "clientId", clientId, "name", "phone",
-                        "type", "optional"), response -> {
+                        "type", "OPTIONAL"), response -> {
                             assertTrue(response.isError(), "the old argument name is gone: " + text(response));
                             assertTrue(text(response).contains("scope"), text(response));
                         })
@@ -374,6 +384,26 @@ class ClientScopeToolsTest {
                 names(masterClient.getOptionalClientScopes()).toString()));
         assertEquals(acmeBefore, List.of(names(acmeClient.getDefaultClientScopes()).toString(),
                 names(acmeClient.getOptionalClientScopes()).toString()));
+    }
+
+    @Test
+    void scopeTypeSchemasListTheirValues() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsList(page -> {
+                    Map<String, String> types = page.tools().stream()
+                            .filter(tool -> List.of("addClientScopeToClient", "setRealmDefaultClientScope")
+                                    .contains(tool.name()))
+                            .collect(Collectors.toMap(tool -> tool.name(),
+                                    tool -> tool.inputSchema().getJsonObject("properties").getJsonObject("type")
+                                            .getJsonArray("enum").toString()));
+                    assertEquals("[\"DEFAULT\",\"OPTIONAL\"]", types.get("addClientScopeToClient"));
+                    assertEquals("[\"DEFAULT\",\"OPTIONAL\",\"NONE\"]", types.get("setRealmDefaultClientScope"));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
     }
 
     /** The scope's place in acme's lists for new clients: default, optional or none. */
@@ -393,16 +423,16 @@ class ClientScopeToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "default",
+                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "DEFAULT",
                         "confirm", true), response -> {
                             assertFalse(response.isError(), text(response));
-                            assertEquals("default", readTree(text(response)).get("realmDefault").asText());
+                            assertEquals("DEFAULT", readTree(text(response)).get("realmDefault").asText());
                         })
                 .thenAssertResults();
         client.when()
                 .toolsCall("listClientScopes", Map.of("realm", "acme"), response -> {
                     assertFalse(response.isError(), text(response));
-                    assertEquals("default", byName(readTree(text(response))).get(name).get("realmDefault").asText());
+                    assertEquals("DEFAULT", byName(readTree(text(response))).get(name).get("realmDefault").asText());
                 })
                 .thenAssertResults();
         client.when()
@@ -417,17 +447,17 @@ class ClientScopeToolsTest {
                 })
                 .thenAssertResults();
         client.when()
-                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "optional",
+                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "OPTIONAL",
                         "confirm", true), response -> {
                             assertFalse(response.isError(), text(response));
                         })
                 .thenAssertResults();
         assertEquals("optional", realmDefault(id));
         client.when()
-                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "none",
+                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "NONE",
                         "confirm", true), response -> {
                             assertFalse(response.isError(), text(response));
-                            assertEquals("none", readTree(text(response)).get("realmDefault").asText());
+                            assertEquals("NONE", readTree(text(response)).get("realmDefault").asText());
                         })
                 .thenAssertResults();
 
@@ -449,25 +479,30 @@ class ClientScopeToolsTest {
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
-                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "default"),
+                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "DEFAULT"),
                         response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("confirm=true"), text(response));
                         })
-                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "master", "name", "phone", "type", "none",
+                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "master", "name", "phone", "type", "NONE",
                         "confirm", true), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("refused for the master realm"), text(response));
                         })
                 .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", saml.getName(), "type",
-                        "default", "confirm", true), response -> {
+                        "DEFAULT", "confirm", true), response -> {
                             assertTrue(response.isError());
                             assertTrue(text(response).contains("uses protocol saml"), text(response));
                         })
                 .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "always",
                         "confirm", true), response -> {
                             assertTrue(response.isError());
-                            assertTrue(text(response).contains("default, optional or none"), text(response));
+                            assertTrue(text(response).contains("Invalid argument [type]"), text(response));
+                        })
+                .toolsCall("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "none",
+                        "confirm", true), response -> {
+                            assertTrue(response.isError(), "lowercase is gone: " + text(response));
+                            assertTrue(text(response).contains("Invalid argument [type]"), text(response));
                         })
                 .thenAssertResults();
 

@@ -496,8 +496,8 @@ class ConfirmElicitationToolsTest {
     void setRealmDefaultClientScopeDeclined() {
         String name = createScope();
 
-        declines("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "default"), name,
-                "default", "acme");
+        declines("setRealmDefaultClientScope", Map.of("realm", "acme", "name", name, "type", "DEFAULT"), name,
+                "DEFAULT", "acme");
 
         assertFalse(acme().getDefaultDefaultClientScopes().stream().anyMatch(s -> s.getName().equals(name)));
     }
