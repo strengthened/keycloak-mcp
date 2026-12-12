@@ -26,6 +26,8 @@ import io.github.strengthened.keycloakmcp.model.ClientClientScopes;
 import io.github.strengthened.keycloakmcp.model.ClientScopeDetail;
 import io.github.strengthened.keycloakmcp.model.ClientScopeInput;
 import io.github.strengthened.keycloakmcp.model.ClientScopeSummary;
+import io.github.strengthened.keycloakmcp.model.ClientScopeType;
+import io.github.strengthened.keycloakmcp.model.ScopeType;
 import io.quarkiverse.mcp.server.ToolCallException;
 
 @Singleton
@@ -52,8 +54,8 @@ public class ClientScopeService {
             Set<String> optional = ids(keycloak.realm(realm).getDefaultOptionalClientScopes());
             return keycloak.realm(realm).clientScopes().findAll().stream()
                     .map(scope -> new ClientScopeSummary(scope.getId(), scope.getName(), scope.getDescription(),
-                            scope.getProtocol(), defaults.contains(scope.getId()) ? "default"
-                                    : optional.contains(scope.getId()) ? "optional" : "none"))
+                            scope.getProtocol(), defaults.contains(scope.getId()) ? ScopeType.DEFAULT
+                                    : optional.contains(scope.getId()) ? ScopeType.OPTIONAL : ScopeType.NONE))
                     .toList();
         });
     }
@@ -127,8 +129,8 @@ public class ClientScopeService {
         scope.setAttributes(attributes);
     }
 
-    /** Sets what new clients get ({@code default}, {@code optional} or {@code none}); existing clients keep theirs. */
-    public ClientScopeSummary setRealmDefault(String realm, String name, String type) {
+    /** Sets what new clients get; existing clients keep theirs. */
+    public ClientScopeSummary setRealmDefault(String realm, String name, ScopeType type) {
         String id = oidcScope(realm, name).getId();
         RealmResource resource = keycloak.realm(realm);
         KeycloakErrors.run(() -> {
@@ -138,9 +140,9 @@ public class ClientScopeService {
             if (ids(resource.getDefaultOptionalClientScopes()).contains(id)) {
                 resource.removeDefaultOptionalClientScope(id);
             }
-            if ("default".equals(type)) {
+            if (type == ScopeType.DEFAULT) {
                 resource.addDefaultDefaultClientScope(id);
-            } else if ("optional".equals(type)) {
+            } else if (type == ScopeType.OPTIONAL) {
                 resource.addDefaultOptionalClientScope(id);
             }
         });
@@ -211,13 +213,13 @@ public class ClientScopeService {
                 names(client.getOptionalClientScopes())));
     }
 
-    /** Adds the scope as {@code default} or {@code optional}, moving it if the client has it as the other type. */
-    public ClientClientScopes addToClient(String realm, String clientId, String name, String type) {
+    /** Adds the scope, moving it if the client has it as the other type. */
+    public ClientClientScopes addToClient(String realm, String clientId, String name, ClientScopeType type) {
         ClientResource client = client(realm, clientId);
         String id = oidcScope(realm, name).getId();
         removeFromClient(client, id);
         KeycloakErrors.run(() -> {
-            if ("default".equals(type)) {
+            if (type == ClientScopeType.DEFAULT) {
                 client.addDefaultClientScope(id);
             } else {
                 client.addOptionalClientScope(id);

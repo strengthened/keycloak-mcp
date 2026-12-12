@@ -51,6 +51,9 @@ All notable changes to keycloak-mcp are listed here. The format follows
   `removeClientScopeRole` take `scope` instead of `name`, and `addClientScopeRole` and `removeClientScopeRole` take
   `roleClientId` instead of `clientId` for a client role, as `addScopeMapping` and `assignGroupRole` do.
 - **Breaking:** `getRealmRole` is now `getRole`, since it returns client roles too; its arguments are unchanged.
+- **Breaking:** the client scope type is uppercase, like every other value list: `addClientScopeToClient` takes
+  `type` `DEFAULT` or `OPTIONAL`, `setRealmDefaultClientScope` takes `DEFAULT`, `OPTIONAL` or `NONE`, and
+  `listClientScopes` shows `realmDefault` as `DEFAULT`, `OPTIONAL` or `NONE`. The tool schemas now list the values.
 - Quarkus 3.40.2 (was 3.40.1.2) and quarkus-mcp-server 2.1.1 (was 2.1.0).
 
 ## [0.6.0] - 2026-12-08
