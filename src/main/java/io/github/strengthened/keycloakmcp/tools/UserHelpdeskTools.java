@@ -13,6 +13,7 @@ import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.UserCredential;
+import io.github.strengthened.keycloakmcp.model.UserLockout;
 import io.github.strengthened.keycloakmcp.service.UserHelpdeskService;
 import io.github.strengthened.keycloakmcp.service.UserService;
 import io.quarkiverse.mcp.server.Elicitation;
@@ -70,6 +71,37 @@ public class UserHelpdeskTools {
             @ToolArg(description = "Where to send the user afterwards; must be a redirect URI the client allows") Optional<String> redirectUri) {
         return helpdesk.sendActionsEmail(realm, userId, expectedUsername, actions, lifespanSeconds.orElse(null),
                 clientId.orElse(null), redirectUri.orElse(null));
+    }
+
+    @Tool(title = "Get user lockout", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show whether brute-force protection locks a user out: failures, temporary lockouts, the last failure and its IP address, and when a temporary lockout ends. bruteForceProtected says whether the realm counts failures at all.")
+    UserLockout getUserLockout(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId) {
+        return helpdesk.lockout(realm, userId);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Clear user lockout", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Clear a user's brute-force failures and lockout, so the user can log in again at once. Refused for the master realm.")
+    String clearUserLockout(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername) {
+        String username = users.expect(realm, userId, expectedUsername);
+        helpdesk.clearLockout(realm, userId);
+        return "Cleared the brute-force lockout of user " + username + " in realm " + realm;
+    }
+
+    @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
+    @Tool(title = "Clear all lockouts", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Clear the brute-force failures and lockouts of every user of a realm, for example after an attack has stopped. "
+            + Confirmation.ASKS + " Refused for the master realm.")
+    String clearAllLockouts(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        confirmation.require("clearAllLockouts", elicitation, confirm, "Clear the brute-force lockouts of every user"
+                + " in realm " + realm + "? Locked-out users can try again at once.");
+        helpdesk.clearAllLockouts(realm);
+        return "Cleared the brute-force lockouts of every user in realm " + realm;
     }
 
     static String deleteQuestion(String realm, String userId, String username, UserCredential credential) {

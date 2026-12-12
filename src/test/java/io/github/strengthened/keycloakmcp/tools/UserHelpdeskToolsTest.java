@@ -5,7 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +19,7 @@ import java.util.function.Consumer;
 
 import jakarta.inject.Inject;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +47,9 @@ class UserHelpdeskToolsTest {
 
     @Inject
     Keycloak keycloak;
+
+    @ConfigProperty(name = "quarkus.keycloak.admin-client.server-url")
+    String serverUrl;
 
     String realm;
     String alice;
@@ -287,5 +296,123 @@ class UserHelpdeskToolsTest {
     void sendInMasterIsRefused() {
         call("sendActionsEmail", Map.of("realm", "master", "userId", alice, "expectedUsername", "alice", "actions",
                 List.of("UPDATE_PASSWORD")), error("refused for the master realm"));
+    }
+
+    // Lockouts
+
+    void protect() {
+        RealmRepresentation settings = kc().toRepresentation();
+        settings.setBruteForceProtected(true);
+        settings.setFailureFactor(2);
+        settings.setPermanentLockout(false);
+        settings.setWaitIncrementSeconds(60);
+        settings.setMaxFailureWaitSeconds(900);
+        kc().update(settings);
+    }
+
+    /** Two failed password grants through the realm's admin-cli, then waits until Keycloak counted them. */
+    void lockOut(String username, String userId) throws Exception {
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            for (int i = 0; i < 2; i++) {
+                http.send(HttpRequest.newBuilder(URI.create(serverUrl + "/realms/" + realm
+                        + "/protocol/openid-connect/token"))
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString("grant_type=password&client_id=admin-cli&username="
+                                + username + "&password=wrong"))
+                        .build(), HttpResponse.BodyHandlers.discarding());
+            }
+        }
+        Instant deadline = Instant.now().plusSeconds(5);
+        while (!Boolean.TRUE.equals(status(userId).get("disabled"))) {
+            assertTrue(Instant.now().isBefore(deadline), "not locked out: " + status(userId));
+            Thread.sleep(100);
+        }
+    }
+
+    Map<String, Object> status(String userId) {
+        return kc().attackDetection().bruteForceUserStatus(userId);
+    }
+
+    void giveBobAPassword() {
+        CredentialRepresentation password = new CredentialRepresentation();
+        password.setType(CredentialRepresentation.PASSWORD);
+        password.setValue("bob");
+        password.setTemporary(false);
+        kc().users().get(bob).resetPassword(password);
+    }
+
+    @Test
+    void showsALockoutAfterRepeatedFailures() throws Exception {
+        protect();
+        lockOut("alice", alice);
+
+        call("getUserLockout", args("userId", alice), ok(lockout -> {
+            assertTrue(lockout.path("bruteForceProtected").asBoolean(), lockout.toString());
+            assertTrue(lockout.path("lockedOut").asBoolean(), lockout.toString());
+            assertEquals(2, lockout.path("numFailures").asInt(), lockout.toString());
+            assertTrue(lockout.path("lastFailure").asLong() > 0, lockout.toString());
+            assertFalse(lockout.path("lastIpFailure").isNull(), lockout.toString());
+            assertTrue(lockout.path("lockedUntil").asLong() > System.currentTimeMillis(), lockout.toString());
+        }));
+    }
+
+    @Test
+    void aRealmWithoutProtectionSaysSo() {
+        call("getUserLockout", args("userId", alice), ok(lockout -> {
+            assertFalse(lockout.path("bruteForceProtected").asBoolean(), lockout.toString());
+            assertFalse(lockout.path("lockedOut").asBoolean(), lockout.toString());
+            assertEquals(0, lockout.path("numFailures").asInt(), lockout.toString());
+            assertTrue(lockout.path("lastFailure").isNull(), lockout.toString());
+            assertTrue(lockout.path("lastIpFailure").isNull(), lockout.toString());
+            assertTrue(lockout.path("lockedUntil").isNull(), lockout.toString());
+        }));
+    }
+
+    @Test
+    void anUnknownUserIsNotFound() {
+        call("getUserLockout", args("userId", UUID.randomUUID().toString()), error("404"));
+    }
+
+    @Test
+    void clearsOneUsersLockout() throws Exception {
+        protect();
+        lockOut("alice", alice);
+
+        call("clearUserLockout", args("userId", alice, "expectedUsername", "alice"), okText("alice", realm));
+
+        assertEquals(0, ((Number) status(alice).get("numFailures")).intValue());
+        assertEquals(false, status(alice).get("disabled"));
+    }
+
+    @Test
+    void clearingAnotherUsernameIsRefused() throws Exception {
+        protect();
+        lockOut("alice", alice);
+
+        call("clearUserLockout", args("userId", alice, "expectedUsername", "bob"), error("is alice, not bob"));
+
+        assertEquals(true, status(alice).get("disabled"));
+    }
+
+    @Test
+    void clearingEveryLockoutNeedsConfirm() throws Exception {
+        protect();
+        giveBobAPassword();
+        lockOut("alice", alice);
+        lockOut("bob", bob);
+
+        call("clearAllLockouts", args(), error("confirm=true"));
+        assertEquals(true, status(alice).get("disabled"));
+
+        call("clearAllLockouts", args("confirm", true), okText(realm));
+        assertEquals(false, status(alice).get("disabled"));
+        assertEquals(false, status(bob).get("disabled"));
+    }
+
+    @Test
+    void lockoutWritesInMasterAreRefused() {
+        call("clearUserLockout", Map.of("realm", "master", "userId", alice, "expectedUsername", "alice"),
+                error("refused for the master realm"));
+        call("clearAllLockouts", Map.of("realm", "master", "confirm", true), error("refused for the master realm"));
     }
 }

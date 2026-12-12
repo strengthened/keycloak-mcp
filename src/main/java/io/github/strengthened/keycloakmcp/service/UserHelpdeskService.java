@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.service;
 
 import java.util.List;
+import java.util.Map;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -12,6 +13,7 @@ import org.keycloak.representations.idm.CredentialRepresentation;
 import io.github.strengthened.keycloakmcp.model.RequiredActionSummary;
 import io.github.strengthened.keycloakmcp.model.UserCredential;
 import io.github.strengthened.keycloakmcp.model.UserDetail;
+import io.github.strengthened.keycloakmcp.model.UserLockout;
 import io.quarkiverse.mcp.server.ToolCallException;
 
 /** A user's credentials, action emails and brute-force lockouts: the helpdesk side of a user. */
@@ -88,6 +90,37 @@ public class UserHelpdeskService {
         return "Sent " + String.join(", ", actions) + " to " + user.email() + " of user " + username + " in realm "
                 + realm + "; the link is valid for "
                 + (seconds == null ? "the realm's default time" : seconds + " seconds") + ".";
+    }
+
+    /** Reads the user first: Keycloak answers zeros, not 404, for a user id that does not exist. */
+    public UserLockout lockout(String realm, String userId) {
+        users.get(realm, userId);
+        return KeycloakErrors.call(() -> lockout(
+                Boolean.TRUE.equals(keycloak.realm(realm).toRepresentation().isBruteForceProtected()),
+                keycloak.realm(realm).attackDetection().bruteForceUserStatus(userId)));
+    }
+
+    public void clearLockout(String realm, String userId) {
+        KeycloakErrors.run(() -> keycloak.realm(realm).attackDetection().clearBruteForceForUser(userId));
+    }
+
+    public void clearAllLockouts(String realm) {
+        KeycloakErrors.run(() -> keycloak.realm(realm).attackDetection().clearAllBruteForce());
+    }
+
+    static UserLockout lockout(boolean protectedRealm, Map<String, Object> status) {
+        boolean lockedOut = Boolean.TRUE.equals(status.get("disabled"));
+        long notBefore = number(status.get("failedLoginNotBefore"));
+        long lastFailure = number(status.get("lastFailure"));
+        Object ip = status.get("lastIPFailure");
+        return new UserLockout(protectedRealm, lockedOut, (int) number(status.get("numFailures")),
+                (int) number(status.get("numTemporaryLockouts")), lastFailure > 0 ? lastFailure : null,
+                ip == null || "n/a".equals(ip) ? null : ip.toString(),
+                lockedOut && notBefore > 0 ? notBefore * 1000 : null);
+    }
+
+    private static long number(Object value) {
+        return value instanceof Number n ? n.longValue() : 0;
     }
 
     private UserResource user(String realm, String userId) {
