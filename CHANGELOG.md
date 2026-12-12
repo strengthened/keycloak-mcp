@@ -65,9 +65,9 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ### Fixed
 
-- Write tools refuse the `master` realm in any case and with surrounding spaces, such as `MASTER` or `master `.
-  On a Keycloak whose database compares realm names without case or trailing spaces (MySQL and MariaDB with their
-  default collations), those names could reach the master realm.
+- Write tools refuse the `master` realm in any case and with surrounding spaces, such as `MASTER`, or `master`
+  with a trailing space. On a Keycloak whose database compares realm names without case or trailing spaces (MySQL
+  and MariaDB with their default collations), those names could reach the master realm.
 
 ## [0.6.0] - 2026-12-08
 
