@@ -56,6 +56,11 @@ All notable changes to keycloak-mcp are listed here. The format follows
   `listClientScopes` shows `realmDefault` as `DEFAULT`, `OPTIONAL` or `NONE`. The tool schemas now list the values.
 - **Breaking:** `deleteSession` takes `type` (`REGULAR`, the default, or `OFFLINE`) instead of the `offline` flag,
   like `listClientSessions` and the session lists.
+- **Breaking:** times in tool output are ISO-8601 UTC strings, such as `2026-12-12T10:15:30.123Z`, instead of epoch
+  milliseconds: `time` in `listEvents` and `listAdminEvents`, `start` and `lastAccess` in the session lists,
+  `createdDate` in `listUserCredentials`, `createdTimestamp` in `getUser`, and `lastFailure` and `lockedUntil` in
+  `getUserLockout`. `listRealmKeys` already showed `validTo` this way. `dateFrom` and `dateTo` still accept
+  `yyyy-MM-dd` or epoch milliseconds.
 - Quarkus 3.40.2 (was 3.40.1.2) and quarkus-mcp-server 2.1.1 (was 2.1.0).
 
 ## [0.6.0] - 2026-12-08

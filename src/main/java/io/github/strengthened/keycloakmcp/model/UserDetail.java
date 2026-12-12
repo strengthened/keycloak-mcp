@@ -1,9 +1,10 @@
 package io.github.strengthened.keycloakmcp.model;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** {@code createdTimestamp} is epoch milliseconds. */
+/** {@code createdTimestamp} is when the user was created. */
 public record UserDetail(
         String id,
         String username,
@@ -12,7 +13,7 @@ public record UserDetail(
         String lastName,
         boolean enabled,
         boolean emailVerified,
-        Long createdTimestamp,
+        Instant createdTimestamp,
         Map<String, List<String>> attributes,
         List<String> requiredActions) {
 }

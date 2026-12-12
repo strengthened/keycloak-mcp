@@ -1,11 +1,13 @@
 package io.github.strengthened.keycloakmcp.tools;
 
+import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.instant;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.readTree;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -268,7 +270,7 @@ class EventToolsTest {
         JsonNode all = result(client, "listEvents", Map.of("realm", "acme", "clientId", APP));
         assertEquals(List.of("LOGIN_ERROR", "LOGIN", "LOGIN"), types(all), all.toString());
         for (int i = 1; i < all.size(); i++) {
-            assertTrue(all.get(i - 1).get("time").asLong() >= all.get(i).get("time").asLong(), all.toString());
+            assertFalse(instant(all.get(i - 1).get("time")).isBefore(instant(all.get(i).get("time"))), all.toString());
         }
         JsonNode login = all.get(1);
         assertEquals(APP, login.get("clientId").asText(), login.toString());
@@ -325,6 +327,7 @@ class EventToolsTest {
         assertEquals(List.of("UPDATE", "CREATE"), field(both, "operationType"), both.toString());
         JsonNode created = both.get(1);
         assertEquals("GROUP", created.get("resourceType").asText(), created.toString());
+        assertTrue(instant(created.get("time")).isBefore(Instant.now()), created.toString());
         assertEquals(path, created.get("resourcePath").asText(), created.toString());
         assertEquals("master", created.get("authRealm").asText(), created.toString());
         assertEquals("admin-cli", created.get("authClientId").asText(), created.toString());

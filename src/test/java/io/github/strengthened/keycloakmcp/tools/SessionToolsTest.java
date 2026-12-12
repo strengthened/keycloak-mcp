@@ -1,5 +1,6 @@
 package io.github.strengthened.keycloakmcp.tools;
 
+import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.instant;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.readTree;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,6 +13,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -197,7 +199,8 @@ class SessionToolsTest {
                         assertEquals(List.of(APP), texts(session.get("clientIds")), text(response));
                         assertEquals(ALICE, session.get("username").asText());
                         assertEquals(aliceId, session.get("userId").asText());
-                        assertTrue(session.get("start").asLong() > 0, text(response));
+                        assertFalse(instant(session.get("lastAccess")).isBefore(instant(session.get("start"))),
+                                text(response));
                     }
                     assertFalse(text(response).contains(acme().clients().findByClientId(APP).get(0).getId()),
                             "client UUIDs must not appear: " + text(response));

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -102,7 +103,8 @@ class EventServiceTest {
         AdminEventInfo info = EventService.adminInfo(adminEvent(), Map.of("master-id", "master"),
                 (realm, uuid) -> realm + "/" + uuid + "->admin-cli", false);
 
-        assertEquals(new AdminEventInfo(42L, "CREATE", "GROUP", "groups/g1", "master", "master/cli-uuid->admin-cli",
+        assertEquals(new AdminEventInfo(Instant.ofEpochMilli(42L), "CREATE", "GROUP", "groups/g1", "master",
+                "master/cli-uuid->admin-cli",
                 "admin-id", "10.0.0.1", null, null), info);
         assertEquals("{\"name\":\"g1\"}", EventService.adminInfo(adminEvent(), Map.of("master-id", "master"),
                 (realm, uuid) -> "admin-cli", true).representation());
