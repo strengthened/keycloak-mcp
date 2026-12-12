@@ -211,6 +211,13 @@ class HttpStartupIT {
         assertTrue(log.contains("MCP_DOCS_TLS_CONFIGURATION names no-such-tls"), log);
     }
 
+    @Test
+    void missingKeycloakCaFileStopsStartup() throws Exception {
+        String log = runUntilExited(Map.of("KEYCLOAK_CA_FILE", "target/no-such-keycloak-ca.pem"));
+
+        assertTrue(log.contains("no-such-keycloak-ca.pem"), log);
+    }
+
     /** Starts the jar, expects it to exit with an error before the started line, returns everything it logged. */
     String runUntilExited(Map<String, String> env) throws Exception {
         Path output = Files.createTempFile(Path.of("target"), "http-startup", ".log");
