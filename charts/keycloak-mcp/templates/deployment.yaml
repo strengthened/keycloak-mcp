@@ -1,5 +1,9 @@
 {{- $keycloakUrl := required "keycloakUrl is required, e.g. https://keycloak.example.com" .Values.keycloakUrl }}
 {{- $secretName := include "keycloak-mcp.secretName" . }}
+{{- $ca := .Values.keycloakCaBundle }}
+{{- if and $ca.configMap $ca.secret }}
+{{- fail "set at most one of keycloakCaBundle.configMap and keycloakCaBundle.secret" }}
+{{- end }}
 {{- range $key := list "app.kubernetes.io/name" "app.kubernetes.io/instance" "app.kubernetes.io/version" "app.kubernetes.io/managed-by" "helm.sh/chart" }}
 {{- if hasKey $.Values.podLabels $key }}
 {{- fail (printf "podLabels must not set %s, which the chart sets" $key) }}
@@ -56,6 +60,10 @@ spec:
           env:
             - name: KEYCLOAK_URL
               value: {{ $keycloakUrl | quote }}
+            {{- if or $ca.configMap $ca.secret }}
+            - name: KEYCLOAK_CA_FILE
+              value: /etc/keycloak-mcp/ca/ca.crt
+            {{- end }}
             {{- with .Values.publicUrl }}
             - name: MCP_PUBLIC_URL
               value: {{ . | quote }}
@@ -140,6 +148,26 @@ spec:
             {{- toYaml .Values.startupProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          {{- if or $ca.configMap $ca.secret }}
+          volumeMounts:
+            - name: keycloak-ca
+              mountPath: /etc/keycloak-mcp/ca
+              readOnly: true
+          {{- end }}
+      {{- if or $ca.configMap $ca.secret }}
+      volumes:
+        - name: keycloak-ca
+          {{- if $ca.configMap }}
+          configMap:
+            name: {{ $ca.configMap }}
+          {{- else }}
+          secret:
+            secretName: {{ $ca.secret }}
+          {{- end }}
+            items:
+              - key: {{ $ca.key }}
+                path: ca.crt
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

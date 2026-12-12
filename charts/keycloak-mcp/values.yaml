@@ -21,6 +21,15 @@ fullnameOverride: ""
 
 # -- Keycloak base URL as the server reaches it, e.g. https://keycloak.example.com (KEYCLOAK_URL). Required.
 keycloakUrl: ""
+# A Keycloak with a private CA: one key of a ConfigMap or Secret holding the CA certificates (PEM), mounted read-only
+# and named by KEYCLOAK_CA_FILE. It replaces the system CAs for the Keycloak connections. Set configMap or secret.
+keycloakCaBundle:
+  # -- ConfigMap in the release namespace that holds the CA bundle
+  configMap: ""
+  # -- Secret in the release namespace that holds the CA bundle
+  secret: ""
+  # -- Key of the CA bundle in the ConfigMap or Secret
+  key: ca.crt
 # -- The MCP endpoint as clients reach it, e.g. https://mcp.example.com/mcp (MCP_PUBLIC_URL). Clients find the
 # sign-in metadata through it; leave it empty only behind a proxy that already serves https on the server root.
 publicUrl: ""

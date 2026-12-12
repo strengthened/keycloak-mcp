@@ -84,6 +84,22 @@
       },
       "additionalProperties": false
     },
+    "keycloakCaBundle": {
+      "type": "object",
+      "properties": {
+        "configMap": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[-._a-zA-Z0-9]+$"
+        }
+      },
+      "additionalProperties": false
+    },
     "exchangeClientSecret": {
       "type": "object",
       "properties": {

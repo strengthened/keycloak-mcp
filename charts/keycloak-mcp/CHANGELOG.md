@@ -8,6 +8,13 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+### Added
+
+- `keycloakCaBundle.configMap` or `keycloakCaBundle.secret`, with `keycloakCaBundle.key` (default `ca.crt`), mount a
+  CA bundle read-only and set `KEYCLOAK_CA_FILE`, for a Keycloak whose certificate comes from a private CA. The bundle
+  replaces the system CAs for the Keycloak connections. Setting both fails the render. They need a server with
+  `KEYCLOAK_CA_FILE`.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
