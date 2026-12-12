@@ -10,7 +10,8 @@ Effect column shows them: read-only tools change nothing, additive tools only ad
 and destructive tools change or remove what exists. Calling a tool again with the same arguments changes nothing
 more, except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `addClientScopeMapper`,
 `addIdentityProviderMapper`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`, `regenerateClientSecret`,
-`logoutUser` and `logoutRealm`. Only the [documentation tools](#keycloak-documentation) reach outside Keycloak.
+`sendActionsEmail`, `logoutUser` and `logoutRealm`. Only the [documentation tools](#keycloak-documentation) reach
+outside Keycloak, and `sendActionsEmail`, which has Keycloak send an email.
 
 ## Realms
 
@@ -52,9 +53,10 @@ their policies.
 ## Users
 
 Every tool that changes a user picked by id takes the username too, as `expectedUsername`: `updateUser`,
-`resetPassword`, `deleteUser`, `logoutUser`, `assignRealmRole`, `unassignRealmRole`, `addUserToGroup` and
-`removeUserFromGroup`. The server reads the user first and refuses the call, changing nothing, when the id names
-someone else; the comparison ignores case. Dialogs name the user as `user jdoe (<id>)`.
+`resetPassword`, `deleteUser`, `deleteUserCredential`, `sendActionsEmail`, `clearUserLockout`, `logoutUser`,
+`assignRealmRole`, `unassignRealmRole`, `addUserToGroup` and `removeUserFromGroup`. The server reads the user first
+and refuses the call, changing nothing, when the id names someone else; the comparison ignores case. Dialogs name
+the user as `user jdoe (<id>)`.
 
 | Tool | Effect | Example prompt |
 |---|---|---|
@@ -66,6 +68,21 @@ someone else; the comparison ignores case. Dialogs name the user as `user jdoe (
 | `updateUser` | destructive | "Disable user bwhite in realm acme." |
 | `resetPassword` | destructive | "Give jdoe in realm acme a temporary password." |
 | `deleteUser`† | destructive | "Delete user cgreen from realm acme." |
+| `listUserCredentials` | read-only | "Which credentials does asmith have in realm acme?" |
+| `deleteUserCredential`† | destructive | "asmith lost her phone: remove her OTP device in realm acme." |
+| `sendActionsEmail` | additive, sends an email | "Email jdoe in realm acme a link to reset the password, valid for one hour." |
+| `getUserLockout` | read-only | "Why can't bwhite log in to realm acme? Is he locked out?" |
+| `clearUserLockout` | destructive | "Unlock bwhite in realm acme." |
+| `clearAllLockouts`† | destructive | "The attack is over: clear every lockout in realm acme." |
+
+`listUserCredentials` shows each credential's id, type, label and creation time, never its data.
+`deleteUserCredential` names the credential in its dialog; deleting the password means the user cannot log in with
+one until a new password is set. `sendActionsEmail` takes required action aliases (`UPDATE_PASSWORD`,
+`CONFIGURE_TOTP`, `VERIFY_EMAIL` for a verification email and so on), an optional lifespan in seconds, and a
+`clientId` with a `redirectUri` to return to. Before Keycloak sends anything it refuses actions that are unknown or
+disabled in the realm, a user without email, and a `redirectUri` without `clientId`; the realm needs working SMTP
+settings. `getUserLockout` says whether the realm counts failures at all (`bruteForceProtected`), so zero failures
+in a realm without brute-force protection do not read as a clean record.
 
 ## Clients
 
