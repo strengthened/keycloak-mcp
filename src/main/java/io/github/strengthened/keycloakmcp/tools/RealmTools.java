@@ -42,7 +42,7 @@ public class RealmTools {
         return docs.serverVersion(realms.version());
     }
 
-    @Tool(title = "Get realm", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a realm's settings, grouped as the realm settings tools change them: general (display name, enabled flag, SSL requirement, user-managed access, organizations, admin permissions), login, sessions, tokens (lifespans and timeouts in seconds), password policy, brute force detection, themes (null is the server default), localization, admin event expiry (seconds) and the user profile's unmanaged attribute policy.")
+    @Tool(title = "Get realm", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a realm's settings, grouped as the realm settings tools change them: general (display name, enabled flag, SSL requirement, user-managed access, organizations, admin permissions), login, sessions, tokens (lifespans and timeouts in seconds), password policy, brute force detection, themes (null is the server default), localization, admin event expiry (seconds), the user profile's unmanaged attribute policy, the default groups (paths) and the SMTP settings (null when none; the password shows only as passwordSet).")
     RealmDetail getRealm(@ToolArg(description = "Realm name") @NotBlank String realm) {
         return realms.get(realm);
     }

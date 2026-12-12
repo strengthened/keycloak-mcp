@@ -149,7 +149,9 @@ public class RealmService {
                                 : realm.getSupportedLocales().stream().sorted().toList(),
                         realm.getDefaultLocale()),
                 adminEventsExpiration(realm.getAttributes()),
-                unmanagedAttributePolicy);
+                unmanagedAttributePolicy,
+                realm.getDefaultGroups() == null ? List.of() : realm.getDefaultGroups().stream().sorted().toList(),
+                RealmDetail.Smtp.of(realm.getSmtpServer()));
     }
 
     /** Keycloak stores a reset theme as an empty string; both mean the server default. */
