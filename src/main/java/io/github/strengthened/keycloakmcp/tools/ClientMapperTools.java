@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.tools;
 
 import java.util.Map;
+import java.util.Optional;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -63,5 +64,38 @@ public class ClientMapperTools {
                         + "? Its claim leaves the client's tokens.");
         clientMappers.deleteMapper(realm, clientId, name);
         return "Deleted protocol mapper " + name + " from client " + clientId + " in realm " + realm;
+    }
+
+    static final String ROLE_CLIENT_ID = "Client id of the client that owns the role, for a client role; omit for a realm role";
+    static final String FULL_SCOPE = " Scope mappings take effect only while the client's fullScopeAllowed is false; with it true, tokens carry every role of the user.";
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Add scope mapping", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Add a realm role, or a role of another client, to the roles an OpenID Connect client may put into its tokens (the client's scope mappings). A role already mapped stays as it is."
+            + FULL_SCOPE + " Returns the client as getClient does. Refused for the master realm and for SAML clients.")
+    ClientDetail addScopeMapping(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = CLIENT_ID) @NotBlank String clientId,
+            @ToolArg(description = "Role name") @NotBlank String role,
+            @ToolArg(description = ROLE_CLIENT_ID) Optional<String> roleClientId) {
+        return clientMappers.addScopeMapping(realm, clientId, role, roleClientId.orElse(null));
+    }
+
+    @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
+    @Tool(title = "Remove scope mapping", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a role from an OpenID Connect client's scope mappings, so the client's tokens stop carrying it. A role that is not mapped is refused."
+            + FULL_SCOPE + " " + Confirmation.ASKS
+            + " Returns the client as getClient does. Refused for the master realm and for SAML clients.")
+    ClientDetail removeScopeMapping(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = CLIENT_ID) @NotBlank String clientId,
+            @ToolArg(description = "Role name") @NotBlank String role,
+            @ToolArg(description = ROLE_CLIENT_ID) Optional<String> roleClientId,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        String owner = roleClientId.orElse(null);
+        clientMappers.scopeMapping(realm, clientId, role, owner);
+        confirmation.require("removeScopeMapping", elicitation, confirm,
+                "Remove role " + role + (owner == null ? "" : " of client " + owner) + " from the scope mappings of client "
+                        + clientId + " in realm " + realm + "? Tokens for " + clientId + " stop carrying it.");
+        return clientMappers.removeScopeMapping(realm, clientId, role, owner);
     }
 }

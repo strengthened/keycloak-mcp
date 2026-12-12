@@ -212,4 +212,83 @@ class ClientMapperToolsTest {
                 .getFirst().getProtocolMappers();
         assertFalse(adminCli != null && adminCli.stream().anyMatch(m -> m.getName().equals("tenant")));
     }
+
+    // Scope mappings
+
+    List<String> realmScope(String clientId) {
+        return client(clientId).getScopeMappings().realmLevel().listAll().stream().map(RoleRepresentation::getName)
+                .sorted().toList();
+    }
+
+    List<String> apiScope(String clientId) {
+        String api = kc().clients().findByClientId("api").getFirst().getId();
+        return client(clientId).getScopeMappings().clientLevel(api).listAll().stream().map(RoleRepresentation::getName)
+                .sorted().toList();
+    }
+
+    @Test
+    void addsRealmAndClientRoleScopeMappings() {
+        call("addScopeMapping", args("clientId", "app", "role", "r1"),
+                ok(client -> assertEquals("[\"r1\"]", client.path("scopeMappings").path("realmRoles").toString())));
+        call("addScopeMapping", args("clientId", "app", "role", "read", "roleClientId", "api"), ok(client -> {
+            assertEquals("[\"read\"]", client.path("scopeMappings").path("clientRoles").path("api").toString());
+            assertFalse(client.path("fullScopeAllowed").asBoolean());
+        }));
+
+        assertEquals(List.of("r1"), realmScope("app"));
+        assertEquals(List.of("read"), apiScope("app"));
+    }
+
+    @Test
+    void addingAMappedRoleAgainChangesNothing() {
+        call("addScopeMapping", args("clientId", "app", "role", "r1"), ok(client -> {
+        }));
+        call("addScopeMapping", args("clientId", "app", "role", "r1"), ok(client -> {
+        }));
+
+        assertEquals(List.of("r1"), realmScope("app"));
+    }
+
+    @Test
+    void addingAnUnknownRoleFailsWithoutAServerError() {
+        call("addScopeMapping", args("clientId", "app", "role", "nope"),
+                error("Role nope not found in realm " + realm));
+        call("addScopeMapping", args("clientId", "app", "role", "nope", "roleClientId", "api"),
+                error("Role nope of client api not found in realm " + realm));
+        call("addScopeMapping", args("clientId", "app", "role", "read", "roleClientId", "nope"),
+                error("Client nope not found in realm " + realm));
+
+        assertTrue(realmScope("app").isEmpty());
+    }
+
+    @Test
+    void removesAScopeMappingWithConfirm() {
+        call("addScopeMapping", args("clientId", "app", "role", "read", "roleClientId", "api"), ok(client -> {
+        }));
+
+        call("removeScopeMapping", args("clientId", "app", "role", "read", "roleClientId", "api"), error("confirm"));
+        assertEquals(List.of("read"), apiScope("app"));
+
+        call("removeScopeMapping", args("clientId", "app", "role", "read", "roleClientId", "api", "confirm", true),
+                ok(client -> assertEquals("{}", client.path("scopeMappings").path("clientRoles").toString())));
+        assertTrue(apiScope("app").isEmpty());
+    }
+
+    @Test
+    void removingARoleThatIsNotMappedFails() {
+        call("removeScopeMapping", args("clientId", "app", "role", "r2", "confirm", true),
+                error("Role r2 is not a scope mapping of client app in realm " + realm, "Nothing was changed."));
+        call("removeScopeMapping", args("clientId", "app", "role", "write", "roleClientId", "api", "confirm", true),
+                error("Role write of client api is not a scope mapping of client app in realm " + realm));
+    }
+
+    @Test
+    void scopeMappingToolsRefuseSamlClientsAndMaster() {
+        call("addScopeMapping", args("clientId", "saml-app", "role", "r1"), error("Client saml-app is a saml client"));
+        assertTrue(realmScope("saml-app").isEmpty());
+
+        Map<String, Object> master = args("clientId", "admin-cli", "role", "admin");
+        master.put("realm", "master");
+        call("addScopeMapping", master, error("master"));
+    }
 }
