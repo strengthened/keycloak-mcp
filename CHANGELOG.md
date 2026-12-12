@@ -6,6 +6,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
 ### Added
 
 - [Versioning](docs/versioning.md) describes the public surface, which changes are breaking, and the Keycloak
@@ -199,7 +201,8 @@ Withdrawn on 2026-11-28. This release served as a release candidate: its GitHub 
 - Release assets: the JVM application `keycloak-mcp-0.1.0.zip` (Java 25), the native binaries
   `keycloak-mcp-0.1.0-linux-amd64` and `keycloak-mcp-0.1.0-linux-arm64`, and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v1.0.0
 [0.6.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v0.4.0
