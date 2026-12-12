@@ -14,3 +14,9 @@ CVE-2026-124851
 # don't fail the scan.
 CVE-2026-107494
 CVE-2026-124709
+
+# libc6 in the same base, HIGH, fixed in 2.41-12+deb13u6 but not yet in the base (the newest quay.io image of 2026-12-12
+# still has deb13u5). glibc: privilege escalation in AT_SECURE programs, so setuid or setgid binaries, through the
+# OUTPUT_CHARSET variable. Not reachable: the image has no setuid or setgid file and no shell, and the server runs
+# as a non-root user. Drop this entry when the base image carries the fix.
+CVE-2026-136270
