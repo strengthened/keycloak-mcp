@@ -8,9 +8,15 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-13
+
 ### Added
 
 - `readOnly` sets `MCP_READ_ONLY`, so the server lists only its read-only tools. It needs server 1.2.0 or later.
+
+### Changed
+
+- `appVersion` is `1.2.0`.
 
 ## [1.1.0] - 2026-12-13
 
@@ -86,7 +92,8 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 - Pod and container security contexts that meet the Pod Security "restricted" profile, and a values schema that
   rejects overrides breaking it.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v1.1.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v1.2.0...HEAD
+[1.2.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.2.0
 [1.1.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.1.0
 [1.0.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.0.0
 [0.4.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v0.4.0
