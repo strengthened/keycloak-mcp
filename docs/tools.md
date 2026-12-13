@@ -15,6 +15,9 @@ more, except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`
 [documentation tools](#keycloak-documentation) reach outside Keycloak, and `sendActionsEmail` and `testSmtpSettings`,
 which have Keycloak send an email.
 
+With `MCP_READ_ONLY=true` the server lists and runs only the read-only tools; see
+[Read-only mode](configuration.md#read-only-mode).
+
 ## Realms
 
 | Tool | Effect | Example prompt |

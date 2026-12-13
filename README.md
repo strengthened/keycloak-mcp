@@ -56,6 +56,7 @@ This runs the native image over stdio with a service account of `master`.
 - Deletes and realm-level changes run only after you accept a confirmation dialog that the server sends through the
   MCP client. Clients without dialogs can use `MCP_CONFIRM_MODE=flag` instead, where the call needs `confirm=true`.
 - Tools that return client secrets exist only with `MCP_CLIENT_SECRETS_ENABLED=true`.
+- `MCP_READ_ONLY=true` leaves only the read-only tools; see [Read-only mode](docs/configuration.md#read-only-mode).
 - Over HTTP the server has no Keycloak identity of its own: it exchanges each user's token and calls Keycloak as that
   user, so Keycloak checks the user's own admin roles.
 

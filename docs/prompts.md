@@ -12,6 +12,8 @@ also offers [skills](skills.md).
 | `setup-client` | `realm`, `clientId` | Asks for the client type, redirect URIs and web origins, then creates the OpenID Connect client and adds the scopes and mappers you ask for |
 | `review-upgrade` | `targetVersion` | Reads the release notes and upgrading changes between the connected Keycloak and the target, lists breaking changes, deprecations and removals with the doc each comes from, and the realms they affect. Changes nothing |
 
+With `MCP_READ_ONLY=true` the server hides `setup-client`; see [Read-only mode](configuration.md#read-only-mode).
+
 In Claude Code, prompts are slash commands named after the server:
 
 ```text
