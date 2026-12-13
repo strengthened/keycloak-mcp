@@ -142,11 +142,11 @@ collector runs in the cluster. Other OpenTelemetry settings, such as a sampler, 
 ## Pod settings
 
 The pod meets the Pod Security "restricted" profile: user and group 65532, `runAsNonRoot`, the `RuntimeDefault`
-seccomp profile, no privilege escalation, all capabilities dropped, a read-only root filesystem, no volumes and no
-ServiceAccount token. `podSecurityContext` and `securityContext` hold these settings. `values.schema.json` rejects
-overrides that break the profile: user 0, `runAsNonRoot: false`, an `Unconfined` seccomp profile, `privileged`,
-privilege escalation, added capabilities other than `NET_BIND_SERVICE`, a `drop` list without `ALL`, or a removed
-context. `podLabels` must not set the chart's own labels.
+seccomp profile, no privilege escalation, all capabilities dropped, a read-only root filesystem with an `emptyDir`
+at `/tmp`, and no ServiceAccount token. `podSecurityContext` and `securityContext` hold these settings.
+`values.schema.json` rejects overrides that break the profile: user 0, `runAsNonRoot: false`, an `Unconfined`
+seccomp profile, `privileged`, privilege escalation, added capabilities other than `NET_BIND_SERVICE`, a `drop`
+list without `ALL`, or a removed context. `podLabels` must not set the chart's own labels.
 
 The default resources come from a run of the native image: about 12 MiB of memory idle and 68 MiB during 130 tool
 calls; the request is 96Mi and the limit 256Mi. The JVM image (`image.tag=<appVersion>`) needs more memory.

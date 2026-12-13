@@ -75,10 +75,16 @@ tests:
       - equal:
           path: spec.template.spec.enableServiceLinks
           value: false
-      - notExists:
+      - equal:
           path: spec.template.spec.volumes
-      - notExists:
+          value:
+            - name: tmp
+              emptyDir: {}
+      - equal:
           path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: tmp
+              mountPath: /tmp
 
   - it: maps the required and set values to env vars
     set:
@@ -431,12 +437,18 @@ tests:
       - failedTemplate:
           errorMessage: set at most one of keycloakCaBundle.configMap and keycloakCaBundle.secret
 
-  - it: adds no volume, mount or CA variable without a CA bundle
+  - it: adds no CA volume, mount or variable without a CA bundle
     asserts:
-      - notExists:
+      - notContains:
           path: spec.template.spec.volumes
-      - notExists:
+          content:
+            name: keycloak-ca
+          any: true
+      - notContains:
           path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: keycloak-ca
+          any: true
       - notContains:
           path: spec.template.spec.containers[0].env
           content:

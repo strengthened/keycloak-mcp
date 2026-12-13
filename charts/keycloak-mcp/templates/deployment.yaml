@@ -171,8 +171,9 @@ spec:
             {{- toYaml .Values.startupProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- if or $ca.configMap $ca.secret $docsSource }}
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
             {{- if or $ca.configMap $ca.secret }}
             - name: keycloak-ca
               mountPath: /etc/keycloak-mcp/ca
@@ -186,9 +187,9 @@ spec:
               subPath: {{ . | quote }}
               {{- end }}
             {{- end }}
-          {{- end }}
-      {{- if or $ca.configMap $ca.secret $docsSource }}
       volumes:
+        - name: tmp
+          emptyDir: {}
         {{- if or $ca.configMap $ca.secret }}
         - name: keycloak-ca
           {{- if $ca.configMap }}
@@ -214,7 +215,6 @@ spec:
             pullPolicy: {{ $docsDir.image.pullPolicy }}
           {{- end }}
         {{- end }}
-      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
