@@ -39,15 +39,29 @@ public final class DocsIndex {
         this.paths = topics.stream().map(DocTopic::path).collect(Collectors.toUnmodifiableSet());
     }
 
+    /** A file of a tag's {@code docs/} tree: its path relative to {@code docs/}, with {@code /}, and its size. */
+    public record Entry(String path, long size) {
+    }
+
     /** @param tree GitHub's answer to {@code git/trees/<tag>:docs?recursive=1} */
     public static DocsIndex of(JsonNode tree) {
-        List<DocTopic> topics = new ArrayList<>();
+        List<Entry> entries = new ArrayList<>();
         for (JsonNode entry : tree.path("tree")) {
-            String path = entry.path("path").asText();
-            if (entry.path("type").asText().equals("blob") && path.endsWith(".adoc")
-                    && PREFIXES.stream().anyMatch(path::startsWith)
+            if (entry.path("type").asText().equals("blob")) {
+                entries.add(new Entry(entry.path("path").asText(), entry.path("size").asLong()));
+            }
+        }
+        return of(entries);
+    }
+
+    /** The one filter of both sources: the tree GitHub answers with and the files of a docs directory. */
+    public static DocsIndex of(List<Entry> entries) {
+        List<DocTopic> topics = new ArrayList<>();
+        for (Entry entry : entries) {
+            String path = entry.path();
+            if (path.endsWith(".adoc") && PREFIXES.stream().anyMatch(path::startsWith)
                     && !path.contains("/templates/")) {
-                topics.add(new DocTopic(path, set(path), entry.path("size").asLong()));
+                topics.add(new DocTopic(path, set(path), entry.size()));
             }
         }
         return new DocsIndex(List.copyOf(topics));

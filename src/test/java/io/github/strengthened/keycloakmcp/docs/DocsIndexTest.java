@@ -4,10 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.github.strengthened.keycloakmcp.model.DocTopic;
@@ -38,6 +43,29 @@ class DocsIndexTest {
                 new DocTopic("guides/server/hostname.adoc", "guides/server", 12000),
                 new DocTopic("guides/upgrading/flows-migration.adoc", "guides/upgrading", 1900)),
                 index("26.8.2").topics());
+    }
+
+    @Test
+    void aDirectoryGivesTheIndexOfTheSameTree(@TempDir Path dir) throws IOException {
+        JsonNode tree;
+        try (InputStream in = DocsIndexTest.class.getResourceAsStream("/fake-github/trees/26.8.2.json")) {
+            tree = new ObjectMapper().readTree(in);
+        }
+        for (JsonNode entry : tree.path("tree")) {
+            if (entry.path("type").asText().equals("blob")) {
+                Path file = dir.resolve("26.8.2/docs").resolve(entry.path("path").asText());
+                Files.createDirectories(file.getParent());
+                Files.write(file, new byte[entry.path("size").asInt()]);
+            }
+        }
+
+        List<DocsIndex.Entry> entries = new DocsDir(dir).entries("26.8.2");
+
+        assertEquals(sorted(DocsIndex.of(tree).topics()), sorted(DocsIndex.of(entries).topics()));
+    }
+
+    private static List<DocTopic> sorted(List<DocTopic> topics) {
+        return topics.stream().sorted(Comparator.comparing(DocTopic::path)).toList();
     }
 
     @Test

@@ -194,6 +194,20 @@ class HttpStartupIT {
     }
 
     @Test
+    void anUnreadableDocsDirStopsStartup() throws Exception {
+        String log = runUntilExited(Map.of("MCP_DOCS_DIR", "/nonexistent/docs-dir"));
+
+        assertTrue(log.contains("MCP_DOCS_DIR is /nonexistent/docs-dir"), log);
+    }
+
+    @Test
+    void noNetworkWithoutADocsDirStopsStartup() throws Exception {
+        String log = runUntilExited(Map.of("MCP_DOCS_NETWORK", "false"));
+
+        assertTrue(log.contains("MCP_DOCS_NETWORK=false"), log);
+    }
+
+    @Test
     void clientSecretsAloneStart() throws Exception {
         runUntilStarted(Map.of("MCP_CLIENT_SECRETS_ENABLED", "true"));
     }
