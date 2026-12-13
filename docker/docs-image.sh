@@ -14,6 +14,15 @@
 #          tag (a sparse clone of the Keycloak repository, KEYCLOAK_REPO_URL, default
 #          https://github.com/keycloak/keycloak.git), content/LICENSE.txt once, and a Dockerfile. The clones stay in
 #          <dir>/work, outside the image. Exits 1 when a tag or its docs folder is missing, or <dir> is not empty.
+#
+#   docker/docs-image.sh names <tag>...
+#   docker/docs-image.sh changed <annotation> <published>
+#
+# names:   prints moving=, immutable= and annotation= lines for the tags, newest first (the output of tags): the
+#          moving tag <major>.<minor> of the newest tag, the immutable tag <newest>-<yyyymmdd> (DOCS_IMAGE_DATE, default
+#          today UTC), and the comma-separated tag list the image carries as an annotation.
+# changed: exits 0 when the image must be published and 1 when it must not: <annotation> differs from the one
+#          <published> read from the published image, or <published> is empty.
 set -eu
 
 tags() {
@@ -70,10 +79,28 @@ COPY content/ /
 EOF
 }
 
+names() {
+    if [ $# -lt 1 ]; then
+        echo "usage: docs-image.sh names <tag>..." >&2
+        exit 1
+    fi
+    newest=$1
+    echo "moving=${newest%.*}"
+    echo "immutable=$newest-${DOCS_IMAGE_DATE:-$(date -u +%Y%m%d)}"
+    echo "annotation=$(printf '%s,' "$@" | sed 's/,$//')"
+}
+
+changed() {
+    [ $# -eq 2 ] || { echo "usage: docs-image.sh changed <annotation> <published>" >&2; exit 2; }
+    [ "$1" != "$2" ]
+}
+
 command="${1:-}"
 [ $# -eq 0 ] || shift
 case "$command" in
     tags) tags "$@" ;;
     context) context "$@" ;;
-    *) echo "usage: docs-image.sh tags [count] | context <dir> <tag>..." >&2; exit 1 ;;
+    names) names "$@" ;;
+    changed) changed "$@" ;;
+    *) echo "usage: docs-image.sh tags [count] | context <dir> <tag>... | names <tag>... | changed <annotation> <published>" >&2; exit 1 ;;
 esac

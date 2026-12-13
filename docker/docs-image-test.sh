@@ -100,6 +100,35 @@ out=$(probed_tags | ls_remote | sh "$script" tags 0 2>&1)
 status=$?
 check "tags: a window of zero is refused" "1" "$status"
 
+# --- names ---
+
+actual=$(DOCS_IMAGE_DATE=20261214 sh "$script" names 26.8.2 26.7.5 26.6.9 | tr '\n' ' ')
+check "names: moving tag, immutable tag and annotation" \
+    "moving=26.8 immutable=26.8.2-20261214 annotation=26.8.2,26.7.5,26.6.9 " "$actual"
+
+actual=$(DOCS_IMAGE_DATE=20270105 sh "$script" names 27.0.0 26.8.2 26.7.5 | sed -n 1,2p | tr '\n' ' ')
+check "names: a new major takes its own moving tag" "moving=27.0 immutable=27.0.0-20270105 " "$actual"
+
+actual=$(sh "$script" names 26.8.2 | sed -n 2p | sed 's/[0-9]\{8\}$/DATE/')
+check "names: the date defaults to today" "immutable=26.8.2-DATE" "$actual"
+
+sh "$script" names > /dev/null 2>&1
+check "names: no tag exits 1" "1" "$?"
+
+# --- changed ---
+
+sh "$script" changed 26.8.2,26.7.5,26.6.9 26.8.2,26.7.5,26.6.9
+check "changed: an equal annotation skips the publish (exit 1)" "1" "$?"
+
+sh "$script" changed 26.8.3,26.7.5,26.6.9 26.8.2,26.7.5,26.6.9
+check "changed: a new patch publishes (exit 0)" "0" "$?"
+
+sh "$script" changed 27.0.0,26.8.2,26.7.5 26.8.2,26.7.5,26.6.9
+check "changed: a shifted window publishes (exit 0)" "0" "$?"
+
+sh "$script" changed 26.8.2,26.7.5,26.6.9 ""
+check "changed: no published image publishes (exit 0)" "0" "$?"
+
 # --- context ---
 
 work="$(mktemp -d)"
