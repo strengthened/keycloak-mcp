@@ -100,6 +100,59 @@ out=$(probed_tags | ls_remote | sh "$script" tags 0 2>&1)
 status=$?
 check "tags: a window of zero is refused" "1" "$status"
 
+# --- context ---
+
+work="$(mktemp -d)"
+trap 'find "$work" -delete' EXIT
+
+# A fake Keycloak repository: tags 1.0.0 and 1.1.0 with a docs folder, a root licence and a root file that must not be
+# copied, and tag 0.9.0 with no docs folder
+fake="$work/keycloak"
+git init -q "$fake"
+git -C "$fake" config uploadpack.allowFilter true
+commit() { git -C "$fake" -c user.name=t -c user.email=t@t commit -q -m "$1"; }
+printf 'licence\n' > "$fake/LICENSE.txt"
+printf 'root\n' > "$fake/README.md"
+git -C "$fake" add . && commit nodocs && git -C "$fake" tag 0.9.0
+mkdir -p "$fake/docs/guide"
+printf 'one\n' > "$fake/docs/guide/page.md"
+git -C "$fake" add . && commit one && git -C "$fake" tag 1.0.0
+printf 'two\n' > "$fake/docs/guide/page.md"
+git -C "$fake" add . && commit two && git -C "$fake" tag 1.1.0
+
+export KEYCLOAK_REPO_URL="file://$fake"
+out="$work/image"
+sh "$script" context "$out" 1.1.0 1.0.0 > "$work/context.log" 2>&1
+check "context: succeeds for two tags" "0" "$?"
+check "context: each tag folder holds the docs of that tag" "one two" \
+    "$(cat "$out/content/1.0.0/docs/guide/page.md" "$out/content/1.1.0/docs/guide/page.md" | tr '\n' ' ' | sed 's/ $//')"
+check "context: a tag folder holds only docs" "docs" "$(ls "$out/content/1.1.0")"
+check "context: the licence is at the image root, once" "$out/content/LICENSE.txt" \
+    "$(find "$out/content" -name LICENSE.txt)"
+check "context: no git metadata in the image content" "0" "$(find "$out/content" -name '.git*' | wc -l | tr -d ' ')"
+check "context: the Dockerfile copies the content onto scratch" "FROM scratch|COPY content/ /" \
+    "$(grep -E '^(FROM|COPY)' "$out/Dockerfile" | tr '\n' '|' | sed 's/|$//')"
+
+out=$(sh "$script" context "$work/missing-tag" 9.9.9 2>&1)
+status=$?
+check "context: a missing tag exits 1" "1" "$status"
+case "$out" in
+    *9.9.9*) check "context: a missing tag is named" "yes" "yes" ;;
+    *) check "context: a missing tag is named" "a message with 9.9.9" "$out" ;;
+esac
+
+out=$(sh "$script" context "$work/no-docs" 0.9.0 2>&1)
+status=$?
+check "context: a tag without docs exits 1" "1" "$status"
+case "$out" in
+    *0.9.0*docs*) check "context: a tag without docs is named" "yes" "yes" ;;
+    *) check "context: a tag without docs is named" "a message with 0.9.0 and docs" "$out" ;;
+esac
+
+out=$(sh "$script" context "$work/image" 1.0.0 2>&1)
+status=$?
+check "context: a non-empty directory is refused" "1" "$status"
+
 echo
 echo "$checks checks, $failures failed"
 [ "$failures" -eq 0 ]
