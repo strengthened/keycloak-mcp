@@ -12,6 +12,11 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 - `icon` in `Chart.yaml` points to the project icon, which Helm repositories such as Artifact Hub show.
 
+### Changed
+
+- The install notes name the redirect URIs `http://localhost/*` and `http://127.0.0.1/*` that the `keycloak-mcp`
+  client needs, and link the setup of MCP clients other than Claude Code.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added
