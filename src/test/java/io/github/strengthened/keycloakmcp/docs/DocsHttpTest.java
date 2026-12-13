@@ -16,6 +16,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.data.SpanData;
@@ -41,10 +42,11 @@ class DocsHttpTest {
         github.start();
         registry = new SimpleMeterRegistry();
         spans = InMemorySpanExporter.create();
-        SdkTracerProvider tracing = SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans))
-                .build();
-        http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofMillis(500), null, null, registry,
-                tracing.get("test"));
+        http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofMillis(500), null, null, registry, tracer());
+    }
+
+    Tracer tracer() {
+        return SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(spans)).build().get("test");
     }
 
     @AfterEach
@@ -94,6 +96,21 @@ class DocsHttpTest {
         ToolCallException e = assertThrows(ToolCallException.class, () -> http.get(Kind.FILE, "/test/big/1"));
 
         assertEquals(PREFIX + "could not be reached", e.getMessage());
+    }
+
+    @Test
+    void aResetConnectionIsNamed() {
+        DocsHttp resetting = new DocsHttp(github.resetUrl(), github.resetUrl(), Duration.ofMillis(500), null, null,
+                registry, tracer());
+
+        ToolCallException e = assertThrows(ToolCallException.class,
+                () -> resetting.get(Kind.FILE, "/9.9.9/docs/secret-looking-path.adoc"));
+
+        assertEquals(PREFIX + "connection was reset", e.getMessage());
+        assertTrue(!e.getMessage().contains("secret-looking-path"), e.getMessage());
+        assertEquals(1, count("file", "reset"));
+        assertEquals("reset", spans.getFinishedSpanItems().get(0).getAttributes()
+                .get(AttributeKey.stringKey("error.type")));
     }
 
     @Test

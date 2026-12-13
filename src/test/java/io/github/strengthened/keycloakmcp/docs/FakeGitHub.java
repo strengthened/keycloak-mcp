@@ -3,7 +3,10 @@ package io.github.strengthened.keycloakmcp.docs;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,7 +38,8 @@ import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
  * from {@code refs/<major>.<minor>.json} (a minor without a file answers {@code []}), trees from
  * {@code trees/<tag>.json} and files from {@code raw/<tag>/<path>}. {@code /raw/test/big/<n>} answers {@code n}
  * bytes without a length, {@code /raw/test/redirect} answers 302. It records every request path and can answer 403
- * with GitHub's rate-limit headers, stall, or stop. It also listens on HTTPS with a certificate for {@code localhost}
+ * with GitHub's rate-limit headers, stall, or stop. {@link #resetUrl()} is a listener of its own that answers every
+ * connection with a TCP reset. It also listens on HTTPS with a certificate for {@code localhost}
  * from a test CA that {@code keytool} makes in {@code target/fake-github/}, and acts as a plain HTTP proxy: an
  * absolute-form request is answered from its path and recorded with its full URI. It is a global test resource, so
  * the app starts once for every test class; its {@code fake-github.*} properties feed the {@code %test} docs URLs,
@@ -56,16 +60,20 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
 
     private HttpServer server;
     private HttpsServer httpsServer;
+    private ServerSocket resetServer;
     private int port;
     private int httpsPort;
+    private int resetPort;
 
     @Override
     public Map<String, String> start() {
         port = 0;
         httpsPort = 0;
+        resetPort = 0;
         listen();
         port = server.getAddress().getPort();
         httpsPort = httpsServer.getAddress().getPort();
+        resetPort = resetServer.getLocalPort();
         return Map.of("fake-github.url", "http://localhost:" + port, "fake-github.https-url", httpsUrl(),
                 "fake-github.port", String.valueOf(port), "fake-github.ca", caPem().toAbsolutePath().toString());
     }
@@ -81,6 +89,7 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
         if (server != null) {
             server.stop(0);
             httpsServer.stop(0);
+            closeQuietly(resetServer);
             server = null;
         }
     }
@@ -94,6 +103,11 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
 
     public int port() {
         return port;
+    }
+
+    /** A URL whose server reads the request line and closes the connection with a TCP reset. */
+    public String resetUrl() {
+        return "http://localhost:" + resetPort;
     }
 
     public String httpsUrl() {
@@ -152,6 +166,7 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
             server = HttpServer.create(new InetSocketAddress("localhost", port), 0);
             httpsServer = HttpsServer.create(new InetSocketAddress("localhost", httpsPort), 0);
             httpsServer.setHttpsConfigurator(new HttpsConfigurator(serverContext()));
+            resetServer = new ServerSocket(resetPort, 0, InetAddress.getByName("localhost"));
         } catch (IOException | GeneralSecurityException e) {
             throw new IllegalStateException("FakeGitHub could not listen on ports " + port + ", " + httpsPort, e);
         }
@@ -159,6 +174,30 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
             listener.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
             listener.createContext("/", this::handle);
             listener.start();
+        }
+        ServerSocket listener = resetServer;
+        Thread.ofVirtual().start(() -> resetLoop(listener));
+    }
+
+    private static void resetLoop(ServerSocket listener) {
+        while (!listener.isClosed()) {
+            try (Socket socket = listener.accept()) {
+                InputStream in = socket.getInputStream();
+                while (in.read() != '\n') {
+                    // the request line is read, nothing else
+                }
+                socket.setSoLinger(true, 0);
+            } catch (IOException e) {
+                // closed by stop(), or the client went away first
+            }
+        }
+    }
+
+    private static void closeQuietly(ServerSocket socket) {
+        try {
+            socket.close();
+        } catch (IOException e) {
+            // already closed
         }
     }
 
