@@ -67,6 +67,12 @@ jobs:
             sha256:*) echo "digest=$digest" >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::helm push printed no digest"; exit 1 ;;
           esac
+      # actions/attest pushes the attestation with Docker's credentials; helm registry login writes only Helm's
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Attest the provenance of the OCI chart
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
