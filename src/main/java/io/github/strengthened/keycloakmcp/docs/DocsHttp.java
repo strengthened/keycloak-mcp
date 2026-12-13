@@ -40,8 +40,9 @@ import io.quarkus.tls.TlsConfiguration;
 import io.quarkus.tls.TlsConfigurationRegistry;
 
 /**
- * GETs from the two docs base URLs: no redirects, no credentials, a 10 s limit on the whole answer and a size cap per
- * kind of request. Trust and proxy come from the docs settings and apply to this client only; it is built at
+ * GETs from the two docs base URLs: no redirects, no credentials, a 3 s limit to connect, a 10 s limit on the whole
+ * answer and a size cap per kind of request. Trust and proxy come from the docs settings and apply to this client only; it is
+ * built at
  * startup, so an unknown TLS configuration name or a malformed proxy stops the server. Failures become tool errors
  * naming the host. Each request is timed as {@value #NAME} by host, kind
  * and status and traced as a client span named by kind; the doc path never becomes a tag or a span name. No trace
@@ -84,7 +85,7 @@ public class DocsHttp {
 
     @Inject
     DocsHttp(DocsConfig config, TlsConfigurationRegistry tls, MeterRegistry registry, Tracer tracer) {
-        this(config.apiUrl(), config.rawUrl(), Duration.ofSeconds(10),
+        this(config.apiUrl(), config.rawUrl(), Duration.ofSeconds(3), Duration.ofSeconds(10),
                 config.tlsConfigurationName().map(name -> sslContext(tls, name)).orElse(null),
                 config.proxy().map(proxy -> new DocsProxySelector(proxy, config.noProxy().orElse(List.of())))
                         .orElse(null),
@@ -92,7 +93,7 @@ public class DocsHttp {
     }
 
     /** {@code ssl} null uses the JDK's default context, {@code proxy} null connects directly. */
-    DocsHttp(String apiUrl, String rawUrl, Duration timeout, SSLContext ssl, ProxySelector proxy,
+    DocsHttp(String apiUrl, String rawUrl, Duration connectTimeout, Duration timeout, SSLContext ssl, ProxySelector proxy,
             MeterRegistry registry, Tracer tracer) {
         this.apiUrl = strip(apiUrl);
         this.rawUrl = strip(rawUrl);
@@ -100,7 +101,7 @@ public class DocsHttp {
         this.registry = registry;
         this.tracer = tracer;
         HttpClient.Builder client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
-                .connectTimeout(timeout);
+                .connectTimeout(connectTimeout);
         if (ssl != null) {
             client.sslContext(ssl);
         }
