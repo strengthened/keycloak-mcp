@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/icon.svg" alt="keycloak-mcp icon" width="120">
+
 # keycloak-mcp
 
 An MCP server for the Keycloak Admin REST API. It lets an MCP client such as Claude Code inspect and administer a
