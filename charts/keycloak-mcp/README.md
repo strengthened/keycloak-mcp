@@ -61,9 +61,23 @@ own.
 `docs.rawUrl`, `docs.proxy` and `docs.noProxy` set the `MCP_DOCS_*` variables of the
 [doc tools](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md); `docs.enabled=false` turns
 them off and stops every call to GitHub. The chart has no value for a docs mirror's CA, so such a CA must already be in
-the image. For a Keycloak whose certificate comes from a private CA, `keycloakCaBundle.configMap` or
-`keycloakCaBundle.secret` names a ConfigMap or Secret in the release namespace and `keycloakCaBundle.key` (default
-`ca.crt`) its key with the CA certificates in PEM; the chart mounts that key read-only and sets `KEYCLOAK_CA_FILE`. The
+the image.
+
+For a cluster without access to GitHub, `docs.dir.existingClaim` (a PersistentVolumeClaim in the release namespace) or
+`docs.dir.image.reference` (an OCI image or artifact, mounted as an
+[image volume](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/)) mounts a docs directory
+read-only at `/var/lib/keycloak-mcp/docs` and sets `MCP_DOCS_DIR`; the directory holds one folder per release tag,
+`<tag>/docs/...`, as described in
+[the server documentation](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md#keycloak-documentation).
+`docs.dir.subPath` mounts a folder of the claim or the image. `docs.network=false` sets `MCP_DOCS_NETWORK=false`, so the
+server reads the directory only and sends no docs request. Both options need server 1.4.0 or later. Set at most one
+source, and one of them when `docs.network` is false. An image volume needs Kubernetes 1.33 or later: it is stable and
+on by default since 1.36, and needs the `ImageVolume` feature gate on 1.33 to 1.35. The chart cannot see the gate, so
+a cluster that has it off fails at pod creation, not at render time.
+
+For a Keycloak whose certificate comes from a private CA, `keycloakCaBundle.configMap` or `keycloakCaBundle.secret`
+names a ConfigMap or Secret in the release namespace and `keycloakCaBundle.key` (default `ca.crt`) its key with the CA
+certificates in PEM; the chart mounts that key read-only and sets `KEYCLOAK_CA_FILE`. The
 bundle replaces the system CAs for the Keycloak connections, so it must hold every CA they need. `extraEnv` and
 `extraEnvFrom` add anything else. Rendering fails when `keycloakUrl` is empty, when neither or both secret options are
 set, or when `keycloakCaBundle` names both a ConfigMap and a Secret.

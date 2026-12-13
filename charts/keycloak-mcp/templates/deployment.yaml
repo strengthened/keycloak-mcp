@@ -4,6 +4,17 @@
 {{- if and $ca.configMap $ca.secret }}
 {{- fail "set at most one of keycloakCaBundle.configMap and keycloakCaBundle.secret" }}
 {{- end }}
+{{- $docsDir := .Values.docs.dir }}
+{{- $docsSource := or $docsDir.existingClaim $docsDir.image.reference }}
+{{- if and $docsDir.existingClaim $docsDir.image.reference }}
+{{- fail "set at most one of docs.dir.existingClaim and docs.dir.image.reference" }}
+{{- end }}
+{{- if and .Values.docs.enabled (eq .Values.docs.network false) (not $docsSource) }}
+{{- fail "docs.network=false serves the docs from a directory only; set docs.dir.existingClaim or docs.dir.image.reference" }}
+{{- end }}
+{{- if and $docsDir.image.reference (semverCompare "<1.33-0" .Capabilities.KubeVersion.Version) }}
+{{- fail "docs.dir.image needs Kubernetes 1.33 or later, with the ImageVolume feature gate on 1.33 to 1.35" }}
+{{- end }}
 {{- range $key := list "app.kubernetes.io/name" "app.kubernetes.io/instance" "app.kubernetes.io/version" "app.kubernetes.io/managed-by" "helm.sh/chart" }}
 {{- if hasKey $.Values.podLabels $key }}
 {{- fail (printf "podLabels must not set %s, which the chart sets" $key) }}
@@ -105,6 +116,14 @@ spec:
             - name: MCP_DOCS_ENABLED
               value: "false"
             {{- end }}
+            {{- if eq .Values.docs.network false }}
+            - name: MCP_DOCS_NETWORK
+              value: "false"
+            {{- end }}
+            {{- if $docsSource }}
+            - name: MCP_DOCS_DIR
+              value: /var/lib/keycloak-mcp/docs
+            {{- end }}
             {{- range $pair := list (list "apiUrl" "MCP_DOCS_API_URL") (list "rawUrl" "MCP_DOCS_RAW_URL") (list "proxy" "MCP_DOCS_PROXY") (list "noProxy" "MCP_DOCS_NO_PROXY") }}
             {{- with index $.Values.docs (first $pair) }}
             - name: {{ last $pair }}
@@ -152,14 +171,25 @@ spec:
             {{- toYaml .Values.startupProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- if or $ca.configMap $ca.secret }}
+          {{- if or $ca.configMap $ca.secret $docsSource }}
           volumeMounts:
+            {{- if or $ca.configMap $ca.secret }}
             - name: keycloak-ca
               mountPath: /etc/keycloak-mcp/ca
               readOnly: true
+            {{- end }}
+            {{- if $docsSource }}
+            - name: docs
+              mountPath: /var/lib/keycloak-mcp/docs
+              readOnly: true
+              {{- with $docsDir.subPath }}
+              subPath: {{ . | quote }}
+              {{- end }}
+            {{- end }}
           {{- end }}
-      {{- if or $ca.configMap $ca.secret }}
+      {{- if or $ca.configMap $ca.secret $docsSource }}
       volumes:
+        {{- if or $ca.configMap $ca.secret }}
         - name: keycloak-ca
           {{- if $ca.configMap }}
           configMap:
@@ -171,6 +201,19 @@ spec:
             items:
               - key: {{ $ca.key }}
                 path: ca.crt
+        {{- end }}
+        {{- if $docsSource }}
+        - name: docs
+          {{- if $docsDir.existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ $docsDir.existingClaim }}
+            readOnly: true
+          {{- else }}
+          image:
+            reference: {{ $docsDir.image.reference }}
+            pullPolicy: {{ $docsDir.image.pullPolicy }}
+          {{- end }}
+        {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
