@@ -15,6 +15,10 @@ MCP endpoint as clients reach it, e.g. https://mcp.example.com/mcp, unless the p
 The pod turns ready once it reaches the issuer realm. Check it with
   kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
 
-Each user adds the server to Claude Code and signs in with /mcp:
+Each user adds the server to their MCP client with the public client keycloak-mcp of the issuer realm, whose
+redirect URIs must include http://localhost/* and http://127.0.0.1/*. With Claude Code, then sign in with /mcp:
   claude mcp add --transport http --client-id keycloak-mcp --callback-port 33418 \
     keycloak {{ .Values.publicUrl | default "<public URL>" }}
+
+Other clients (Codex, Gemini CLI, opencode, pi, GitHub Copilot, Cursor, Cline, Goose):
+  https://github.com/strengthened/keycloak-mcp/blob/main/docs/clients.md

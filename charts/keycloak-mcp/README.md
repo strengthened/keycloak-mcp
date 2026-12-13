@@ -37,9 +37,10 @@ The chart and the images it deploys carry signed build provenance attestations. 
 gh attestation verify oci://ghcr.io/strengthened/charts/keycloak-mcp:<chart version> --repo strengthened/keycloak-mcp
 ```
 
-The pod turns ready once it reaches the issuer realm. The install notes print the in-cluster URL and the
-`claude mcp add` command for the public URL. `helm show values oci://ghcr.io/strengthened/charts/keycloak-mcp` lists
-every value with its comment.
+The pod turns ready once it reaches the issuer realm. The install notes print the in-cluster URL, the redirect URIs the
+`keycloak-mcp` client needs, the `claude mcp add` command for the public URL, and a link to the setup of
+[other MCP clients](https://github.com/strengthened/keycloak-mcp/blob/main/docs/clients.md).
+`helm show values oci://ghcr.io/strengthened/charts/keycloak-mcp` lists every value with its comment.
 
 ## Required values
 

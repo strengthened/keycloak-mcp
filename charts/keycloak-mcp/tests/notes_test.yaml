@@ -5,12 +5,16 @@ release:
   name: kmcp
   namespace: tools
 tests:
-  - it: prints the in-cluster URL and the claude mcp add command for the public URL
+  - it: prints the in-cluster URL, the redirect URIs, the claude mcp add command and the link to other clients
     asserts:
       - matchRegexRaw:
           pattern: "http://kmcp-keycloak-mcp\\.tools\\.svc:8080/mcp"
       - matchRegexRaw:
           pattern: "claude mcp add --transport http --client-id keycloak-mcp --callback-port 33418 \\\\\\n\\s+keycloak https://mcp\\.example\\.com/mcp"
+      - matchRegexRaw:
+          pattern: "redirect URIs must include http://localhost/\\* and http://127\\.0\\.0\\.1/\\*"
+      - matchRegexRaw:
+          pattern: "https://github\\.com/strengthened/keycloak-mcp/blob/main/docs/clients\\.md"
       - notMatchRegexRaw:
           pattern: WARNING
 
