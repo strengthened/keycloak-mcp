@@ -21,6 +21,20 @@ public interface DocsConfig {
     /** {@code https://raw.githubusercontent.com/keycloak/keycloak} or a mirror's equivalent. */
     String rawUrl();
 
+    /**
+     * A directory with one folder per release tag, {@code
+     * <dir>
+     * /26.8.2/docs/...}, read before the network. Startup
+     * fails when it is set and is not a readable directory.
+     */
+    Optional<String> dir();
+
+    /**
+     * False serves {@link #dir()} only: no docs request leaves the server. Startup fails when it is false and no
+     * directory is set.
+     */
+    boolean network();
+
     /** A TLS registry configuration whose trust store replaces the JDK's; a name the registry lacks stops startup. */
     Optional<String> tlsConfigurationName();
 
