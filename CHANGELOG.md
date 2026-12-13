@@ -6,6 +6,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
 ### Added
 
 - A project icon. The server sends it in its `initialize` result, as SVG and as a 64x64 PNG embedded in `data:` URIs,
@@ -234,7 +236,8 @@ Withdrawn on 2026-11-28. This release served as a release candidate: its GitHub 
 - Release assets: the JVM application `keycloak-mcp-0.1.0.zip` (Java 25), the native binaries
   `keycloak-mcp-0.1.0-linux-amd64` and `keycloak-mcp-0.1.0-linux-arm64`, and `SHA256SUMS`.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v1.3.0
 [1.2.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v1.2.0
 [1.1.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v1.1.0
 [1.0.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/v1.0.0
