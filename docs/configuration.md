@@ -353,4 +353,7 @@ version for 10 minutes, and the last 4 release indexes and 200 files until resta
   instead. HTTPS goes through `CONNECT`; proxy authentication is not supported.
 - **Telemetry.** Each request is timed as `keycloak.mcp.docs.requests`, tagged with `host`, `kind` (`tags`, `tree`,
   `file`) and `status`, and traced as a client span `GET docs <kind>`. Doc paths and tags never become tags or span
-  names, and no trace context is sent to GitHub.
+  names, and no trace context is sent to GitHub. `status` is the HTTP status code of the answer, or one of `timeout`,
+  `unreachable`, `reset` (the connection closed or was reset before an answer), `tls`, `too_large` or `error`. The
+  span's `error.type` holds the same value. A `timeout`, `unreachable`, `reset` or `tls` failure ends with a hint to
+  set `MCP_DOCS_ENABLED=false` or to point `MCP_DOCS_API_URL` and `MCP_DOCS_RAW_URL` at a mirror.
