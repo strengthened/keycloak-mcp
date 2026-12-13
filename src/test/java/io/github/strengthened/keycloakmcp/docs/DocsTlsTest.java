@@ -49,7 +49,8 @@ class DocsTlsTest {
 
         assertTrue(e.getMessage().startsWith("Keycloak docs unavailable: localhost failed the TLS handshake"),
                 e.getMessage());
-        assertTrue(e.getMessage().endsWith(". Without access to localhost, set MCP_DOCS_ENABLED=false, or set "
-                + "MCP_DOCS_API_URL and MCP_DOCS_RAW_URL to a mirror."), e.getMessage());
+        assertTrue(e.getMessage().endsWith(". Without access to localhost, set MCP_DOCS_ENABLED=false, set "
+                + "MCP_DOCS_DIR to a directory of docs, or set MCP_DOCS_API_URL and MCP_DOCS_RAW_URL to a mirror."),
+                e.getMessage());
     }
 }

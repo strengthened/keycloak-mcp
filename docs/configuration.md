@@ -357,9 +357,9 @@ caches the connected version for 10 minutes, and the last 4 release indexes and 
   `file`) and `status`, and traced as a client span `GET docs <kind>`. Doc paths and tags never become tags or span
   names, and no trace context is sent to GitHub. `status` is the HTTP status code of the answer, or one of `timeout`,
   `unreachable`, `reset` (the connection closed or was reset before an answer), `tls`, `too_large`, `down` (see below) or
-  `error`. The
-  span's `error.type` holds the same value. A `timeout`, `unreachable`, `reset` or `tls` failure ends with a hint to
-  set `MCP_DOCS_ENABLED=false` or to point `MCP_DOCS_API_URL` and `MCP_DOCS_RAW_URL` at a mirror.
+  `error`. The span's `error.type` holds the same value. A `timeout`, `unreachable`, `reset` or `tls` failure ends with
+  a hint to set `MCP_DOCS_ENABLED=false`, to set `MCP_DOCS_DIR`, or to point `MCP_DOCS_API_URL` and `MCP_DOCS_RAW_URL`
+  at a mirror.
 - **Unreachable host.** After a `timeout`, `unreachable`, `reset` or `tls` failure the client stops calling that host
   for 60 seconds: each call fails at once with the same message plus `(not retried until <time>)`, makes no request and
   is recorded as `down`. A GitHub API rate limit holds the host until the reset time GitHub sends. Other failures, such
@@ -369,3 +369,42 @@ caches the connected version for 10 minutes, and the last 4 release indexes and 
   background, and does not wait for the answer. It is one request of GitHub's 60 per hour without a token. If it fails,
   the server logs one warning with the error and its hint, and the host is held down as above, so the first docs call
   fails at once.
+
+### Air-gapped networks
+
+Where the server cannot reach GitHub, pick one of three options:
+
+| Option | Setting | You get |
+|---|---|---|
+| Turn the docs off | `MCP_DOCS_ENABLED=false` | No doc tools, resource or prompt, and no docs call |
+| A mirror | `MCP_DOCS_API_URL` and `MCP_DOCS_RAW_URL` | The full docs, if you run a GitHub-compatible mirror |
+| A docs directory | `MCP_DOCS_DIR`, and `MCP_DOCS_NETWORK=false` | The docs of the releases you copied, with no network |
+
+With `MCP_DOCS_DIR`, the server reads `<dir>/<tag>/docs/...` before the network. Without `MCP_DOCS_NETWORK=false`, a
+version whose tag is not in the directory goes to GitHub, and when GitHub cannot be reached the newest tag of the same
+minor in the directory answers, with `exactMatch` `false`. With `MCP_DOCS_NETWORK=false` no docs request leaves the
+server, and the startup check is skipped. The server lists the tag folders once at startup, so a new folder needs a
+restart. It reads regular files below `<dir>/<tag>/docs` only and refuses any path, or symbolic link, that leaves that
+folder.
+
+Build the directory on a machine with access to GitHub. Copy the `docs` folder of each release you need, here
+26.8.2, into a folder named after the tag:
+
+```bash
+git clone --depth 1 --branch 26.8.2 --filter=blob:none --sparse https://github.com/keycloak/keycloak.git kc
+git -C kc sparse-checkout set docs
+mkdir -p docs-dir/26.8.2 && cp -R kc/docs docs-dir/26.8.2/
+```
+
+Repeat with other tags into `docs-dir/<tag>`, then copy `docs-dir` to the server (about 44 MB for one release), or
+bake it into an image for the [chart](https://github.com/strengthened/keycloak-mcp/tree/main/charts/keycloak-mcp#readme)'s
+`docs.dir.image.reference`:
+
+```dockerfile
+FROM scratch
+COPY docs-dir/ /
+```
+
+Then set `MCP_DOCS_DIR=/path/to/docs-dir` and `MCP_DOCS_NETWORK=false`. Folder names that are not
+`major.minor.patch` are ignored. Startup fails when `MCP_DOCS_DIR` is not a readable directory, and when
+`MCP_DOCS_NETWORK=false` has no directory.

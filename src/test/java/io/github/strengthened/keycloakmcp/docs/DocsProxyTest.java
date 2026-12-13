@@ -58,7 +58,8 @@ class DocsProxyTest {
             ToolCallException e = assertThrows(ToolCallException.class, () -> http(noProxy).get(Kind.TAGS, TAGS));
 
             assertEquals("Keycloak docs unavailable: github.invalid could not be reached. Without access to github.invalid, "
-                    + "set MCP_DOCS_ENABLED=false, or set MCP_DOCS_API_URL and MCP_DOCS_RAW_URL to a mirror.",
+                    + "set MCP_DOCS_ENABLED=false, set MCP_DOCS_DIR to a directory of docs, or set MCP_DOCS_API_URL and "
+                    + "MCP_DOCS_RAW_URL to a mirror.",
                     e.getMessage());
         }
         assertEquals(List.of(), github.requests());
