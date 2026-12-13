@@ -22,10 +22,8 @@ public interface DocsConfig {
     String rawUrl();
 
     /**
-     * A directory with one folder per release tag, {@code
-     * <dir>
-     * /26.8.2/docs/...}, read before the network. Startup
-     * fails when it is set and is not a readable directory.
+     * A directory with one folder per release tag, each holding that release's docs folder, read before the network.
+     * Startup fails when it is set and is not a readable directory.
      */
     Optional<String> dir();
 
