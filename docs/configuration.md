@@ -363,3 +363,7 @@ version for 10 minutes, and the last 4 release indexes and 200 files until resta
   is recorded as `down`. A GitHub API rate limit holds the host until the reset time GitHub sends. Other failures, such
   as a `404`, hold nothing. The API and raw hosts are held separately. A `reset` is retried once after 200 ms, and
   only the second one holds the host; both attempts appear in the metric and the trace.
+- **Startup check.** With docs on, the server asks the tag API for the tags of release `0.0.` once at startup, in the
+  background, and does not wait for the answer. It is one request of GitHub's 60 per hour without a token. If it fails,
+  the server logs one warning with the error and its hint, and the host is held down as above, so the first docs call
+  fails at once.

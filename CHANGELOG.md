@@ -15,6 +15,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
   errors are not retried.
 - When the hourly refresh of a Keycloak release tag list fails, the server keeps using the expired list and tries the
   refresh again on the next call. A minor version with no list still fails.
+- With docs on, the server checks at startup, in the background, that the docs API answers. If it does not, it logs one
+  warning with the error and the hint, and calls to the docs host fail at once for 60 seconds.
 
 - A docs request that ends in a connection reset now fails with `connection was reset` and the status `reset` on
   `keycloak.mcp.docs.requests` and on the span, instead of `failed: IOException`. Other network errors keep the
