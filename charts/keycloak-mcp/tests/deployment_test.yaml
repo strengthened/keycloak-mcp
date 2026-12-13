@@ -442,3 +442,114 @@ tests:
           content:
             name: KEYCLOAK_CA_FILE
           any: true
+
+  - it: mounts a docs directory from a PVC read-only
+    set:
+      docs.dir.existingClaim: kc-docs
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: docs
+            persistentVolumeClaim:
+              claimName: kc-docs
+              readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: docs
+            mountPath: /var/lib/keycloak-mcp/docs
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_DIR
+            value: /var/lib/keycloak-mcp/docs
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_NETWORK
+            value: "false"
+
+  - it: mounts a docs directory from an image volume
+    capabilities:
+      majorVersion: 1
+      minorVersion: 33
+    set:
+      docs.dir.image.reference: registry.example.com/keycloak-docs:26.8.2
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: docs
+            image:
+              reference: registry.example.com/keycloak-docs:26.8.2
+              pullPolicy: IfNotPresent
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: docs
+            mountPath: /var/lib/keycloak-mcp/docs
+            readOnly: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_DIR
+            value: /var/lib/keycloak-mcp/docs
+
+  - it: mounts a folder of the docs volume
+    set:
+      docs.dir.existingClaim: kc-docs
+      docs.dir.subPath: keycloak
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: docs
+            mountPath: /var/lib/keycloak-mcp/docs
+            readOnly: true
+            subPath: keycloak
+
+  - it: serves the docs directory only with docs.network false
+    set:
+      docs.network: false
+      docs.dir.existingClaim: kc-docs
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MCP_DOCS_NETWORK
+            value: "false"
+
+  - it: fails when both docs sources are set
+    set:
+      docs.dir.existingClaim: kc-docs
+      docs.dir.image.reference: registry.example.com/keycloak-docs:26.8.2
+    asserts:
+      - failedTemplate:
+          errorMessage: set at most one of docs.dir.existingClaim and docs.dir.image.reference
+
+  - it: fails with docs.network false and no docs source
+    set:
+      docs.network: false
+    asserts:
+      - failedTemplate:
+          errorMessage: docs.network=false serves the docs from a directory only; set docs.dir.existingClaim or docs.dir.image.reference
+
+  - it: accepts docs.network false when docs are off
+    set:
+      docs.enabled: false
+      docs.network: false
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: fails an image volume on Kubernetes 1.32
+    capabilities:
+      majorVersion: 1
+      minorVersion: 32
+    set:
+      docs.dir.image.reference: registry.example.com/keycloak-docs:26.8.2
+    asserts:
+      - failedTemplate:
+          errorPattern: docs.dir.image needs Kubernetes 1.33 or later, with the ImageVolume feature gate on 1.33 to 1.35

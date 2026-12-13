@@ -77,7 +77,8 @@ rateLimit:
   period: ""
 
 # Keycloak documentation for the doc tools, read from GitHub (keycloak/keycloak) or a mirror. With networkPolicy.egress
-# set, allow port 443 to api.github.com and raw.githubusercontent.com, the mirror or the proxy, unless docs are off
+# set, allow port 443 to api.github.com and raw.githubusercontent.com, the mirror or the proxy, unless docs are off or
+# docs.network is false
 docs:
   # -- Serves the doc tools, the docs resource and the review-upgrade prompt (MCP_DOCS_ENABLED); false stops every
   # outbound docs call
@@ -90,6 +91,23 @@ docs:
   proxy: ""
   # -- Comma-separated hosts, or .suffix entries, the docs client reaches without the proxy (MCP_DOCS_NO_PROXY)
   noProxy: ""
+  # -- false serves the docs directory below only (MCP_DOCS_NETWORK=false): no docs request leaves the pod, so
+  # networkPolicy.egress needs no rule for GitHub. Needs docs.dir.existingClaim or docs.dir.image.reference
+  network: true
+  # Docs for an air-gapped cluster: one folder per release tag, <tag>/docs/..., mounted read-only at
+  # /var/lib/keycloak-mcp/docs and set as MCP_DOCS_DIR. Set at most one of existingClaim and image.reference
+  dir:
+    # -- Name of a PersistentVolumeClaim in the release namespace that holds the folders
+    existingClaim: ""
+    # -- Folder of the claim or the image that holds the tag folders; empty means its root
+    subPath: ""
+    image:
+      # -- OCI image or artifact that holds the folders, mounted as an image volume. Needs Kubernetes 1.33 or later:
+      # stable and on by default since 1.36, behind the ImageVolume feature gate on 1.33 to 1.35 (the chart cannot
+      # see the gate)
+      reference: ""
+      # -- Pull policy of the image volume
+      pullPolicy: IfNotPresent
 
 logs:
   # -- Console log format (MCP_LOG_FORMAT): json for a log store, text for people; empty means text

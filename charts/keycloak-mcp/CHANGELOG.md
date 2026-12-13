@@ -8,6 +8,15 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+### Added
+
+- `docs.dir.existingClaim` and `docs.dir.image.reference` mount a docs directory read-only at
+  `/var/lib/keycloak-mcp/docs` from a PersistentVolumeClaim or an image volume, and set `MCP_DOCS_DIR`.
+  `docs.dir.subPath` and `docs.dir.image.pullPolicy` adjust the mount. Rendering fails when both sources are set,
+  and for an image volume on Kubernetes below 1.33. They need server 1.4.0 or later.
+- `docs.network` sets `MCP_DOCS_NETWORK=false` when it is false, so the server serves the docs directory only. Rendering
+  fails when it is false with docs on and no docs source.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added
