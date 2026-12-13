@@ -11,6 +11,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 - After a docs request fails with a timeout, a refused connection, a reset or a TLS error, the client stops calling that
   host for 60 seconds, and calls fail at once with the same message and `(not retried until <time>)`. A GitHub API
   rate limit holds the host until its reset time. These calls are recorded with the status `down`.
+- A docs request that ends in a connection reset is retried once after 200 ms. Timeouts, refused connections and TLS
+  errors are not retried.
 
 - A docs request that ends in a connection reset now fails with `connection was reset` and the status `reset` on
   `keycloak.mcp.docs.requests` and on the span, instead of `failed: IOException`. Other network errors keep the

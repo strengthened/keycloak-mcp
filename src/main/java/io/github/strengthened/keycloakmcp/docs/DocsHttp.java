@@ -56,6 +56,7 @@ import io.quarkus.tls.TlsConfigurationRegistry;
 public class DocsHttp {
 
     static final String NAME = "keycloak.mcp.docs.requests";
+    private static final long RETRY_PAUSE = 200;
     private static final Duration DOWN_WINDOW = Duration.ofSeconds(60);
     private static final int MB = 1024 * 1024;
 
@@ -140,6 +141,21 @@ public class DocsHttp {
      * @return the body of a 2xx answer
      */
     public byte[] get(Kind kind, String path) {
+        try {
+            return attempt(kind, path, true);
+        } catch (Reset reset) {
+            try {
+                Thread.sleep(RETRY_PAUSE);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw reset;
+            }
+            return attempt(kind, path, false);
+        }
+    }
+
+    /** One request; a reset on the first of two attempts is thrown as {@link Reset} and holds nothing. */
+    private byte[] attempt(Kind kind, String path, boolean mayRetry) {
         URI uri = URI.create((kind.api ? apiUrl : rawUrl) + path);
         String host = uri.getHost();
         Span span = tracer.spanBuilder("GET docs " + kind.tag()).setSpanKind(SpanKind.CLIENT)
@@ -197,6 +213,9 @@ public class DocsHttp {
                 default -> " failed: " + e.getCause().getClass().getSimpleName() + " (" + e.getCause().getMessage()
                         + ")";
             };
+            if (status.equals("reset") && mayRetry) {
+                throw new Reset(fail(span, status, message + hint));
+            }
             if (!hint.isEmpty()) {
                 hold(host, clock.instant().plus(DOWN_WINDOW), message, hint);
             }
@@ -232,6 +251,13 @@ public class DocsHttp {
     /** Fails every call to {@code host} at once until {@code until}, with {@code message} and {@code hint}. */
     private void hold(String host, Instant until, String message, String hint) {
         down.put(host, new Down(until, message, hint));
+    }
+
+    /** A failed first attempt that {@link #get} retries; the caller never sees it. */
+    private static final class Reset extends ToolCallException {
+        Reset(ToolCallException cause) {
+            super(cause.getMessage());
+        }
     }
 
     private record Down(Instant until, String message, String hint) {

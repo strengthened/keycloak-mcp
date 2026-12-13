@@ -20,6 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -64,6 +65,7 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
     private int port;
     private int httpsPort;
     private int resetPort;
+    private final AtomicInteger resets = new AtomicInteger(Integer.MAX_VALUE);
 
     @Override
     public Map<String, String> start() {
@@ -110,6 +112,11 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
         return "http://localhost:" + resetPort;
     }
 
+    /** Resets only the first {@code count} connections to {@link #resetUrl()}; later ones reach the HTTP listener. */
+    public void resetFirst(int count) {
+        resets.set(count);
+    }
+
     public String httpsUrl() {
         return "https://localhost:" + httpsPort;
     }
@@ -141,6 +148,7 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
         requests.clear();
         acceptHeaders.clear();
         rateLimited = false;
+        resets.set(Integer.MAX_VALUE);
         release();
     }
 
@@ -179,17 +187,50 @@ public class FakeGitHub implements QuarkusTestResourceLifecycleManager {
         Thread.ofVirtual().start(() -> resetLoop(listener));
     }
 
-    private static void resetLoop(ServerSocket listener) {
+    private void resetLoop(ServerSocket listener) {
         while (!listener.isClosed()) {
-            try (Socket socket = listener.accept()) {
-                InputStream in = socket.getInputStream();
-                while (in.read() != '\n') {
-                    // the request line is read, nothing else
-                }
-                socket.setSoLinger(true, 0);
+            try {
+                Socket socket = listener.accept();
+                boolean resetIt = resets.getAndDecrement() > 0;
+                Thread.ofVirtual().start(() -> {
+                    try {
+                        if (resetIt) {
+                            resetConnection(socket);
+                        } else {
+                            forward(socket);
+                        }
+                    } catch (IOException e) {
+                        // the client went away first
+                    }
+                });
             } catch (IOException e) {
-                // closed by stop(), or the client went away first
+                // closed by stop()
             }
+        }
+    }
+
+    private static void resetConnection(Socket socket) throws IOException {
+        try (socket) {
+            InputStream in = socket.getInputStream();
+            while (in.read() != '\n') {
+                // the request line is read, nothing else
+            }
+            socket.setSoLinger(true, 0);
+        }
+    }
+
+    /** Pipes the connection to the HTTP listener, so a request that is not reset is answered like any other. */
+    private void forward(Socket client) throws IOException {
+        Socket upstream = new Socket(InetAddress.getByName("localhost"), port);
+        Thread.ofVirtual().start(() -> pipe(client, upstream));
+        pipe(upstream, client);
+    }
+
+    private static void pipe(Socket from, Socket to) {
+        try (from; to) {
+            from.getInputStream().transferTo(to.getOutputStream());
+        } catch (IOException e) {
+            // one side closed
         }
     }
 
