@@ -44,7 +44,8 @@ class DocsHttpTest {
         github.start();
         registry = new SimpleMeterRegistry();
         spans = InMemorySpanExporter.create();
-        http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofMillis(500), null, null, registry, tracer());
+        http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofMillis(500), Duration.ofMillis(500), null, null,
+                registry, tracer());
     }
 
     Tracer tracer() {
@@ -102,7 +103,8 @@ class DocsHttpTest {
 
     @Test
     void aResetConnectionIsNamed() {
-        DocsHttp resetting = new DocsHttp(github.resetUrl(), github.resetUrl(), Duration.ofMillis(500), null, null,
+        DocsHttp resetting = new DocsHttp(github.resetUrl(), github.resetUrl(), Duration.ofMillis(500), Duration.ofMillis(500),
+                null, null,
                 registry, tracer());
 
         ToolCallException e = assertThrows(ToolCallException.class,

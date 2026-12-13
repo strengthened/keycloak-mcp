@@ -41,7 +41,8 @@ class DocsTlsTest {
 
     @Test
     void theJdkTrustStoreFailsNamingTheHost() {
-        DocsHttp untrusting = new DocsHttp(httpsUrl + "/api", httpsUrl + "/raw", Duration.ofSeconds(5), null, null,
+        DocsHttp untrusting = new DocsHttp(httpsUrl + "/api", httpsUrl + "/raw", Duration.ofSeconds(5), Duration.ofSeconds(5),
+                null, null,
                 new SimpleMeterRegistry(), TracerProvider.noop().get("test"));
 
         ToolCallException e = assertThrows(ToolCallException.class, () -> untrusting.get(Kind.TAGS, TAGS));

@@ -38,7 +38,8 @@ class DocsProxyTest {
     }
 
     DocsHttp http(List<String> noProxy) {
-        return new DocsHttp("http://github.invalid/api", "http://github.invalid/raw", Duration.ofSeconds(5), null,
+        return new DocsHttp("http://github.invalid/api", "http://github.invalid/raw", Duration.ofSeconds(5),
+                Duration.ofSeconds(5), null,
                 new DocsProxySelector("localhost:" + github.port(), noProxy), new SimpleMeterRegistry(),
                 TracerProvider.noop().get("test"));
     }
