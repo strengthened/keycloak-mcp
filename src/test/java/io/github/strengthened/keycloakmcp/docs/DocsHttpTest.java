@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.strengthened.keycloakmcp.docs.DocsHttp.Kind;
+import io.github.strengthened.keycloakmcp.docs.DocsTagsTest.MutableClock;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.SpanKind;
@@ -37,6 +39,7 @@ class DocsHttpTest {
     SimpleMeterRegistry registry;
     InMemorySpanExporter spans;
     DocsHttp http;
+    MutableClock clock = new MutableClock();
 
     @BeforeEach
     void start() {
@@ -44,8 +47,9 @@ class DocsHttpTest {
         github.start();
         registry = new SimpleMeterRegistry();
         spans = InMemorySpanExporter.create();
-        http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofMillis(500), Duration.ofMillis(500), null, null,
-                registry, tracer());
+        clock.now = Instant.parse("2025-12-31T23:30:00Z");
+        http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofMillis(500), Duration.ofMillis(500), null,
+                null, registry, tracer(), clock);
     }
 
     Tracer tracer() {
@@ -115,6 +119,63 @@ class DocsHttpTest {
         assertEquals(1, count("file", "reset"));
         assertEquals("reset", spans.getFinishedSpanItems().get(0).getAttributes()
                 .get(AttributeKey.stringKey("error.type")));
+    }
+
+    @Test
+    void aTimedOutHostFailsAtOnceUntilTheWindowEnds() {
+        github.stall();
+        assertThrows(ToolCallException.class, () -> http.get(Kind.FILE, "/test/big/1"));
+        github.reset();
+
+        ToolCallException e = assertThrows(ToolCallException.class, () -> http.get(Kind.FILE, "/test/big/1"));
+
+        assertEquals(PREFIX + "timed out (not retried until 2025-12-31T23:31:00Z)" + HINT, e.getMessage());
+        assertEquals(List.of(), github.requests());
+        assertEquals(1, count("file", "down"));
+        assertEquals("down", spans.getFinishedSpanItems().get(1).getAttributes()
+                .get(AttributeKey.stringKey("error.type")));
+        clock.advance(Duration.ofSeconds(60));
+        assertEquals(1, http.get(Kind.FILE, "/test/big/1").length);
+        assertEquals(List.of("/raw/test/big/1"), github.requests());
+    }
+
+    @Test
+    void aRateLimitHoldsTheHostUntilItsResetTime() {
+        github.rateLimited(true);
+        assertThrows(ToolCallException.class, () -> http.get(Kind.TAGS, "/git/matching-refs/tags/26.8."));
+        github.rateLimited(false);
+
+        ToolCallException e = assertThrows(ToolCallException.class,
+                () -> http.get(Kind.TAGS, "/git/matching-refs/tags/26.8."));
+
+        assertEquals(PREFIX + "answered 403 (GitHub API rate limit, resets at 2026-01-01T00:00:00Z)"
+                + " (not retried until 2026-01-01T00:00:00Z)", e.getMessage());
+        assertEquals(1, github.requests().size());
+        clock.now = Instant.parse("2026-01-01T00:00:00Z");
+        assertTrue(new String(http.get(Kind.TAGS, "/git/matching-refs/tags/26.8.")).contains("refs/tags/26.8.2"));
+    }
+
+    @Test
+    void aMissingFileHoldsNothing() {
+        assertThrows(ToolCallException.class, () -> http.get(Kind.FILE, "/9.9.9/docs/x.adoc"));
+        assertThrows(ToolCallException.class, () -> http.get(Kind.FILE, "/9.9.9/docs/x.adoc"));
+
+        assertEquals(2, github.requests().size());
+        assertEquals(2, count("file", "404"));
+    }
+
+    @Test
+    void aDownApiHostDoesNotBlockTheRawHost() {
+        DocsHttp split = new DocsHttp("http://127.0.0.1:1/api", github.rawUrl(), Duration.ofMillis(500),
+                Duration.ofMillis(500), null, null, registry, tracer(), clock);
+        assertThrows(ToolCallException.class, () -> split.get(Kind.TAGS, "/git/matching-refs/tags/26.8."));
+
+        ToolCallException e = assertThrows(ToolCallException.class,
+                () -> split.get(Kind.TAGS, "/git/matching-refs/tags/26.8."));
+
+        assertTrue(e.getMessage().startsWith("Keycloak docs unavailable: 127.0.0.1 could not be reached (not retried"),
+                e.getMessage());
+        assertEquals(1, split.get(Kind.FILE, "/test/big/1").length);
     }
 
     @Test

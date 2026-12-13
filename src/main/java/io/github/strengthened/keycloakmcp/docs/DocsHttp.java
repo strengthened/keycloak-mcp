@@ -12,9 +12,12 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodySubscriber;
 import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -53,6 +56,7 @@ import io.quarkus.tls.TlsConfigurationRegistry;
 public class DocsHttp {
 
     static final String NAME = "keycloak.mcp.docs.requests";
+    private static final Duration DOWN_WINDOW = Duration.ofSeconds(60);
     private static final int MB = 1024 * 1024;
 
     /** What a request reads: the base URL it goes to, its size cap and its route template for spans. */
@@ -82,6 +86,8 @@ public class DocsHttp {
     private final MeterRegistry registry;
     private final Tracer tracer;
     private final HttpClient client;
+    private final Clock clock;
+    private final Map<String, Down> down = new ConcurrentHashMap<>();
 
     @Inject
     DocsHttp(DocsConfig config, TlsConfigurationRegistry tls, MeterRegistry registry, Tracer tracer) {
@@ -95,6 +101,12 @@ public class DocsHttp {
     /** {@code ssl} null uses the JDK's default context, {@code proxy} null connects directly. */
     DocsHttp(String apiUrl, String rawUrl, Duration connectTimeout, Duration timeout, SSLContext ssl, ProxySelector proxy,
             MeterRegistry registry, Tracer tracer) {
+        this(apiUrl, rawUrl, connectTimeout, timeout, ssl, proxy, registry, tracer, Clock.systemUTC());
+    }
+
+    DocsHttp(String apiUrl, String rawUrl, Duration connectTimeout, Duration timeout, SSLContext ssl, ProxySelector proxy,
+            MeterRegistry registry, Tracer tracer, Clock clock) {
+        this.clock = clock;
         this.apiUrl = strip(apiUrl);
         this.rawUrl = strip(rawUrl);
         this.timeout = timeout;
@@ -136,6 +148,11 @@ public class DocsHttp {
         long start = System.nanoTime();
         String status = "error";
         try {
+            Down held = down.get(host);
+            if (held != null && clock.instant().isBefore(held.until)) {
+                status = "down";
+                throw fail(span, status, held.message + " (not retried until " + held.until + ")" + held.hint);
+            }
             HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(timeout).GET();
             if (kind.api) {
                 request.header("Accept", "application/vnd.github+json");
@@ -145,11 +162,18 @@ public class DocsHttp {
             status = String.valueOf(response.statusCode());
             span.setAttribute("http.response.status_code", (long) response.statusCode());
             if (response.statusCode() / 100 != 2) {
-                throw fail(span, status, host + " answered " + status + rateLimit(response));
+                String message = host + " answered " + status + rateLimit(response);
+                if (rateLimited(response)) {
+                    hold(host, response.headers().firstValueAsLong("x-ratelimit-reset").stream()
+                            .mapToObj(Instant::ofEpochSecond).findFirst().orElse(clock.instant().plus(DOWN_WINDOW)),
+                            message, "");
+                }
+                throw fail(span, status, message);
             }
             return response.body();
         } catch (TimeoutException e) {
             status = "timeout";
+            hold(host, clock.instant().plus(DOWN_WINDOW), host + " timed out", hint(host));
             throw fail(span, status, host + " timed out" + hint(host));
         } catch (ExecutionException e) {
             status = switch (e.getCause()) {
@@ -164,7 +188,7 @@ public class DocsHttp {
                 case "tls", "timeout", "unreachable", "reset" -> hint(host);
                 default -> "";
             };
-            throw fail(span, status, host + switch (status) {
+            String message = host + switch (status) {
                 case "too_large" -> " sent more than " + kind.cap / MB + " MB";
                 case "tls" -> " failed the TLS handshake (" + e.getCause().getMessage() + ")";
                 case "timeout" -> " timed out";
@@ -172,7 +196,11 @@ public class DocsHttp {
                 case "reset" -> " connection was reset";
                 default -> " failed: " + e.getCause().getClass().getSimpleName() + " (" + e.getCause().getMessage()
                         + ")";
-            } + hint);
+            };
+            if (!hint.isEmpty()) {
+                hold(host, clock.instant().plus(DOWN_WINDOW), message, hint);
+            }
+            throw fail(span, status, message + hint);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw fail(span, status, host + " was interrupted");
@@ -196,15 +224,31 @@ public class DocsHttp {
                 || e instanceof SocketException && message.equalsIgnoreCase("Connection reset");
     }
 
+    /** Lets the next call to each host go to the network. */
+    void forgetDownHosts() {
+        down.clear();
+    }
+
+    /** Fails every call to {@code host} at once until {@code until}, with {@code message} and {@code hint}. */
+    private void hold(String host, Instant until, String message, String hint) {
+        down.put(host, new Down(until, message, hint));
+    }
+
+    private record Down(Instant until, String message, String hint) {
+    }
+
     private static ToolCallException fail(Span span, String errorType, String message) {
         span.setStatus(StatusCode.ERROR).setAttribute("error.type", errorType);
         return new ToolCallException("Keycloak docs unavailable: " + message);
     }
 
-    private static String rateLimit(HttpResponse<?> response) {
-        boolean limited = (response.statusCode() == 403 || response.statusCode() == 429)
+    private static boolean rateLimited(HttpResponse<?> response) {
+        return (response.statusCode() == 403 || response.statusCode() == 429)
                 && response.headers().firstValue("x-ratelimit-remaining").filter("0"::equals).isPresent();
-        return limited ? response.headers().firstValueAsLong("x-ratelimit-reset")
+    }
+
+    private static String rateLimit(HttpResponse<?> response) {
+        return rateLimited(response) ? response.headers().firstValueAsLong("x-ratelimit-reset")
                 .stream().mapToObj(reset -> " (GitHub API rate limit, resets at " + Instant.ofEpochSecond(reset) + ")")
                 .findFirst().orElse(" (GitHub API rate limit)") : "";
     }

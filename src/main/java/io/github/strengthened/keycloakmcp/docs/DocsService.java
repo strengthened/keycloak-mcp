@@ -149,7 +149,7 @@ public class DocsService {
         }
     }
 
-    /** Forgets the connected version, the tag lists and the indexes, so the next call fetches them again. */
+    /** Forgets the connected version, the tag lists, the indexes and the down hosts, so the next call fetches again. */
     public void clearCaches() {
         synchronized (this) {
             connectedExpires = Instant.MIN;
@@ -161,6 +161,7 @@ public class DocsService {
             files.clear();
         }
         tags.clear();
+        http.forgetDownHosts();
     }
 
     /** Every docs operation starts here, so with docs off none reaches GitHub. */
