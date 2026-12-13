@@ -24,6 +24,8 @@ RUN chown 1001 /work \
     && chmod "g+rwX" /work \
     && chown 1001:root /work
 COPY --chown=1001:root --chmod=0755 target/*-runner /work/application
+# The binary's SBOM, from quarkus-cyclonedx: scanners read the Java libraries compiled into the binary from it
+COPY --chown=1001:root --chmod=0444 target/*-runner-cyclonedx.json /work/application.cdx.json
 
 EXPOSE 8080 9000
 USER 1001

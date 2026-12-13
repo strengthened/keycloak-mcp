@@ -12,6 +12,8 @@
 #   TRIVY_IMAGES         space-separated image references to scan instead of the four local tags; the version argument,
 #                        the local-tag check and the repository scan are skipped, and each report is named after its
 #                        reference with / : @ turned into _ (the release workflow scans its images this way)
+#   TRIVY_SBOM           with TRIVY_IMAGES, set to 1 to also write a CycloneDX SBOM of each image to
+#                        target/trivy/<name>.cdx.json (the release workflow attests them)
 #   TRIVY_APP            directory of the packaged application, relative to the repository (target/quarkus-app),
 #                        to scan with the repository instead of the four local tags: its jars as a root filesystem,
 #                        which Trivy reads jars from and fs doesn't; the version argument and the local-tag check are
@@ -70,7 +72,12 @@ scan_repository() {
 }
 if [ -n "$given" ]; then
     for ref in $given; do
-        scan "image-$(printf '%s' "$ref" | tr '/:@' '___')" image "$ref"
+        name="image-$(printf '%s' "$ref" | tr '/:@' '___')"
+        scan "$name" image "$ref"
+        if [ "${TRIVY_SBOM:-}" = 1 ]; then
+            echo "writing the SBOM of $name"
+            trivy image --quiet --format cyclonedx "$ref" > "$out/$name.cdx.json"
+        fi
     done
 elif [ -n "$app" ]; then
     scan app rootfs --scanners vuln "$app"
