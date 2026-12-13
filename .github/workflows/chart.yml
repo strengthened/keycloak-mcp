@@ -1,7 +1,8 @@
 name: Chart
 
 # Checks the Helm chart in pull requests that change it; on a chart-v<version> tag, checks it again, publishes it
-# to GHCR as an OCI chart and creates a draft GitHub release with the packaged chart.
+# to GHCR as an OCI chart, attests the provenance of the package and the OCI chart, and creates a draft GitHub release
+# with the packaged chart.
 on:
   pull_request:
     paths: ['charts/**', '.github/workflows/chart.yml']
@@ -33,6 +34,9 @@ jobs:
     permissions:
       contents: write
       packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,11 +56,27 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: echo "version=$(charts/publish-check.sh "$TAG")" >> "$GITHUB_OUTPUT"
       - name: Package and push
+        id: push
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           helm package charts/keycloak-mcp --destination dist
-          helm push "dist/keycloak-mcp-$VERSION.tgz" oci://ghcr.io/strengthened/charts
+          helm push "dist/keycloak-mcp-$VERSION.tgz" oci://ghcr.io/strengthened/charts 2>&1 | tee push.log
+          digest=$(sed -n 's/^Digest: *//p' push.log)
+          case "$digest" in
+            sha256:*) echo "digest=$digest" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::helm push printed no digest"; exit 1 ;;
+          esac
+      - name: Attest the provenance of the OCI chart
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/strengthened/charts/keycloak-mcp
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Attest the provenance of the packaged chart
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/keycloak-mcp-${{ steps.version.outputs.version }}.tgz
       # Never the latest release: that stays the server's
       - name: Create the draft release
         env:
