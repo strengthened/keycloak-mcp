@@ -90,14 +90,24 @@ public class DocsTags {
     }
 
     private List<Integer> patches(Minor minor) {
+        Patches cached;
         synchronized (cache) {
-            Patches cached = cache.get(minor);
+            cached = cache.get(minor);
             if (cached != null && clock.instant().isBefore(cached.expires())) {
                 return cached.patches();
             }
         }
         // shortcut: concurrent misses on one minor may both fetch; harmless, as both write the same list
-        List<Integer> patches = fetch(minor);
+        List<Integer> patches;
+        try {
+            patches = fetch(minor);
+        } catch (ToolCallException e) {
+            if (cached == null) {
+                throw e;
+            }
+            // an expired list beats no list; its expiry stays, so the next call tries the refresh again
+            return cached.patches();
+        }
         synchronized (cache) {
             cache.put(minor, new Patches(patches, clock.instant().plus(TTL)));
         }
