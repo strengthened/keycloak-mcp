@@ -8,6 +8,10 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+### Added
+
+- `readOnly` sets `MCP_READ_ONLY`, so the server lists only its read-only tools. It needs server 1.2.0 or later.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added
