@@ -1,0 +1,10 @@
+name: Install Maven through the wrapper
+description: >-
+  Installs the Maven distribution that ./mvnw uses, retrying a failed download. Run it after actions/setup-java and
+  before the first ./mvnw call of the job.
+runs:
+  using: composite
+  steps:
+    - name: Install Maven through the wrapper
+      shell: bash
+      run: "${GITHUB_ACTION_PATH}/install.sh"
