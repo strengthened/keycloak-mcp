@@ -78,8 +78,8 @@ exchange works only inside one Keycloak, so the issuer must be a realm of the Ke
 
 ## Browser clients (CORS)
 
-Clients that run outside a browser, such as Claude Code, send no `Origin` header and need no CORS setup. A web page
-can call `/mcp` only from an origin listed in `MCP_CORS_ORIGINS`:
+Clients that run outside a browser, such as coding agents in a terminal or an editor, send no `Origin` header and
+need no CORS setup. A web page can call `/mcp` only from an origin listed in `MCP_CORS_ORIGINS`:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -111,13 +111,14 @@ issuer realm and the scope to request:
 | `https://mcp.example.com/mcp` | `https://mcp.example.com/.well-known/oauth-protected-resource/mcp` | `https://mcp.example.com/mcp` |
 | unset | `https://<request host>/.well-known/oauth-protected-resource` | `https://<request host>` |
 
-Set `MCP_PUBLIC_URL` whenever clients sign in with OAuth. Claude Code checks that the advertised resource is the URL
-it connected to. Behind a proxy, use the public URL. Run the HTTP transport behind TLS whenever it is reachable from
-other machines.
+Set `MCP_PUBLIC_URL` whenever clients sign in with OAuth. Clients such as Claude Code check that the advertised
+resource is the URL they connected to. Behind a proxy, use the public URL. Run the HTTP transport behind TLS whenever
+it is reachable from other machines.
 
 The scope only makes the sign-in request valid; access still needs the `MCP_OIDC_ROLE` role. Create the
-`MCP_OIDC_SCOPE` client scope in the issuer realm, and a public client for Claude Code with redirect URI
-`http://localhost:33418/callback` and an audience mapper for `MCP_OIDC_AUDIENCE`.
+`MCP_OIDC_SCOPE` client scope in the issuer realm, and a public client for the MCP clients with the redirect URIs
+`http://localhost/*` and `http://127.0.0.1/*` and an audience mapper for `MCP_OIDC_AUDIENCE`; see
+[Sign-in callbacks](clients.md#sign-in-callbacks).
 
 ## Health
 
@@ -248,7 +249,8 @@ flowchart TD
 - In `elicit` mode the dialog names the action, the target, the realm and the consequence, and has one checkbox. The
   tool runs only if you accept with the box ticked. Declining, cancelling, leaving the box unticked, or not answering
   in time fails the call, and Keycloak is unchanged. The `confirm` argument is ignored.
-- `elicit` mode needs a client that supports MCP elicitation in form mode, such as Claude Code. A client without it
+- `elicit` mode needs a client that supports MCP elicitation in form mode, such as Claude Code;
+  [MCP clients](clients.md#what-each-client-supports) lists the others. A client without it
   gets an error that names `MCP_CONFIRM_MODE=flag`, and nothing runs.
 - On connections with MCP protocol revision 2026-07-28, the server returns the dialog as an `input_required` result
   and the client asks you before it retries the call. The rules are the same.

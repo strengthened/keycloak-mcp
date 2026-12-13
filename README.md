@@ -4,8 +4,8 @@
 
 # keycloak-mcp
 
-An MCP server for the Keycloak Admin REST API. It lets an MCP client such as Claude Code inspect and administer a
-Keycloak server in plain language, over stdio for one user or over HTTP for a team.
+An MCP server for the Keycloak Admin REST API. It lets an MCP client such as Claude Code, Codex, Gemini CLI, opencode
+or pi inspect and administer a Keycloak server in plain language, over stdio for one user or over HTTP for a team.
 
 **[Homepage](https://strengthened.github.io/projects/keycloak-mcp/)** ·
 [Documentation](#documentation) ·
@@ -36,8 +36,10 @@ claude mcp add keycloak \
   ghcr.io/strengthened/keycloak-mcp:latest -Dquarkus.profile=stdio
 ```
 
-This runs the native image over stdio with a service account of `master`.
-[Admin identity](docs/connect.md#admin-identity) shows how to create one with only the roles you need.
+This adds the server to Claude Code and runs the native image over stdio with a service account of `master`.
+[Admin identity](docs/connect.md#admin-identity) shows how to create one with only the roles you need, and
+[MCP clients](docs/clients.md) shows the same setup for Codex, Gemini CLI, opencode, pi, GitHub Copilot, Cursor, Cline
+and Goose.
 
 > [!WARNING]
 > The write tools change a live Keycloak server, and the MCP client chooses which tool to call and with which
@@ -66,7 +68,7 @@ This runs the native image over stdio with a service account of `master`.
 
 | Setup | Who signs in | Guide |
 | :- | :- | :- |
-| stdio, started by Claude Code for each session | Nobody; the server uses its admin identity | [stdio](docs/connect.md#stdio) |
+| stdio, started by the MCP client for each session | Nobody; the server uses its admin identity | [stdio](docs/connect.md#stdio) |
 | Shared HTTP server behind your reverse proxy | Each user, through the browser | [Shared HTTP server](docs/connect.md#shared-http-server) |
 | Shared HTTP server on Kubernetes, from the Helm chart | Each user, through the browser | [On Kubernetes](docs/connect.md#on-kubernetes) |
 
@@ -90,6 +92,7 @@ for Java 25 and native Linux binaries. The target is Keycloak 26.
 | :- | :- |
 | [Before you use it](docs/risks.md) | The risks of letting an MCP client change a Keycloak server, and how to limit them |
 | [Connect a client](docs/connect.md) | The images, the admin service account for stdio, and a shared HTTP server that acts as each signed-in user, on its own or on Kubernetes |
+| [MCP clients](docs/clients.md) | The client side of each setup for Claude Code, Codex, Gemini CLI, opencode, pi, GitHub Copilot, Cursor, Cline and Goose, and the MCP features each supports |
 | [Configuration](docs/configuration.md) | Target Keycloak and grant types, HTTP authentication, CORS, OAuth sign-in, health, metrics, traces and audit logs, confirmations, client secrets |
 | [Tools](docs/tools.md) | Every tool with an example prompt |
 | [Resources](docs/resources.md) | The read-only realm data and documentation offered as MCP resources |
@@ -108,7 +111,7 @@ Dev Services, so no Keycloak setup is needed:
 ./mvnw verify
 ```
 
-[Development](docs/development.md) covers the local Keycloak, dev mode, connecting Claude Code to a build from source,
+[Development](docs/development.md) covers the local Keycloak, dev mode, connecting a client to a build from source,
 and the release process. Contributions are welcome under [CONTRIBUTING.md](CONTRIBUTING.md), which requires a
 Developer Certificate of Origin sign-off on every commit.
 

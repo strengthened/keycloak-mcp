@@ -10,6 +10,17 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 - A project icon. The server sends it in its `initialize` result, as SVG and as a 64x64 PNG embedded in `data:` URIs,
   so MCP clients that show server icons need no network access to load it.
+- [MCP clients](docs/clients.md): the client side of the stdio, shared HTTP and browserless setups for Claude Code,
+  Codex, Gemini CLI, opencode, pi, VS Code with GitHub Copilot, Copilot CLI, Cursor, Cline and Goose, and the MCP
+  features each supports. Only the Claude Code setup is checked by the project; the other sections follow each
+  client's own documentation.
+
+### Changed
+
+- [Issuer realm](docs/connect.md#issuer-realm): the public client `keycloak-mcp` registers the redirect URIs
+  `http://localhost/*` and `http://127.0.0.1/*` instead of `http://localhost:33418/callback`, so every desktop client
+  can sign in with its own callback. A realm set up with the old URI keeps working for Claude Code; add the two URIs
+  for other clients.
 
 ## [1.2.0] - 2026-12-13
 

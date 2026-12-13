@@ -17,7 +17,8 @@ kcwarden's main branch after it, in this project's own words; it contains no kcw
 setting through a read tool. When a call fails, for example because the signed-in user or the server's admin identity
 lacks a permission, the skill lists the check under "checks that could not run" with the error.
 
-In Claude Code, skills from a server show up as slash commands named `/<server>:<skill>`, and the model may also load
+[MCP clients](clients.md#what-each-client-supports) shows which clients document skills. In Claude Code, skills from
+a server show up as slash commands named `/<server>:<skill>`, and the model may also load
 one on its own when a request matches the skill's description:
 
 ```text

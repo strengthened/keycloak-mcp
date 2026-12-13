@@ -13,7 +13,8 @@ matching tool.
 
 [Realms](tools.md#realms) under Tools describes the realm settings and their groups.
 
-In Claude Code, type `@` and pick a resource, or type its URI with the server name, for example
+How a client offers resources differs; [MCP clients](clients.md#what-each-client-supports) shows which clients read
+them. In Claude Code, type `@` and pick a resource, or type its URI with the server name, for example
 `@keycloak:keycloak://realms/acme`. The server completes the realm name in the template for clients that ask. An
 unknown realm fails with "Realm X not found".
 

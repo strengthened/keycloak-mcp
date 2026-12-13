@@ -14,7 +14,8 @@ also offers [skills](skills.md).
 
 With `MCP_READ_ONLY=true` the server hides `setup-client`; see [Read-only mode](configuration.md#read-only-mode).
 
-In Claude Code, prompts are slash commands named after the server:
+[MCP clients](clients.md#what-each-client-supports) shows which clients offer prompts. In Claude Code, prompts are
+slash commands named after the server:
 
 ```text
 /mcp__keycloak__audit-realm acme
