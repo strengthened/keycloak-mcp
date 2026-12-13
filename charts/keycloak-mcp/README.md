@@ -30,6 +30,13 @@ helm install keycloak-mcp oci://ghcr.io/strengthened/charts/keycloak-mcp --versi
   --set exchangeClientSecret.existingSecret=keycloak-mcp-exchange
 ```
 
+The chart and the images it deploys carry signed build provenance attestations. To check the chart with the
+[GitHub CLI](https://cli.github.com/) before you install it:
+
+```bash
+gh attestation verify oci://ghcr.io/strengthened/charts/keycloak-mcp:<chart version> --repo strengthened/keycloak-mcp
+```
+
 The pod turns ready once it reaches the issuer realm. The install notes print the in-cluster URL and the
 `claude mcp add` command for the public URL. `helm show values oci://ghcr.io/strengthened/charts/keycloak-mcp` lists
 every value with its comment.

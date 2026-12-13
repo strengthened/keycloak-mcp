@@ -8,6 +8,11 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+### Added
+
+- The chart carries a signed build provenance attestation in GHCR and on its GitHub release, checked with
+  `gh attestation verify`.
+
 ## [1.0.0] - 2026-12-12
 
 ### Added

@@ -52,6 +52,23 @@ Both run the HTTP transport on port 8080 by default. To switch to stdio, pass `-
 `docker run` for the Java image, or add `-Dquarkus.profile=stdio` after the image name for the native one: arguments
 after the image name go to the native server, while the Java image passes them to the application, not to Java.
 
+Each image carries a signed build provenance attestation, which shows that the release workflow of this repository
+built it from the release tag. Check it with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify oci://ghcr.io/strengthened/keycloak-mcp:<version>-native --repo strengthened/keycloak-mcp
+```
+
+Each per-CPU image also carries a signed CycloneDX SBOM that lists its operating system packages and Java libraries.
+The native image keeps the SBOM of its binary in `/work/application.cdx.json`, so scanners such as Trivy find the
+libraries compiled into it. To verify the SBOM attestation and print the SBOM, pass the digest of the image for your
+CPU, which `docker buildx imagetools inspect` lists:
+
+```bash
+gh attestation verify oci://ghcr.io/strengthened/keycloak-mcp@<digest> --repo strengthened/keycloak-mcp \
+  --predicate-type https://cyclonedx.org/bom --format json --jq '.[].verificationResult.statement.predicate'
+```
+
 ### Without Docker
 
 The release assets are:
@@ -61,12 +78,20 @@ The release assets are:
 | `keycloak-mcp-<version>.zip` | Any OS with Java 25 |
 | `keycloak-mcp-<version>-linux-amd64` | Linux on x86-64 |
 | `keycloak-mcp-<version>-linux-arm64` | Linux on ARM64 |
-| `SHA256SUMS` | The SHA-256 checksums of the three files above |
+| `*.cdx.json` | The CycloneDX SBOM of each file above, with the same name |
+| `SHA256SUMS` | The SHA-256 checksums of the files above |
 
 Check the files you downloaded against `SHA256SUMS`, in the directory that holds them:
 
 ```bash
 sha256sum -c --ignore-missing SHA256SUMS
+```
+
+Each asset also carries a signed build provenance attestation, which shows that the release workflow of this
+repository built it from the release tag:
+
+```bash
+gh attestation verify keycloak-mcp-<version>-linux-amd64 --repo strengthened/keycloak-mcp
 ```
 
 The zip holds the directory `quarkus-app`; run the server with `java -jar quarkus-app/quarkus-run.jar`. The binary
