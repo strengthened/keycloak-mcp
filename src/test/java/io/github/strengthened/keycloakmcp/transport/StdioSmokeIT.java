@@ -171,6 +171,57 @@ class StdioSmokeIT {
     }
 
     @Test
+    void stdioReadOnlyServesOnlyReadOnlyTools() throws Exception {
+        Path stderr = Files.createTempFile(Path.of("target"), "stdio-read-only", ".err");
+        ProcessBuilder builder = new ProcessBuilder(AppLauncher.command("-Dquarkus.profile=stdio"))
+                .redirectError(stderr.toFile());
+        builder.environment().putAll(Map.of(
+                "KEYCLOAK_URL", keycloakUrl,
+                "KEYCLOAK_USERNAME", "admin",
+                "KEYCLOAK_PASSWORD", "admin",
+                "MCP_READ_ONLY", "true"));
+        Process process = builder.start();
+        List<String> stdout = new ArrayList<>();
+        try (Writer stdin = process.outputWriter(StandardCharsets.UTF_8);
+                BufferedReader out = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            send(stdin, """
+                    {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25",\
+                    "capabilities":{},"clientInfo":{"name":"stdio-smoke","version":"1"}}}""");
+            readUntilId(out, 1, stdout);
+            send(stdin, """
+                    {"jsonrpc":"2.0","method":"notifications/initialized"}""");
+            send(stdin, """
+                    {"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+            JsonNode list = readUntilId(out, 2, stdout);
+            // master is refused by ProtectMaster, so the call changes nothing even if the filter let it through
+            send(stdin, """
+                    {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"createRealm",\
+                    "arguments":{"realm":"master","confirm":true}}}""");
+            JsonNode write = readUntilId(out, 3, stdout);
+            send(stdin, """
+                    {"jsonrpc":"2.0","id":4,"method":"prompts/list"}""");
+            JsonNode prompts = readUntilId(out, 4, stdout);
+
+            List<JsonNode> tools = StreamSupport.stream(list.path("result").path("tools").spliterator(), false)
+                    .toList();
+            Set<String> names = tools.stream().map(tool -> tool.get("name").asText())
+                    .collect(Collectors.toCollection(TreeSet::new));
+            assertTrue(names.contains("listRealms"), names.toString());
+            assertFalse(names.contains("createRealm"), names.toString());
+            tools.forEach(tool -> assertTrue(tool.path("annotations").path("readOnlyHint").asBoolean(),
+                    tool.toString()));
+
+            assertTrue(write.path("error").path("message").asText().contains("createRealm"), write.toString());
+            assertFalse(prompts.toString().contains("setup-client"), prompts.toString());
+            assertTrue(prompts.toString().contains("audit-realm"), prompts.toString());
+        } finally {
+            process.destroy();
+            process.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
     void stdioListensOnNoManagementPort() throws Exception {
         Path stderr = Files.createTempFile(Path.of("target"), "stdio-management", ".err");
         ProcessBuilder builder = new ProcessBuilder(AppLauncher.command("-Dquarkus.profile=stdio"))
