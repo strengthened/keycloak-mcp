@@ -6,6 +6,11 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- [Read-only mode](docs/configuration.md#read-only-mode): `MCP_READ_ONLY=true` lists and runs only the tools whose
+  `readOnlyHint` is true, and hides the `setup-client` prompt. The Helm chart sets it with `readOnly`.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

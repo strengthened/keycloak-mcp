@@ -58,7 +58,9 @@ The risks to know about:
 - **The server can do whatever the Keycloak identity it acts as can do.** Over stdio that is its admin account: give it
   only the roles it needs, and only in the realms it must manage. Over HTTP it acts as each signed-in user, so every
   user with the `mcp-admin` role can do through the MCP client whatever their own Keycloak admin roles allow; grant
-  `mcp-admin` only to users whose admin roles you would let an AI client use.
+  `mcp-admin` only to users whose admin roles you would let an AI client use. `MCP_READ_ONLY=true` hides the write
+  tools from the model (see [Read-only mode](configuration.md#read-only-mode)), but only those Keycloak roles stop a
+  change: for a read-only assistant, give the identity read-only roles as well.
 - **Data ends up in the client.** Users, attributes, events (with IP addresses, usernames and, when asked for, the JSON
   of admin changes), who holds each role, service account roles, the config of client and scope mappers (including any
   hardcoded claim values), realm settings attached as [resources](resources.md), and, when enabled,

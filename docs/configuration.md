@@ -255,6 +255,25 @@ flowchart TD
 - `flag` mode is for clients without elicitation. There the client decides on its own whether to send
   `confirm=true`; see [Before you use it](risks.md).
 
+## Read-only mode
+
+Read-only mode limits the server to the tools that change nothing in Keycloak. It is off by default:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MCP_READ_ONLY` | `false` | `true` lists and runs only the tools whose `readOnlyHint` is true, over stdio and HTTP |
+
+- With the variable on, the write tools are missing from the tool list, and a call to one fails as an unknown tool.
+  [Tools](tools.md) marks the tools that stay as read-only in the Effect column.
+- The `setup-client` [prompt](prompts.md) is hidden too, because it only creates things. The other prompts, the
+  resources and the [skills](skills.md) stay. The `safe-changes` and `flow-change` skills still describe changes, but
+  the model finds no tool to make them.
+- The switch is independent of [client secrets](#client-secrets). With both on, `getClientSecret` stays, because it
+  only reads, and `regenerateClientSecret` is gone.
+- The switch keeps write tools out of the model's reach; it is not a permission. Give the Keycloak identity the
+  server acts as only the roles it needs, such as `view-realm`, `view-users` and `view-clients`; see
+  [Before you use it](risks.md).
+
 ## Client secrets
 
 `getClientSecret` and `regenerateClientSecret` return a confidential client's live secret. They are off by default:
