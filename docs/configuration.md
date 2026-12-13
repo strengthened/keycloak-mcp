@@ -31,7 +31,7 @@ points to another host. Hostname verification stays on.
 
 A file that is missing or unreadable stops startup with an error that names the path. Unset, the server trusts the
 JDK's trust store, as before. The docs client keeps its own trust store, set with `MCP_DOCS_TLS_CONFIGURATION`; see
-[Keycloak documentation](#keycloak-documentation). [Connect Claude Code](connect.md#private-ca) shows the file
+[Keycloak documentation](#keycloak-documentation). [Connect a client](connect.md#private-ca) shows the file
 mounted into the container and the chart's `keycloakCaBundle` value.
 
 ## Grant types
