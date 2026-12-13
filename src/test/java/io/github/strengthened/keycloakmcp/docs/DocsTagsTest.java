@@ -30,9 +30,8 @@ class DocsTagsTest {
     void start() {
         github = new FakeGitHub();
         github.start();
-        DocsHttp http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofSeconds(5), Duration.ofSeconds(5), null, null,
-                new SimpleMeterRegistry(),
-                TracerProvider.noop().get("test"));
+        DocsHttp http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofSeconds(5), Duration.ofSeconds(5), null,
+                null, new SimpleMeterRegistry(), TracerProvider.noop().get("test"), clock);
         tags = new DocsTags(http, new ObjectMapper(), clock);
     }
 
@@ -85,6 +84,35 @@ class DocsTagsTest {
         clock.advance(Duration.ofMinutes(2));
         tags.resolve("26.2.9");
         assertEquals(2, github.requests().size());
+    }
+
+    @Test
+    void anExpiredListIsServedWhenItsRefreshFails() {
+        Tag before = tags.resolve("26.2.12");
+        github.stop();
+        clock.advance(Duration.ofHours(2));
+
+        assertEquals(before, tags.resolve("26.2.12"));
+        assertEquals(before, tags.resolve("26.2.12"));
+        assertThrows(ToolCallException.class, () -> tags.resolve("26.8.2"));
+    }
+
+    @Test
+    void theRefreshIsTriedAgainOnceTheHostIsNotHeldDown() {
+        tags.resolve("26.2.12");
+        github.stop();
+        clock.advance(Duration.ofHours(2));
+        tags.resolve("26.2.12");
+        github.restart();
+        github.reset();
+
+        tags.resolve("26.2.12");
+        assertEquals(0, github.requests().size());
+        clock.advance(Duration.ofSeconds(61));
+        tags.resolve("26.2.12");
+        assertEquals(1, github.requests().size());
+        tags.resolve("26.2.12");
+        assertEquals(1, github.requests().size());
     }
 
     static final class MutableClock extends Clock {
