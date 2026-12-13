@@ -8,6 +8,10 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+### Added
+
+- `icon` in `Chart.yaml` points to the project icon, which Helm repositories such as Artifact Hub show.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added

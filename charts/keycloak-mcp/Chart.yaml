@@ -5,6 +5,7 @@ type: application
 version: 1.2.0
 appVersion: "1.2.0"
 home: https://github.com/strengthened/keycloak-mcp
+icon: https://raw.githubusercontent.com/strengthened/keycloak-mcp/main/docs/assets/icon.svg
 sources:
   - https://github.com/strengthened/keycloak-mcp
 keywords: [keycloak, mcp, model-context-protocol]
