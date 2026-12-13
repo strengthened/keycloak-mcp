@@ -17,6 +17,11 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 - `docs.network` sets `MCP_DOCS_NETWORK=false` when it is false, so the server serves the docs directory only. Rendering
   fails when it is false with docs on and no docs source.
 
+### Fixed
+
+- The pod mounts an `emptyDir` at `/tmp`, so the JVM image (`image.tag=<appVersion>`) starts under the read-only root
+  filesystem. Before, it crashed because Vert.x could not create `/tmp/vertx-cache`. The native image is unaffected.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added
