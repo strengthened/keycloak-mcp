@@ -1,7 +1,8 @@
 name: Release
 
 # Builds a release from a tag v<version> that matches the pom version: multi-arch images on GHCR and a draft
-# GitHub Release with the JVM app, the native binaries and SHA256SUMS. The maintainer publishes the draft.
+# GitHub Release with the JVM app, the native binaries, their CycloneDX SBOMs and SHA256SUMS. Every asset and image
+# gets a signed build provenance attestation, and each image an SBOM attestation. The maintainer publishes the draft.
 
 on:
   push:
@@ -96,12 +97,15 @@ jobs:
         run: |
           ./mvnw -B verify -Dnative -Dquarkus.package.jar.enabled=true -Djacoco.skip=true \
             -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false
+      # Each file ships with the SBOM quarkus-cyclonedx wrote for it
       - name: Collect the release assets
         run: |
           mkdir dist
           cp "target/keycloak-mcp-$VERSION-runner" "dist/keycloak-mcp-$VERSION-linux-$ARCH"
+          cp "target/keycloak-mcp-$VERSION-runner-cyclonedx.json" "dist/keycloak-mcp-$VERSION-linux-$ARCH.cdx.json"
           if [ "$ARCH" = amd64 ]; then
             (cd target && zip -qr "../dist/keycloak-mcp-$VERSION.zip" quarkus-app)
+            cp target/quarkus-run-cyclonedx.json "dist/keycloak-mcp-$VERSION.cdx.json"
           fi
           ls -l dist
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -111,8 +115,8 @@ jobs:
             docker buildx build --load --provenance=false -f "src/main/docker/Dockerfile.$flavor-distroless" \
               -t "keycloak-mcp-scan:$flavor" --metadata-file "scan-$flavor.json" .
           done
-      - name: Scan both images
-        run: TRIVY_IMAGES="keycloak-mcp-scan:jvm keycloak-mcp-scan:native" docker/trivy-scan.sh
+      - name: Scan both images and write their SBOMs
+        run: TRIVY_SBOM=1 TRIVY_IMAGES="keycloak-mcp-scan:jvm keycloak-mcp-scan:native" docker/trivy-scan.sh
       - name: Show the scan verdicts
         if: failure()
         run: cat target/trivy/*.verdict.txt || true
@@ -139,10 +143,23 @@ jobs:
             echo "$pushed" > "digests/$flavor-$ARCH"
           done
           cat digests/*
+      # Named like the digests, so publish attests each SBOM to the image it describes
+      - name: Collect the image SBOMs
+        run: |
+          mkdir sboms
+          for flavor in jvm native; do
+            cp "target/trivy/image-keycloak-mcp-scan_$flavor.cdx.json" "sboms/$flavor-$ARCH.cdx.json"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digests-${{ matrix.arch }}
           path: digests
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sboms-${{ matrix.arch }}
+          path: sboms
           if-no-files-found: error
           retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -152,12 +169,16 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The only job that signs: it runs after verify, and builds nothing
   publish:
     needs: [check, verify, build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     env:
       VERSION: ${{ needs.check.outputs.version }}
       PRERELEASE: ${{ needs.check.outputs.prerelease }}
@@ -175,6 +196,19 @@ jobs:
           pattern: assets-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sboms-*
+          path: sboms
+          merge-multiple: true
+      - name: Read the per-arch digests
+        id: digests
+        run: |
+          for flavor in jvm native; do
+            for arch in amd64 arm64; do
+              echo "${flavor}_$arch=$(cat "digests/$flavor-$arch")" >> "$GITHUB_OUTPUT"
+            done
+          done
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -182,6 +216,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Create the multi-arch tags
+        id: tags
         run: |
           # tag_flavor <flavor> <description> <tag>...: one index over the amd64 and arm64 digests of a flavor
           tag_flavor() {
@@ -202,6 +237,8 @@ jobs:
               --annotation "index:org.opencontainers.image.licenses=EUPL-1.2" \
               $sources
             docker buildx imagetools inspect "$IMAGE:$1"
+            echo "$flavor=$(docker buildx imagetools inspect "$IMAGE:$1" --format '{{json .Manifest}}' | jq -r .digest)" \
+              >> "$GITHUB_OUTPUT"
           }
           tag_flavor jvm "MCP server for the Keycloak Admin API (JVM, distroless)" "$VERSION"
           if [ "$PRERELEASE" = true ]; then
@@ -209,6 +246,46 @@ jobs:
           else
             tag_flavor native "MCP server for the Keycloak Admin API (native, distroless)" "$VERSION-native" latest
           fi
+      - name: Attest the provenance of the jvm image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.tags.outputs.jvm }}
+          push-to-registry: true
+      - name: Attest the provenance of the native image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.tags.outputs.native }}
+          push-to-registry: true
+      - name: Attest the SBOM of the jvm amd64 image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.digests.outputs.jvm_amd64 }}
+          sbom-path: sboms/jvm-amd64.cdx.json
+          push-to-registry: true
+      - name: Attest the SBOM of the jvm arm64 image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.digests.outputs.jvm_arm64 }}
+          sbom-path: sboms/jvm-arm64.cdx.json
+          push-to-registry: true
+      - name: Attest the SBOM of the native amd64 image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.digests.outputs.native_amd64 }}
+          sbom-path: sboms/native-amd64.cdx.json
+          push-to-registry: true
+      - name: Attest the SBOM of the native arm64 image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.digests.outputs.native_arm64 }}
+          sbom-path: sboms/native-arm64.cdx.json
+          push-to-registry: true
       # A pre-release takes the section of its release version: v0.1.0-rc.1 uses ## [0.1.0]
       - name: Write the release notes
         run: |
@@ -227,6 +304,10 @@ jobs:
           cd dist
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
+      - name: Attest the provenance of the release assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
