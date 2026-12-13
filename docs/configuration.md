@@ -354,6 +354,11 @@ version for 10 minutes, and the last 4 release indexes and 200 files until resta
 - **Telemetry.** Each request is timed as `keycloak.mcp.docs.requests`, tagged with `host`, `kind` (`tags`, `tree`,
   `file`) and `status`, and traced as a client span `GET docs <kind>`. Doc paths and tags never become tags or span
   names, and no trace context is sent to GitHub. `status` is the HTTP status code of the answer, or one of `timeout`,
-  `unreachable`, `reset` (the connection closed or was reset before an answer), `tls`, `too_large` or `error`. The
+  `unreachable`, `reset` (the connection closed or was reset before an answer), `tls`, `too_large`, `down` (see below) or
+  `error`. The
   span's `error.type` holds the same value. A `timeout`, `unreachable`, `reset` or `tls` failure ends with a hint to
   set `MCP_DOCS_ENABLED=false` or to point `MCP_DOCS_API_URL` and `MCP_DOCS_RAW_URL` at a mirror.
+- **Unreachable host.** After a `timeout`, `unreachable`, `reset` or `tls` failure the client stops calling that host
+  for 60 seconds: each call fails at once with the same message plus `(not retried until <time>)`, makes no request and
+  is recorded as `down`. A GitHub API rate limit holds the host until the reset time GitHub sends. Other failures, such
+  as a `404`, hold nothing. The API and raw hosts are held separately.
