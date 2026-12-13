@@ -32,8 +32,8 @@ import io.quarkiverse.mcp.server.ToolCallException;
 class DocsHttpTest {
 
     static final String PREFIX = "Keycloak docs unavailable: localhost ";
-    static final String HINT = ". Without access to localhost, set MCP_DOCS_ENABLED=false, or set MCP_DOCS_API_URL and "
-            + "MCP_DOCS_RAW_URL to a mirror.";
+    static final String HINT = ". Without access to localhost, set MCP_DOCS_ENABLED=false, set MCP_DOCS_DIR to a directory "
+            + "of docs, or set MCP_DOCS_API_URL and MCP_DOCS_RAW_URL to a mirror.";
 
     FakeGitHub github;
     SimpleMeterRegistry registry;

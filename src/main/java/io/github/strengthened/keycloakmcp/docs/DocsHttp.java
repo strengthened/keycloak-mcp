@@ -233,7 +233,8 @@ public class DocsHttp {
     /** What to do when the docs host cannot be reached; appended to the four network failures only. */
     private static String hint(String host) {
         return ". Without access to " + host
-                + ", set MCP_DOCS_ENABLED=false, or set MCP_DOCS_API_URL and MCP_DOCS_RAW_URL to a mirror.";
+                + ", set MCP_DOCS_ENABLED=false, set MCP_DOCS_DIR to a directory of docs, or set MCP_DOCS_API_URL and"
+                + " MCP_DOCS_RAW_URL to a mirror.";
     }
 
     /** The JDK client reports a peer that closes or resets before answering as one of these two. */

@@ -85,7 +85,9 @@ The risks to know about:
   `api.github.com` and `raw.githubusercontent.com`, or the mirror you set, so GitHub sees the server's IP address, the
   Keycloak minor release it asks about and the doc paths it reads. The doc text is written by the Keycloak project
   for that release; the model reads it as reference material, and a doc can still be wrong for your setup or carry
-  text that tries to steer the model. See [Keycloak documentation](configuration.md#keycloak-documentation).
+  text that tries to steer the model. With `MCP_DOCS_DIR`, the server serves the files of that directory as they are,
+  to the same client and with the same caveats, so build it only from a source you trust. See
+  [Keycloak documentation](configuration.md#keycloak-documentation).
 
 - **A secret given to the Helm chart as a value is stored by Helm.** With `exchangeClientSecret.value`, the
   [chart](../charts/keycloak-mcp/README.md) puts the exchange client's secret in Helm's release Secret, where
