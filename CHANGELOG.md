@@ -6,6 +6,14 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Every release asset and image carries a signed build provenance attestation, checked with
+  `gh attestation verify`; see [Get the server](docs/connect.md#get-the-server).
+- CycloneDX SBOMs: one release asset per binary and for the JVM application, a signed SBOM attestation per image, and
+  the binary's SBOM in the native images as `/work/application.cdx.json`, so image scanners see the Java libraries
+  compiled into it.
+
 ## [1.0.0] - 2026-12-12
 
 ### Added
