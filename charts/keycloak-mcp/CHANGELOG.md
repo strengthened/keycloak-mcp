@@ -8,10 +8,16 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
 ### Added
 
 - The chart carries a signed build provenance attestation in GHCR and on its GitHub release, checked with
   `gh attestation verify`.
+
+### Changed
+
+- `appVersion` is `1.1.0`.
 
 ## [1.0.0] - 2026-12-12
 
@@ -76,7 +82,8 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 - Pod and container security contexts that meet the Pod Security "restricted" profile, and a values schema that
   rejects overrides breaking it.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v1.0.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v1.1.0...HEAD
+[1.1.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.1.0
 [1.0.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.0.0
 [0.4.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v0.4.0
 [0.3.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v0.3.0
