@@ -419,8 +419,9 @@ The documentation does not cover OAuth sign-in or a pre-registered client ID. To
 token:
 
 ```bash
-copilot mcp add --transport http keycloak https://mcp.example.com/mcp \
-  --header "Authorization: Bearer <token>"
+copilot mcp add --transport http \
+  --header "Authorization: Bearer <token>" \
+  keycloak https://mcp.example.com/mcp
 ```
 
 ## Cursor
@@ -473,7 +474,7 @@ variable.
 
 ## Cline
 
-Documentation, read 2026-12-13: <https://docs.cline.bot/mcp/configuring-mcp-servers>.
+Documentation, read 2026-12-13: <https://docs.cline.bot/mcp/mcp-overview>.
 
 Servers live under `mcpServers` in `cline_mcp_settings.json`, which the "Configure MCP Servers" button opens, or in
 `~/.cline/data/settings/cline_mcp_settings.json` for the CLI.
