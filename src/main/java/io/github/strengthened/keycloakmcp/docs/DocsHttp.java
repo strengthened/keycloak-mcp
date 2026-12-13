@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.ProxySelector;
+import java.net.SocketException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -155,6 +156,7 @@ public class DocsHttp {
                 case SSLException _ -> "tls";
                 case HttpTimeoutException _ -> "timeout";
                 case ConnectException _ -> "unreachable";
+                case IOException io when isReset(io) -> "reset";
                 default -> "error";
             };
             throw fail(span, status, host + switch (status) {
@@ -162,7 +164,9 @@ public class DocsHttp {
                 case "tls" -> " failed the TLS handshake (" + e.getCause().getMessage() + ")";
                 case "timeout" -> " timed out";
                 case "unreachable" -> " could not be reached";
-                default -> " failed: " + e.getCause().getClass().getSimpleName();
+                case "reset" -> " connection was reset";
+                default -> " failed: " + e.getCause().getClass().getSimpleName() + " (" + e.getCause().getMessage()
+                        + ")";
             });
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -172,6 +176,13 @@ public class DocsHttp {
             Timer.builder(NAME).tag("host", host).tag("kind", kind.tag()).tag("status", status).register(registry)
                     .record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
         }
+    }
+
+    /** The JDK client reports a peer that closes or resets before answering as one of these two. */
+    private static boolean isReset(IOException e) {
+        String message = e.getMessage() == null ? "" : e.getMessage();
+        return message.equals("HTTP/1.1 header parser received no bytes")
+                || e instanceof SocketException && message.equalsIgnoreCase("Connection reset");
     }
 
     private static ToolCallException fail(Span span, String errorType, String message) {

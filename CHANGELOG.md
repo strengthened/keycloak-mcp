@@ -6,6 +6,12 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- A docs request that ends in a connection reset now fails with `connection was reset` and the status `reset` on
+  `keycloak.mcp.docs.requests` and on the span, instead of `failed: IOException`. Other network errors keep the
+  message of their cause.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added
