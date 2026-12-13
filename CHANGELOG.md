@@ -6,6 +6,11 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A project icon. The server sends it in its `initialize` result, as SVG and as a 64x64 PNG embedded in `data:` URIs,
+  so MCP clients that show server icons need no network access to load it.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added
