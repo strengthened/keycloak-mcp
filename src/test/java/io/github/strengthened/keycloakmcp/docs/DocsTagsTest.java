@@ -4,13 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Clock;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -84,6 +87,47 @@ class DocsTagsTest {
         clock.advance(Duration.ofMinutes(2));
         tags.resolve("26.2.9");
         assertEquals(2, github.requests().size());
+    }
+
+    private DocsTags withDir(Path dir, boolean network, String... tagsInDir) {
+        DocsHttp http = new DocsHttp(github.apiUrl(), github.rawUrl(), Duration.ofSeconds(5), Duration.ofSeconds(5),
+                null, null, new SimpleMeterRegistry(), TracerProvider.noop().get("test"), clock);
+        return new DocsTags(http, new ObjectMapper(), clock, new DocsDir(OfflineDocs.empty(dir, tagsInDir)),
+                network);
+    }
+
+    @Test
+    void anExactLocalTagMakesNoRequest(@TempDir Path dir) {
+        assertEquals(new Tag("26.2.5", "26.2.5", true), withDir(dir, true, "26.2.5").resolve("26.2.5"));
+
+        assertEquals(List.of(), github.requests());
+    }
+
+    @Test
+    void aMissingLocalTagGoesToTheNetwork(@TempDir Path dir) {
+        assertEquals(new Tag("26.2.12", "26.2.16", false), withDir(dir, true, "26.8.2").resolve("26.2.12"));
+
+        assertEquals(1, github.requests().size());
+    }
+
+    @Test
+    void withTheNetworkDownTheNewestLocalTagOfTheMinorAnswers(@TempDir Path dir) {
+        DocsTags local = withDir(dir, true, "26.2.3", "26.2.5", "26.4.6");
+        github.stop();
+
+        assertEquals(new Tag("26.2.12", "26.2.5", false), local.resolve("26.2.12"));
+        assertThrows(ToolCallException.class, () -> local.resolve("26.8.2"));
+    }
+
+    @Test
+    void withTheNetworkOffNoRequestIsMade(@TempDir Path dir) {
+        DocsTags local = withDir(dir, false, "26.2.3", "26.2.5");
+
+        assertEquals(new Tag("26.2.5", "26.2.5", true), local.resolve("26.2.5"));
+        assertEquals(new Tag("26.2.12", "26.2.5", false), local.resolve("26.2.12"));
+        ToolCallException e = assertThrows(ToolCallException.class, () -> local.resolve("26.9.1"));
+        assertEquals("No Keycloak docs for version 26.9.1: no release tag 26.9.x", e.getMessage());
+        assertEquals(List.of(), github.requests());
     }
 
     @Test

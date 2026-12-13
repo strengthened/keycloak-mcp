@@ -13,7 +13,8 @@ import io.quarkus.runtime.StartupEvent;
 /**
  * Asks the docs API one question at startup, in the background, so a host that cannot be reached shows up as one
  * warning at once and is held down before the first tool call. The question is the tag list of release {@code 0.0.},
- * which GitHub answers with an empty list and which counts as one request of its unauthenticated limit.
+ * which GitHub answers with an empty list and which counts as one request of its unauthenticated limit. With docs off
+ * or the network off it asks nothing.
  */
 @Singleton
 public class DocsProbe {
@@ -32,7 +33,7 @@ public class DocsProbe {
 
     /** @return the warning to log, empty when docs are off or the host answers */
     Optional<String> check() {
-        if (!config.enabled()) {
+        if (!config.enabled() || !config.network()) {
             return Optional.empty();
         }
         try {

@@ -321,14 +321,16 @@ off by default.
 
 The [doc tools](tools.md#keycloak-documentation), the `keycloak://docs/{path}` [resource](resources.md) and the
 `review-upgrade` [prompt](prompts.md) read the Keycloak documentation from GitHub on demand. The server sends GET
-requests only, with no credentials, follows no redirects and gives up after 10 seconds. It caches the connected
-version for 10 minutes, and the last 4 release indexes and 200 files until restart.
+requests only, with no credentials, follows no redirects, waits 3 seconds to connect and gives up after 10 seconds. It
+caches the connected version for 10 minutes, and the last 4 release indexes and 200 files until restart.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `MCP_DOCS_ENABLED` | `true` | `false` removes the doc tools, the docs resource template and `review-upgrade`, and stops every call to GitHub; `getServerVersion` then has no `docsTag` |
 | `MCP_DOCS_API_URL` | `https://api.github.com/repos/keycloak/keycloak` | GitHub API URL of the repository, for the release tags and the index of `docs/` |
 | `MCP_DOCS_RAW_URL` | `https://raw.githubusercontent.com/keycloak/keycloak` | Raw file URL of the repository, for the files |
+| `MCP_DOCS_DIR` | unset | A directory with one folder per release tag, `<dir>/26.8.2/docs/...`, read before the network. A version whose tag has no folder goes to GitHub, or, when GitHub cannot be reached, to the newest tag of its minor in the directory (`exactMatch` is then `false`). Folder names that are not `major.minor.patch` are ignored, and a new folder needs a restart. Startup fails when it is not a readable directory |
+| `MCP_DOCS_NETWORK` | `true` | `false` serves `MCP_DOCS_DIR` only: no docs request leaves the server and the startup check is skipped. Startup fails when it is `false` and `MCP_DOCS_DIR` is unset |
 | `MCP_DOCS_TLS_CONFIGURATION` | unset | Name of a Quarkus TLS registry configuration whose trust store the docs client uses; unset uses the JDK's trust store |
 | `MCP_DOCS_PROXY` | unset | `host:port` of an HTTP proxy for the docs client |
 | `MCP_DOCS_NO_PROXY` | unset | Comma-separated host names, or `.suffix` entries, the docs client reaches without the proxy |

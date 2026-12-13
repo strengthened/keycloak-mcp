@@ -6,6 +6,14 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `MCP_DOCS_DIR`: a directory of docs, one folder per release tag (`<dir>/26.8.2/docs/...`), that the doc tools, the
+  docs resource and `getServerVersion` read before GitHub. A version whose tag is not in the directory goes to GitHub,
+  or, when GitHub cannot be reached, to the newest tag of its minor in the directory.
+- `MCP_DOCS_NETWORK=false` serves `MCP_DOCS_DIR` only, so no docs request leaves the server. Startup fails when it is
+  set without `MCP_DOCS_DIR`, and when `MCP_DOCS_DIR` is not a readable directory.
+
 ### Changed
 
 - After a docs request fails with a timeout, a refused connection, a reset or a TLS error, the client stops calling that

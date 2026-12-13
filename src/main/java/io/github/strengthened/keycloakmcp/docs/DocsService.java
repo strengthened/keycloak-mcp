@@ -46,6 +46,8 @@ public class DocsService {
     @Inject
     DocsHttp http;
     @Inject
+    DocsDir dir;
+    @Inject
     DocsTags tags;
     @Inject
     ObjectMapper json;
@@ -194,11 +196,21 @@ public class DocsService {
                 return cached;
             }
         }
-        String content = new String(http.get(Kind.FILE, "/" + tag + "/docs/" + path), StandardCharsets.UTF_8);
+        byte[] body = dir.has(tag) ? dir.read(tag, path) : http.get(Kind.FILE, "/" + tag + "/docs/" + path);
+        String content = new String(body, StandardCharsets.UTF_8);
         synchronized (files) {
             files.put(key, content);
         }
         return content;
+    }
+
+    private DocsIndex fetchIndex(String tag) {
+        byte[] body = http.get(Kind.TREE, "/git/trees/" + tag + ":docs?recursive=1");
+        try {
+            return DocsIndex.of(json.readTree(body));
+        } catch (IOException e) {
+            throw new ToolCallException("Keycloak docs unavailable: the index of " + tag + " is not JSON");
+        }
     }
 
     private DocsIndex index(String tag) {
@@ -208,13 +220,7 @@ public class DocsService {
                 return cached;
             }
         }
-        byte[] body = http.get(Kind.TREE, "/git/trees/" + tag + ":docs?recursive=1");
-        DocsIndex index;
-        try {
-            index = DocsIndex.of(json.readTree(body));
-        } catch (IOException e) {
-            throw new ToolCallException("Keycloak docs unavailable: the index of " + tag + " is not JSON");
-        }
+        DocsIndex index = dir.has(tag) ? DocsIndex.of(dir.entries(tag)) : fetchIndex(tag);
         synchronized (indexes) {
             indexes.put(tag, index);
         }

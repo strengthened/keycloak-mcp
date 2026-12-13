@@ -56,6 +56,13 @@ class DocsProbeTest {
     }
 
     @Test
+    void networkOffMakesNoRequest() {
+        assertEquals(Optional.empty(), new DocsProbe(config(true, false), http).check());
+
+        assertEquals(List.of(), github.requests());
+    }
+
+    @Test
     void docsOffMakeNoRequest() {
         assertEquals(Optional.empty(), new DocsProbe(config(false), http).check());
 
@@ -72,7 +79,13 @@ class DocsProbeTest {
     }
 
     private static DocsConfig config(boolean enabled) {
+        return config(enabled, true);
+    }
+
+    private static DocsConfig config(boolean enabled, boolean network) {
         return (DocsConfig) Proxy.newProxyInstance(DocsConfig.class.getClassLoader(),
-                new Class<?>[] { DocsConfig.class }, (proxy, method, args) -> enabled);
+                new Class<?>[] { DocsConfig.class }, (proxy, method, args) -> method.getName().equals("network")
+                        ? network
+                        : enabled);
     }
 }
