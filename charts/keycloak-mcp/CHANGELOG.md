@@ -8,6 +8,8 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
 ### Added
 
 - `icon` in `Chart.yaml` points to the project icon, which Helm repositories such as Artifact Hub show.
@@ -16,6 +18,7 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 - The install notes name the redirect URIs `http://localhost/*` and `http://127.0.0.1/*` that the `keycloak-mcp`
   client needs, and link the setup of MCP clients other than Claude Code.
+- `appVersion` is `1.3.0`.
 
 ## [1.2.0] - 2026-12-13
 
@@ -101,7 +104,8 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 - Pod and container security contexts that meet the Pod Security "restricted" profile, and a values schema that
   rejects overrides breaking it.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v1.2.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v1.3.0...HEAD
+[1.3.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.3.0
 [1.2.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.2.0
 [1.1.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.1.0
 [1.0.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.0.0
