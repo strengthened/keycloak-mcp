@@ -116,7 +116,7 @@ class DocsHttpTest {
 
         assertEquals(PREFIX + "connection was reset" + HINT, e.getMessage());
         assertTrue(!e.getMessage().contains("secret-looking-path"), e.getMessage());
-        assertEquals(1, count("file", "reset"));
+        assertEquals(2, count("file", "reset"));
         assertEquals("reset", spans.getFinishedSpanItems().get(0).getAttributes()
                 .get(AttributeKey.stringKey("error.type")));
     }
@@ -176,6 +176,44 @@ class DocsHttpTest {
         assertTrue(e.getMessage().startsWith("Keycloak docs unavailable: 127.0.0.1 could not be reached (not retried"),
                 e.getMessage());
         assertEquals(1, split.get(Kind.FILE, "/test/big/1").length);
+    }
+
+    @Test
+    void aSingleResetStillAnswers() {
+        github.resetFirst(1);
+
+        assertEquals(1, viaResetListener().get(Kind.FILE, "/test/big/1").length);
+
+        assertEquals(List.of("/raw/test/big/1"), github.requests());
+    }
+
+    @Test
+    void aResetIsRetriedOnceThenHoldsTheHost() {
+        DocsHttp retrying = viaResetListener();
+
+        ToolCallException e = assertThrows(ToolCallException.class, () -> retrying.get(Kind.FILE, "/test/big/1"));
+        ToolCallException again = assertThrows(ToolCallException.class, () -> retrying.get(Kind.FILE, "/test/big/1"));
+
+        assertEquals(PREFIX + "connection was reset" + HINT, e.getMessage());
+        assertEquals(2, count("file", "reset"));
+        assertEquals(1, count("file", "down"));
+        assertTrue(again.getMessage().contains("(not retried until"), again.getMessage());
+        assertEquals(List.of(), github.requests());
+    }
+
+    @Test
+    void aTimeoutIsNotRetried() {
+        github.stall();
+
+        assertThrows(ToolCallException.class, () -> http.get(Kind.FILE, "/test/big/1"));
+
+        assertEquals(1, github.requests().size());
+        assertEquals(1, count("file", "timeout"));
+    }
+
+    private DocsHttp viaResetListener() {
+        return new DocsHttp(github.resetUrl() + "/api", github.resetUrl() + "/raw", Duration.ofMillis(500),
+                Duration.ofMillis(500), null, null, registry, tracer(), clock);
     }
 
     @Test

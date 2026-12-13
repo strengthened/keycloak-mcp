@@ -361,4 +361,5 @@ version for 10 minutes, and the last 4 release indexes and 200 files until resta
 - **Unreachable host.** After a `timeout`, `unreachable`, `reset` or `tls` failure the client stops calling that host
   for 60 seconds: each call fails at once with the same message plus `(not retried until <time>)`, makes no request and
   is recorded as `down`. A GitHub API rate limit holds the host until the reset time GitHub sends. Other failures, such
-  as a `404`, hold nothing. The API and raw hosts are held separately.
+  as a `404`, hold nothing. The API and raw hosts are held separately. A `reset` is retried once after 200 ms, and
+  only the second one holds the host; both attempts appear in the metric and the trace.
