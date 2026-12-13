@@ -16,6 +16,8 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
   and for an image volume on Kubernetes below 1.33. They need server 1.4.0 or later.
 - `docs.network` sets `MCP_DOCS_NETWORK=false` when it is false, so the server serves the docs directory only. Rendering
   fails when it is false with docs on and no docs source.
+- The README and the values comment name `ghcr.io/strengthened/keycloak-mcp-docs:<minor>`, an image the project
+  publishes with the docs of recent Keycloak releases, as a source for `docs.dir.image.reference`.
 
 ### Fixed
 

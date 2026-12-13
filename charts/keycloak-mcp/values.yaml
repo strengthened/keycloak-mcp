@@ -104,7 +104,8 @@ docs:
     image:
       # -- OCI image or artifact that holds the folders, mounted as an image volume. Needs Kubernetes 1.33 or later:
       # stable and on by default since 1.36, behind the ImageVolume feature gate on 1.33 to 1.35 (the chart cannot
-      # see the gate)
+      # see the gate). The project publishes ghcr.io/strengthened/keycloak-mcp-docs:<minor> for you to copy into
+      # your registry
       reference: ""
       # -- Pull policy of the image volume
       pullPolicy: IfNotPresent

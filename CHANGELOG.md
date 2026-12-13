@@ -13,6 +13,10 @@ All notable changes to keycloak-mcp are listed here. The format follows
   or, when GitHub cannot be reached, to the newest tag of its minor in the directory.
 - `MCP_DOCS_NETWORK=false` serves `MCP_DOCS_DIR` only, so no docs request leaves the server. Startup fails when it is
   set without `MCP_DOCS_DIR`, and when `MCP_DOCS_DIR` is not a readable directory.
+- The image `ghcr.io/strengthened/keycloak-mcp-docs` holds the Keycloak docs of the latest patch of the newest three
+  Keycloak minors for `linux/amd64` and `linux/arm64`, in the layout of `MCP_DOCS_DIR`. A monthly workflow rebuilds
+  it, with a build provenance attestation and an SBOM attestation. It is meant for the chart's
+  `docs.dir.image.reference` in air-gapped clusters and is best-effort.
 
 ### Changed
 

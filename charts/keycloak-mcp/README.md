@@ -73,7 +73,9 @@ read-only at `/var/lib/keycloak-mcp/docs` and sets `MCP_DOCS_DIR`; the directory
 server reads the directory only and sends no docs request. Both options need server 1.4.0 or later. Set at most one
 source, and one of them when `docs.network` is false. An image volume needs Kubernetes 1.33 or later: it is stable and
 on by default since 1.36, and needs the `ImageVolume` feature gate on 1.33 to 1.35. The chart cannot see the gate, so
-a cluster that has it off fails at pod creation, not at render time.
+a cluster that has it off fails at pod creation, not at render time. The project publishes an image with the docs of
+recent Keycloak releases, `ghcr.io/strengthened/keycloak-mcp-docs:<minor>`, for you to copy into your own registry; see
+[Air-gapped networks](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md#air-gapped-networks).
 
 For a Keycloak whose certificate comes from a private CA, `keycloakCaBundle.configMap` or `keycloakCaBundle.secret`
 names a ConfigMap or Secret in the release namespace and `keycloakCaBundle.key` (default `ca.crt`) its key with the CA

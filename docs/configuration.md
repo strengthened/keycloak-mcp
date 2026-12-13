@@ -387,8 +387,23 @@ server, and the startup check is skipped. The server lists the tag folders once 
 restart. It reads regular files below `<dir>/<tag>/docs` only and refuses any path, or symbolic link, that leaves that
 folder.
 
-Build the directory on a machine with access to GitHub. Copy the `docs` folder of each release you need, here
-26.8.2, into a folder named after the tag:
+For the [chart](https://github.com/strengthened/keycloak-mcp/tree/main/charts/keycloak-mcp#readme), the project
+publishes an image with the docs of recent Keycloak releases, `ghcr.io/strengthened/keycloak-mcp-docs`. A monthly
+workflow builds it from the latest patch of each of the newest three Keycloak minors, for `linux/amd64` and
+`linux/arm64`. It carries a tag with the newest minor (`26.8`) and an immutable tag with the newest release and the build
+date (`26.8.2-20261214`). The image is best-effort: the project makes no promise about which versions it holds or when
+it is rebuilt. Copy it into your own registry from a machine that reaches both registries, which keeps both platforms:
+
+```bash
+docker buildx imagetools create -t registry.example.com/keycloak-docs:26.8 ghcr.io/strengthened/keycloak-mcp-docs:26.8
+```
+
+Then set `docs.dir.image.reference=registry.example.com/keycloak-docs:26.8` and `docs.network=false` in the chart.
+With the network off, a Keycloak patch release newer than the image gets the newest patch of its minor in the image,
+with `exactMatch` `false`.
+
+For a Keycloak version the image does not hold, build the directory yourself on a machine with access to GitHub. Copy
+the `docs` folder of each release you need, here 26.8.2, into a folder named after the tag:
 
 ```bash
 git clone --depth 1 --branch 26.8.2 --filter=blob:none --sparse https://github.com/keycloak/keycloak.git kc

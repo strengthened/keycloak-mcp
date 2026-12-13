@@ -547,3 +547,40 @@ GHCR creates the package `charts/keycloak-mcp` on the first push, linked to the 
 `org.opencontainers.image.source` annotation that `helm push` takes from `sources` in `Chart.yaml`. Run the check
 in step 3 without `helm registry login`; if GHCR answers `denied`, set the package's visibility to public under its
 settings.
+
+## Docs image
+
+[`.github/workflows/docs-image.yml`](../.github/workflows/docs-image.yml) publishes `ghcr.io/strengthened/keycloak-mcp-docs`,
+the Keycloak docs for air-gapped clusters (see [Air-gapped networks](configuration.md#air-gapped-networks)). It runs
+on the first day of each month and from the Actions tab. The `build` job lists the Keycloak release tags, takes the
+latest patch of the newest three minors, sparse-clones their `docs` folders, builds a `FROM scratch` image and scans it
+with Trivy. The `publish` job pushes that same content for `linux/amd64` and `linux/arm64` with the tags `<major>.<minor>`
+and `<newest tag>-<yyyymmdd>`, and attests the build provenance and the SBOM. It publishes only when the tags in the
+`io.github.strengthened.keycloak-mcp.docs.tags` annotation of the published image differ from the new ones; the
+`force` input of a manual run publishes anyway. A pull request that changes the workflow or its scripts runs `build`
+only.
+
+The logic is in [`docker/docs-image.sh`](../docker/docs-image.sh), tested by
+[`docker/docs-image-test.sh`](../docker/docs-image-test.sh), which needs no network or Docker:
+
+```bash
+sh docker/docs-image-test.sh
+```
+
+To build the context by hand, for the same tags the workflow would pick:
+
+```bash
+git ls-remote --tags --refs https://github.com/keycloak/keycloak.git | sh docker/docs-image.sh tags
+sh docker/docs-image.sh context .scratch/docs-image 26.8.2 26.7.5 26.6.9
+```
+
+Run it into an empty directory. `.scratch/docs-image/content` and `.scratch/docs-image/Dockerfile` are the image; the
+clones in `.scratch/docs-image/work` are not.
+
+GHCR creates the package on the first push as private. After the first run, set its visibility to public under the
+package settings, then check it without logging in:
+
+```bash
+docker buildx imagetools inspect ghcr.io/strengthened/keycloak-mcp-docs:26.8
+gh attestation verify oci://ghcr.io/strengthened/keycloak-mcp-docs:26.8 --repo strengthened/keycloak-mcp
+```
