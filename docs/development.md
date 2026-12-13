@@ -43,8 +43,8 @@ docker compose -f docker/compose.yaml up -d
 The compose Keycloak (`quay.io/keycloak/keycloak:26.8.2`) listens on <http://localhost:8080> with admin
 `admin/admin` and imports the realm `acme` as sample target data: users `jdoe`, `asmith` and `bwhite`; groups
 `/finance`, `/finance/payables` and `/engineering`; realm roles `viewer` and `editor`; clients `acme-web` and
-`reports-service`. The sections below connect Claude Code to it. For a real Keycloak, see
-[Connect Claude Code](connect.md).
+`reports-service`. The sections below connect an MCP client to it, with Claude Code as the example. For a real
+Keycloak, see [Connect a client](connect.md).
 
 The HTTP setups sign users in to `master`. Realm import cannot add objects to `master`, so add them once with the seed
 script, which needs `curl`, `jq` and the realm `acme`. It stops with an error when `acme` is missing (before changing
@@ -69,7 +69,8 @@ into Dev Services Keycloak.
 
 The commands run from the repository root and use `$PWD` to build absolute paths. They add the server at the local
 scope, which is Claude Code's default; add `--scope user` to make it available in every project. The HTTP setup also
-needs `curl` for the token helper.
+needs `curl` for the token helper. Other clients take the same command, variables and URLs in their own configuration
+format; see [MCP clients](clients.md).
 
 ### stdio
 
@@ -93,7 +94,8 @@ KEYCLOAK_URL=http://localhost:8080 MCP_OIDC_CLIENT_SECRET=keycloak-mcp-server-se
 ```
 
 The server has no admin identity over HTTP: it exchanges each user's token through `keycloak-mcp-server` and calls
-Keycloak as that user. Add it with the public client `keycloak-mcp` of `master` and a fixed callback port:
+Keycloak as that user. Add it with the public client `keycloak-mcp` of `master`, whose redirect URIs
+`http://localhost/*` and `http://127.0.0.1/*` accept any client's local callback:
 
 ```bash
 claude mcp add --transport http --client-id keycloak-mcp --callback-port 33418 \
@@ -106,7 +108,7 @@ Sign in with `/mcp` inside a session, or from the shell:
 claude mcp login keycloak
 ```
 
-The browser opens the Keycloak login page; sign in as `mcp-user` (password `mcp-user`). Claude Code stores the token
+The browser opens the Keycloak login page; sign in as `mcp-user` (password `mcp-user`). The client stores the token
 and refreshes it. `mcp-viewer` gets `Keycloak returned 403 Forbidden` for anything but reading `acme`, and a user
 without the `mcp-admin` role, such as `mcp-guest`, signs in but gets "needs additional permissions". Keycloak
 remembers the browser session, so log out at `http://localhost:8080/realms/master/account` or use a private window to
@@ -115,9 +117,10 @@ console) show the signed-in user for each change.
 
 ### HTTP without a browser
 
-`claude -p`, the Agent SDK and CI have no browser sign-in. For those, point Claude Code at `docker/mcp-token.sh` as a
-`headersHelper`. Its defaults match the compose Keycloak, so it fetches a token for `mcp-user` from `master`; set
-`MCP_USER=mcp-viewer` to act as the viewer:
+CI, scripts and non-interactive runs such as `claude -p` have no browser sign-in. For those, `docker/mcp-token.sh`
+fetches a token; its defaults match the compose Keycloak, so it gets one for `mcp-user` from `master`. Set
+`MCP_USER=mcp-viewer` to act as the viewer. Claude Code runs it as a `headersHelper`; for other clients, see
+[A token without a browser](clients.md#a-token-without-a-browser):
 
 ```bash
 claude mcp add-json keycloak \
@@ -174,7 +177,7 @@ and the image `ghcr.io/strengthened/keycloak-mcp:0.1.0-SNAPSHOT-native`. Leave o
 `-Dquarkus.container-image.build=true` to build only the binary. The JVM image keeps its own tag.
 
 The image runs the HTTP transport by default, as the JVM image does, with the same environment variables. Arguments
-after the image name go to the server, so `-Dquarkus.profile=stdio` switches it to stdio. To use it as Claude Code's
+after the image name go to the server, so `-Dquarkus.profile=stdio` switches it to stdio. To use it as a client's
 stdio server, on macOS too:
 
 ```bash
@@ -267,7 +270,7 @@ KEYCLOAK_URL=http://localhost:8080 KEYCLOAK_GRANT_TYPE=CLIENT_CREDENTIALS \
   java -Dquarkus.profile=stdio -jar target/quarkus-app/quarkus-run.jar
 ```
 
-Check the connection with `claude mcp list`, or with `/mcp` inside a session.
+Check the connection with `claude mcp list`, or with `/mcp` inside a Claude Code session.
 
 ## Quality checks
 

@@ -1,23 +1,25 @@
-# Connect Claude Code
+# Connect a client
 
-This page connects Claude Code to a Keycloak you run, here `https://keycloak.example.com`. To try the server against
-the local compose Keycloak instead, see [Development](development.md#local-keycloak).
+This page sets up the server for a Keycloak you run, here `https://keycloak.example.com`, and connects an MCP client
+to it. The examples use Claude Code; [MCP clients](clients.md) shows the same setups for Codex, Gemini CLI, opencode,
+pi, GitHub Copilot, Cursor, Cline and Goose. To try the server against the local compose Keycloak instead, see
+[Development](development.md#local-keycloak).
 
 Pick one of two setups:
 
 | Setup | Where the server runs | Who signs in to Keycloak |
 |---|---|---|
-| [stdio](#stdio) | On your machine; Claude Code starts it for each session | Only the server, with its [admin identity](#admin-identity) |
+| [stdio](#stdio) | On your machine; the MCP client starts it for each session | Only the server, with its [admin identity](#admin-identity) |
 | [Shared HTTP server](#shared-http-server) | Once, for example at `https://mcp.example.com/mcp` | Each user through the browser; the server calls Keycloak as that user |
 
 ```mermaid
 flowchart LR
     subgraph stdio
-        CC1["Claude Code"] -- "stdin and stdout" --> S1["keycloak-mcp<br/>one per session"]
+        CC1["MCP client"] -- "stdin and stdout" --> S1["keycloak-mcp<br/>one per session"]
     end
     subgraph http["Shared HTTP server"]
-        U1["Claude Code<br/>user A"] -- "HTTPS + user A's token" --> S2["keycloak-mcp<br/>one for everyone"]
-        U2["Claude Code<br/>user B"] -- "HTTPS + user B's token" --> S2
+        U1["MCP client<br/>user A"] -- "HTTPS + user A's token" --> S2["keycloak-mcp<br/>one for everyone"]
+        U2["MCP client<br/>user B"] -- "HTTPS + user B's token" --> S2
     end
     S1 -- "as the admin identity" --> KC[("Keycloak<br/>Admin REST API")]
     S2 -- "as user A or user B" --> KC
@@ -132,8 +134,8 @@ The default `PASSWORD` grant signs in as an admin user through `admin-cli` inste
 
 ## stdio
 
-Claude Code starts the image for each session and talks to it over stdin and stdout. Nothing listens on a port, and
-no issuer realm is needed:
+The MCP client starts the image for each session and talks to it over stdin and stdout. Nothing listens on a port,
+and no issuer realm is needed. With Claude Code:
 
 ```bash
 claude mcp add keycloak \
@@ -146,9 +148,9 @@ claude mcp add keycloak \
   ghcr.io/strengthened/keycloak-mcp:<version>-native -Dquarkus.profile=stdio
 ```
 
-`docker run -e NAME` without a value passes the variable from the environment Claude Code gives the command, so the
+`docker run -e NAME` without a value passes the variable from the environment the client gives the command, so the
 secret is not part of the `docker` arguments. Claude Code stores the `-e` values in its configuration in plain text;
-add `--scope user` to make the server available in every project.
+add `--scope user` to make the server available in every project. For other clients, see [MCP clients](clients.md).
 
 ## Shared HTTP server
 
@@ -158,7 +160,7 @@ accepts (standard token exchange), so Keycloak sees the user and checks the user
 
 ```mermaid
 sequenceDiagram
-    participant CC as Claude Code
+    participant CC as MCP client
     participant MCP as keycloak-mcp
     participant IR as Issuer realm
     participant API as Admin REST API
@@ -180,7 +182,7 @@ sequenceDiagram
 ```
 
 The sections below set up each part: [Issuer realm](#issuer-realm) the clients, scope and role, and
-[Sign in from Claude Code](#sign-in-from-claude-code) the client side.
+[Sign in](#sign-in) the client side.
 
 ### Issuer realm
 
@@ -192,8 +194,10 @@ Keycloak, so the issuer must be a realm of the Keycloak at `KEYCLOAK_URL`. Add t
 - a confidential client `keycloak-mcp-server` for the exchange: Client authentication and Standard Token Exchange on;
   Standard flow, Direct access grants and Service account roles off; on its Client scopes tab, `kc-admin-api` as an
   Optional scope. Copy the secret from its Credentials tab;
-- a public client `keycloak-mcp` with Standard flow on, the redirect URI `http://localhost:33418/callback`, `mcp:tools`
-  as an optional client scope, and an audience mapper that adds `keycloak-mcp-server` to the access token.
+- a public client `keycloak-mcp` with Standard flow on, the redirect URIs `http://localhost/*` and `http://127.0.0.1/*`,
+  `mcp:tools` as an optional client scope, and an audience mapper that adds `keycloak-mcp-server` to the access token.
+  Keycloak accepts these loopback redirect URIs on any port, so they cover the local callback of every desktop client;
+  see [Sign-in callbacks](clients.md#sign-in-callbacks) for the clients that also sign in from a web page.
 
 What each user can do depends on their admin roles in `master`, as for a service account in
 [Admin identity](#admin-identity): the realm role `admin` lets every tool work, `createRealm` included, and roles of
@@ -227,7 +231,7 @@ The HTTP server needs no admin identity, so the `KEYCLOAK_GRANT_TYPE`, `KEYCLOAK
 `KEYCLOAK_CLIENT_*` variables do not apply to it.
 
 `MCP_PUBLIC_URL` is the URL clients use; the server reports it in its [OAuth metadata](configuration.md#oauth-sign-in),
-and Claude Code checks that it matches the URL it connected to.
+and clients such as Claude Code check that it matches the URL they connected to.
 
 From 0.3.0 the server also listens on port 9000, the management port, with the health endpoints `/q/health/live`,
 `/q/health/ready` and `/q/health/started`, and from the next release with Prometheus metrics at `/q/metrics`. They
@@ -257,9 +261,10 @@ The [chart README](../charts/keycloak-mcp/README.md) covers the secret options, 
 metrics monitors and traces, several replicas and upgrades;
 `helm show readme oci://ghcr.io/strengthened/charts/keycloak-mcp` prints it.
 
-### Sign in from Claude Code
+### Sign in
 
-Each user adds the server with the public client of the issuer realm and the callback port of its redirect URI:
+Each user adds the server to their client with the public client `keycloak-mcp` of the issuer realm;
+[MCP clients](clients.md) shows how for each client. With Claude Code:
 
 ```bash
 claude mcp add --transport http --client-id keycloak-mcp --callback-port 33418 \
@@ -272,15 +277,16 @@ Then they sign in with `/mcp` inside a session, or from the shell:
 claude mcp login keycloak
 ```
 
-The browser opens the Keycloak login page of the issuer realm. Claude Code stores the token and refreshes it. A user
+The browser opens the Keycloak login page of the issuer realm. The client stores the token and refreshes it. A user
 without the `mcp-admin` role signs in but gets "needs additional permissions". A user with `mcp-admin` but no admin
 roles gets `Keycloak returned 403 Forbidden` from each tool.
 
 ### Without a browser
 
-`claude -p`, the Agent SDK and CI have no browser sign-in. For those, Claude Code can run
-[`docker/mcp-token.sh`](../docker/mcp-token.sh) as a `headersHelper`: it runs the script on every connection and after
-a `401`, and the script gets a fresh token with the password grant. The script needs `curl`.
+CI, scripts and non-interactive runs such as `claude -p` have no browser sign-in. For those,
+[`docker/mcp-token.sh`](../docker/mcp-token.sh) gets a fresh token with the password grant; it needs `curl`.
+[A token without a browser](clients.md#a-token-without-a-browser) shows how each client sends it. Claude Code runs
+the script as a `headersHelper`, on every connection and after a `401`.
 
 The password grant needs Direct access grants on the `keycloak-mcp` client, and the machine holds a user's password.
 Use a dedicated user with the `mcp-admin` role and only the admin roles the job needs, and turn the grant on only if
@@ -291,7 +297,7 @@ claude mcp add-json keycloak \
   '{"type":"http","url":"https://mcp.example.com/mcp","headersHelper":"/path/to/mcp-token.sh"}'
 ```
 
-Set these variables in the environment Claude Code runs in, for example as CI secrets:
+Set these variables in the environment the client runs in, for example as CI secrets:
 
 ```bash
 MCP_ISSUER_URL=https://keycloak.example.com/realms/master
@@ -305,7 +311,8 @@ When Keycloak's certificate comes from a private CA, give the server that CA's c
 with `KEYCLOAK_CA_FILE`. The file replaces the JDK's trust store for the Keycloak connections, so it must hold every
 CA they need; see [Private CA](configuration.md#private-ca).
 
-Over stdio, mount the file read-only into the container. Here the CA is in `/etc/pki/corp-ca.pem` on the host:
+Over stdio, mount the file read-only into the container. Here the CA is in `/etc/pki/corp-ca.pem` on the host, with
+Claude Code:
 
 ```bash
 claude mcp add keycloak \
@@ -334,4 +341,5 @@ helm upgrade keycloak-mcp oci://ghcr.io/strengthened/charts/keycloak-mcp --versi
 
 ## Check the connection
 
-Run `claude mcp list`, or `/mcp` inside a session. Then ask, for example, "Which realms exist?"
+Check that the client lists the server and its tools: in Claude Code, run `claude mcp list`, or `/mcp` inside a
+session. Then ask, for example, "Which realms exist?"
