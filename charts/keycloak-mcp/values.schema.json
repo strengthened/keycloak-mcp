@@ -130,6 +130,9 @@
     "clientSecretsEnabled": {
       "type": "boolean"
     },
+    "readOnly": {
+      "type": "boolean"
+    },
     "rateLimit": {
       "type": "object",
       "additionalProperties": false,

@@ -90,6 +90,7 @@ tests:
       corsOrigins: https://app.example.com
       confirmMode: flag
       clientSecretsEnabled: true
+      readOnly: true
     asserts:
       - isSubset:
           path: spec.template.spec.containers[0]
@@ -119,6 +120,8 @@ tests:
               - name: MCP_CONFIRM_MODE
                 value: flag
               - name: MCP_CLIENT_SECRETS_ENABLED
+                value: "true"
+              - name: MCP_READ_ONLY
                 value: "true"
               - name: MCP_LOG_FORMAT
                 value: json

@@ -52,8 +52,10 @@ every value with its comment.
 `oidc.url`, `oidc.audience`, `oidc.clientId`, `oidc.role` and `oidc.scope` set the `MCP_OIDC_*` variables of
 [HTTP authentication](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md#http-authentication);
 when empty, the server defaults apply. `corsOrigins`, `confirmMode` and `clientSecretsEnabled` set
-`MCP_CORS_ORIGINS`, `MCP_CONFIRM_MODE` and `MCP_CLIENT_SECRETS_ENABLED`. `rateLimit.calls` and `rateLimit.period` set
-`MCP_RATE_LIMIT_CALLS` and `MCP_RATE_LIMIT_PERIOD`, a limit on tool calls per user that each replica counts on its own.
+`MCP_CORS_ORIGINS`, `MCP_CONFIRM_MODE` and `MCP_CLIENT_SECRETS_ENABLED`. `readOnly: true` sets `MCP_READ_ONLY`, which
+needs server 1.2.0 or later: the server then lists only its read-only tools. `rateLimit.calls` and `rateLimit.period`
+set `MCP_RATE_LIMIT_CALLS` and `MCP_RATE_LIMIT_PERIOD`, a limit on tool calls per user that each replica counts on its
+own.
 `docs.enabled`, `docs.apiUrl`,
 `docs.rawUrl`, `docs.proxy` and `docs.noProxy` set the `MCP_DOCS_*` variables of the
 [doc tools](https://github.com/strengthened/keycloak-mcp/blob/main/docs/configuration.md); `docs.enabled=false` turns
