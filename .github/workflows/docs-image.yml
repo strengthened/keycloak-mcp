@@ -1,0 +1,175 @@
+name: Docs image
+
+# Publishes ghcr.io/strengthened/keycloak-mcp-docs: the Keycloak docs of the latest patch of the newest three Keycloak
+# minors, one <tag>/docs folder each, for the chart's docs.dir.image.reference in air-gapped clusters. Runs monthly and
+# on demand, and publishes only when the set of tags changed. A pull request that touches this workflow or its scripts
+# runs the build and the scan without pushing. The image gets a build provenance attestation and an SBOM attestation.
+
+on:
+  schedule:
+    - cron: '17 4 1 * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Publish even when the published image already holds the same tags
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/workflows/docs-image.yml
+      - docker/docs-image.sh
+      - docker/docs-image-test.sh
+      - docker/trivy-scan.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-image-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/strengthened/keycloak-mcp-docs
+  TAGS_ANNOTATION: io.github.strengthened.keycloak-mcp.docs.tags
+
+jobs:
+  # Resolves the window, builds the context and the amd64 image, and scans it. Pushes nothing.
+  build:
+    if: github.repository == 'strengthened/keycloak-mcp'
+    runs-on: ubuntu-24.04
+    outputs:
+      tags: ${{ steps.names.outputs.tags }}
+      moving: ${{ steps.names.outputs.moving }}
+      immutable: ${{ steps.names.outputs.immutable }}
+      annotation: ${{ steps.names.outputs.annotation }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the helper script
+        run: sh docker/docs-image-test.sh
+      - id: names
+        name: Resolve the newest three Keycloak minors
+        run: |
+          tags=$(git ls-remote --tags --refs https://github.com/keycloak/keycloak.git | sh docker/docs-image.sh tags)
+          # shellcheck disable=SC2086 # one argument per tag is intended
+          sh docker/docs-image.sh names $tags >> "$GITHUB_OUTPUT"
+          echo "tags=$(printf '%s\n' "$tags" | paste -sd' ' -)" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+      - name: Build the image context
+        env:
+          TAGS: ${{ steps.names.outputs.tags }}
+        run: |
+          # shellcheck disable=SC2086 # one argument per tag is intended
+          sh docker/docs-image.sh context "$RUNNER_TEMP/docs-image" $TAGS
+          # The clones in work/ stay out of the context that is uploaded and built
+          mkdir context
+          cp -R "$RUNNER_TEMP/docs-image/content" "$RUNNER_TEMP/docs-image/Dockerfile" context/
+          du -sh context
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the amd64 image
+        run: docker buildx build --load --provenance=false --platform linux/amd64 -t docs-image-scan:docs context
+      - name: Scan the image and write its SBOM
+        run: TRIVY_SBOM=1 TRIVY_IMAGES="docs-image-scan:docs" docker/trivy-scan.sh
+      - name: Show the scan verdict
+        if: failure()
+        run: cat target/trivy/*.verdict.txt || true
+      - name: Collect the SBOM
+        run: |
+          mkdir sbom
+          cp target/trivy/image-docs-image-scan_docs.cdx.json sbom/docs.cdx.json
+      # The publish job pushes exactly this context, so the scanned content is the published content
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: context
+          path: context
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that pushes and signs. Skipped on pull requests; later steps are skipped when the published image
+  # already holds the same tags.
+  publish:
+    if: github.repository == 'strengthened/keycloak-mcp' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      MOVING: ${{ needs.build.outputs.moving }}
+      IMMUTABLE: ${{ needs.build.outputs.immutable }}
+      ANNOTATION: ${{ needs.build.outputs.annotation }}
+      FORCE: ${{ inputs.force }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # A missing image, or one that cannot be read, counts as changed
+      - id: check
+        name: Compare the tags with the published image
+        run: |
+          published=$(docker buildx imagetools inspect "$IMAGE:$MOVING" --raw 2>/dev/null \
+            | jq -r --arg key "$TAGS_ANNOTATION" '.annotations[$key] // empty' || true)
+          if [ "$FORCE" = true ] || sh docker/docs-image.sh changed "$ANNOTATION" "$published"; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "Publishing $IMAGE:$MOVING and $IMMUTABLE with $ANNOTATION (published: ${published:-none})" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "$IMAGE:$MOVING already holds $ANNOTATION, nothing to publish" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.check.outputs.publish == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: context
+          path: context
+      - if: steps.check.outputs.publish == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom
+      # Both platforms hold the same files, but a kubelet pulls the manifest for its node's platform
+      - id: push
+        if: steps.check.outputs.publish == 'true'
+        name: Push the image for amd64 and arm64
+        run: |
+          docker buildx build --push --provenance=false --sbom=false --platform linux/amd64,linux/arm64 \
+            -t "$IMAGE:$MOVING" -t "$IMAGE:$IMMUTABLE" \
+            --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --annotation "index:org.opencontainers.image.description=Keycloak documentation for keycloak-mcp in air-gapped clusters" \
+            --annotation "index:org.opencontainers.image.licenses=Apache-2.0" \
+            --annotation "index:$TAGS_ANNOTATION=$ANNOTATION" \
+            --metadata-file meta.json context
+          echo "digest=$(jq -r '."containerimage.digest"' meta.json)" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools inspect "$IMAGE:$MOVING"
+      - if: steps.check.outputs.publish == 'true'
+        name: Attest the provenance of the image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      # The SBOM comes from the amd64 build; the arm64 image holds the same files
+      - if: steps.check.outputs.publish == 'true'
+        name: Attest the SBOM of the image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: sbom/docs.cdx.json
+          push-to-registry: true
