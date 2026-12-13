@@ -383,10 +383,15 @@ the Actions tab always runs the builds. A newer push to a pull request cancels t
 The Maven wrapper downloads the Maven distribution with a single request and checks it against
 `distributionSha256Sum` in `.mvn/wrapper/maven-wrapper.properties`. Every job in `ci.yml` and `release.yml` that runs
 `./mvnw` first runs the local action [`.github/actions/maven-wrapper`](../.github/actions/maven-wrapper/action.yml),
-which installs that distribution and retries up to 4 times, waiting 15, 30 and 45 s, with the wrapper's verbose output
-on each retry. Later `./mvnw` calls in the job reuse the installed copy. When you change `distributionUrl`, set
+which installs that distribution. When the wrapper's download fails, for example because Maven Central rate-limits the
+shared runner addresses with `429 Too Many Requests`, the action downloads the same zip with `curl`. It retries Maven
+Central for up to 3 minutes with growing waits, following the server's `Retry-After`, and then tries Apache's release
+archive (`https://archive.apache.org/dist/maven/`) for up to 3 more minutes. It accepts the zip only if it matches
+`distributionSha256Sum`, unpacks it where `./mvnw` looks for it, and fails the job if `./mvnw` doesn't use that copy.
+Later `./mvnw` calls in the job reuse the installed copy. When you change `distributionUrl`, set
 `distributionSha256Sum` to the SHA-256 of the new zip; Maven Central publishes only its SHA-512, so check the zip
-against that first.
+against that first. The fallback assumes the archive's layout,
+`maven-<major>/<version>/binaries/apache-maven-<version>-bin.zip`.
 
 [`.github/workflows/chart.yml`](../.github/workflows/chart.yml) runs `charts/check.sh` on pull requests that change
 `charts/` or the workflow, and on chart tags (see [Chart releases](#chart-releases)).
