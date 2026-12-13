@@ -149,7 +149,7 @@ public class DocsHttp {
             return response.body();
         } catch (TimeoutException e) {
             status = "timeout";
-            throw fail(span, status, host + " timed out");
+            throw fail(span, status, host + " timed out" + hint(host));
         } catch (ExecutionException e) {
             status = switch (e.getCause()) {
                 case TooLarge _ -> "too_large";
@@ -159,6 +159,10 @@ public class DocsHttp {
                 case IOException io when isReset(io) -> "reset";
                 default -> "error";
             };
+            String hint = switch (status) {
+                case "tls", "timeout", "unreachable", "reset" -> hint(host);
+                default -> "";
+            };
             throw fail(span, status, host + switch (status) {
                 case "too_large" -> " sent more than " + kind.cap / MB + " MB";
                 case "tls" -> " failed the TLS handshake (" + e.getCause().getMessage() + ")";
@@ -167,7 +171,7 @@ public class DocsHttp {
                 case "reset" -> " connection was reset";
                 default -> " failed: " + e.getCause().getClass().getSimpleName() + " (" + e.getCause().getMessage()
                         + ")";
-            });
+            } + hint);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw fail(span, status, host + " was interrupted");
@@ -176,6 +180,12 @@ public class DocsHttp {
             Timer.builder(NAME).tag("host", host).tag("kind", kind.tag()).tag("status", status).register(registry)
                     .record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
         }
+    }
+
+    /** What to do when the docs host cannot be reached; appended to the four network failures only. */
+    private static String hint(String host) {
+        return ". Without access to " + host
+                + ", set MCP_DOCS_ENABLED=false, or set MCP_DOCS_API_URL and MCP_DOCS_RAW_URL to a mirror.";
     }
 
     /** The JDK client reports a peer that closes or resets before answering as one of these two. */

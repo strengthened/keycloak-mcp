@@ -30,6 +30,8 @@ import io.quarkiverse.mcp.server.ToolCallException;
 class DocsHttpTest {
 
     static final String PREFIX = "Keycloak docs unavailable: localhost ";
+    static final String HINT = ". Without access to localhost, set MCP_DOCS_ENABLED=false, or set MCP_DOCS_API_URL and "
+            + "MCP_DOCS_RAW_URL to a mirror.";
 
     FakeGitHub github;
     SimpleMeterRegistry registry;
@@ -86,7 +88,7 @@ class DocsHttpTest {
 
         ToolCallException e = assertThrows(ToolCallException.class, () -> http.get(Kind.FILE, "/test/big/1"));
 
-        assertEquals(PREFIX + "timed out", e.getMessage());
+        assertEquals(PREFIX + "timed out" + HINT, e.getMessage());
     }
 
     @Test
@@ -95,7 +97,7 @@ class DocsHttpTest {
 
         ToolCallException e = assertThrows(ToolCallException.class, () -> http.get(Kind.FILE, "/test/big/1"));
 
-        assertEquals(PREFIX + "could not be reached", e.getMessage());
+        assertEquals(PREFIX + "could not be reached" + HINT, e.getMessage());
     }
 
     @Test
@@ -106,7 +108,7 @@ class DocsHttpTest {
         ToolCallException e = assertThrows(ToolCallException.class,
                 () -> resetting.get(Kind.FILE, "/9.9.9/docs/secret-looking-path.adoc"));
 
-        assertEquals(PREFIX + "connection was reset", e.getMessage());
+        assertEquals(PREFIX + "connection was reset" + HINT, e.getMessage());
         assertTrue(!e.getMessage().contains("secret-looking-path"), e.getMessage());
         assertEquals(1, count("file", "reset"));
         assertEquals("reset", spans.getFinishedSpanItems().get(0).getAttributes()
