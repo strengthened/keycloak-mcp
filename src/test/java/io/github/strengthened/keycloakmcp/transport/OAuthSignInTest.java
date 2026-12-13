@@ -9,6 +9,8 @@ import java.net.URI;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.strengthened.keycloakmcp.McpClients;
 import io.github.strengthened.keycloakmcp.OAuthLogin;
@@ -33,6 +35,22 @@ class OAuthSignInTest {
     void adminSignsInAndCallsTools() throws Exception {
         McpStreamableTestClient client = McpAssured.newStreamableClient()
                 .setBearerToken(OAuthLogin.signIn(MCP, McpClients.ADMIN_USER))
+                .build()
+                .connect();
+
+        client.when()
+                .toolsCall("listRealms", Map.of(), response -> assertFalse(response.isError(), response.toString()))
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    /** Other clients' loopback callbacks: Gemini CLI on a random port, VS Code's fixed {@code /} path. */
+    @ParameterizedTest
+    @ValueSource(strings = { "http://127.0.0.1:41873/oauth/callback", "http://127.0.0.1:33418/" })
+    void adminSignsInThroughAnyLoopbackCallback(String callback) throws Exception {
+        McpStreamableTestClient client = McpAssured.newStreamableClient()
+                .setBearerToken(OAuthLogin.signIn(MCP, McpClients.ADMIN_USER, callback))
                 .build()
                 .connect();
 
