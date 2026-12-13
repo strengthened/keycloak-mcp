@@ -1,0 +1,7 @@
+# Configuration for actionlint, run by hand (not in CI).
+paths:
+  .github/workflows/**/*.{yml,yaml}:
+    ignore:
+      # actionlint 1.7.12 rejects the self-repository syntax ($/path/to/action), which GitHub recommends and zizmor's
+      # self-repository audit requires. Remove once actionlint supports it: https://github.com/rhysd/actionlint/issues/711
+      - 'specifying action "\$/[^"]+" in invalid format because ref is missing'

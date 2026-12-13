@@ -1,10 +1,11 @@
 name: zizmor
 
-# Audits the workflows and the Dependabot configuration with zizmor on pull requests that change them, and on demand.
+# Audits the workflows, the local actions and the Dependabot configuration with zizmor on pull requests that change
+# them, and on demand.
 # Results stay in the job instead of going to code scanning, so a finding fails the job and shows as an annotation.
 on:
   pull_request:
-    paths: ['.github/workflows/**', '.github/dependabot.yml']
+    paths: ['.github/workflows/**', '.github/actions/**', '.github/dependabot.yml']
   workflow_dispatch:
 
 permissions: {}

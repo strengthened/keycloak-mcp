@@ -37,7 +37,7 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only HEAD^1 HEAD -- src docker pom.xml .mvn 'mvnw*' .sdkmanrc .dockerignore \
-            .trivyignore .github/workflows/ci.yml)
+            .trivyignore .github/workflows/ci.yml .github/actions)
           if [ -n "$changed" ]; then
             printf 'Code changes:\n%s\n' "$changed"
             echo code=true >> "$GITHUB_OUTPUT"
@@ -60,6 +60,8 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      # Installs Maven for ./mvnw with retries; the wrapper's own download tries once
+      - uses: $/.github/actions/maven-wrapper
       # Unit tests, ITs on the jar, the coverage gate and the formatter check
       - run: ./mvnw -B verify
       # The jars of the packaged app, and the repository's secrets and misconfigurations, with the release scan's rules
@@ -89,6 +91,8 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      # Installs Maven for ./mvnw with retries; the wrapper's own download tries once
+      - uses: $/.github/actions/maven-wrapper
       # Container build of the binary, then only the ITs against it; the jvm job runs the unit tests and the coverage
       # gate, which an IT-only run would fail.
       # No upload: the release workflow builds its own binaries, and artifact storage is small.
