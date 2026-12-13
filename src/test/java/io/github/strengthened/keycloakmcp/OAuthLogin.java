@@ -55,6 +55,11 @@ public final class OAuthLogin {
 
     /** Access token for {@code username} (password equals the username in the seeded realm). */
     public static String signIn(URI mcp, String username) throws Exception {
+        return signIn(mcp, username, CALLBACK);
+    }
+
+    /** As {@link #signIn(URI, String)}, with the redirect URI of another client, such as Gemini CLI or VS Code. */
+    public static String signIn(URI mcp, String username, String redirectUri) throws Exception {
         JsonNode metadata = metadata(mcp);
         HttpClient browser = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
         JsonNode issuer = getJson(browser, URI.create(
@@ -69,7 +74,7 @@ public final class OAuthLogin {
         Map<String, String> authorize = new LinkedHashMap<>();
         authorize.put("response_type", "code");
         authorize.put("client_id", CLIENT_ID);
-        authorize.put("redirect_uri", CALLBACK);
+        authorize.put("redirect_uri", redirectUri);
         authorize.put("scope", scope);
         authorize.put("state", base64Url(randomBytes(16)));
         authorize.put("code_challenge", challenge);
@@ -93,7 +98,7 @@ public final class OAuthLogin {
                 .POST(HttpRequest.BodyPublishers.ofString(form(Map.of("username", username, "password", username))))
                 .build(), HttpResponse.BodyHandlers.ofString());
         String location = redirect.headers().firstValue("Location").orElse("");
-        check(redirect.statusCode() == 302 && location.startsWith(CALLBACK), "login did not redirect to the callback",
+        check(redirect.statusCode() == 302 && location.startsWith(redirectUri), "login did not redirect to the callback",
                 redirect);
         Map<String, String> callback = query(URI.create(location).getRawQuery());
         check(authorize.get("state").equals(callback.get("state")), "state mismatch: " + location, redirect);
@@ -103,7 +108,7 @@ public final class OAuthLogin {
         exchange.put("grant_type", "authorization_code");
         exchange.put("client_id", CLIENT_ID);
         exchange.put("code", callback.get("code"));
-        exchange.put("redirect_uri", CALLBACK);
+        exchange.put("redirect_uri", redirectUri);
         exchange.put("code_verifier", verifier);
         exchange.put("resource", metadata.path("resource").asText());
         HttpResponse<String> token = browser.send(HttpRequest.newBuilder(
