@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="title">
+  <title id="title">keycloak-mcp: an MCP server for the Keycloak Admin REST API</title>
+  <rect width="1280" height="640" fill="#4d4d4d"/>
+  <g transform="translate(100 80) scale(2.4)" fill="none" stroke-width="12" stroke-linejoin="round">
+    <path d="M40 110 L100 50 A24 24 0 0 1 133.94 83.94 L93.94 123.94 A8 8 0 0 0 93.94 135.26" stroke="#ededed" stroke-linecap="butt"/>
+    <path d="M93.94 135.26 L128.94 170.26" stroke="#00b8e3" stroke-linecap="butt"/>
+    <path d="M40 30 V170" stroke="#00b8e3" stroke-linecap="round"/>
+    <circle cx="128.94" cy="170.26" r="6" fill="#00b8e3" stroke="none"/>
+  </g>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="560" y="300" font-size="92" font-weight="700" fill="#ededed">keycloak-mcp</text>
+    <text x="560" y="385" font-size="40" fill="#ededed">An MCP server for the</text>
+    <text x="560" y="437" font-size="40" fill="#00b8e3">Keycloak Admin REST API</text>
+  </g>
+</svg>
