@@ -82,6 +82,7 @@ The release assets are:
 | `keycloak-mcp-<version>-linux-arm64` | Linux on ARM64 |
 | `*.cdx.json` | The CycloneDX SBOM of each file above, with the same name |
 | `SHA256SUMS` | The SHA-256 checksums of the files above |
+| `keycloak-mcp-<version>.sigstore.json` | The Sigstore bundle of the build provenance of the files above |
 
 Check the files you downloaded against `SHA256SUMS`, in the directory that holds them:
 
@@ -94,6 +95,14 @@ repository built it from the release tag:
 
 ```bash
 gh attestation verify keycloak-mcp-<version>-linux-amd64 --repo strengthened/keycloak-mcp
+```
+
+The same attestation is a release asset, `keycloak-mcp-<version>.sigstore.json`. To check against that file instead
+of fetching the attestation from GitHub, add `--bundle`:
+
+```bash
+gh attestation verify keycloak-mcp-<version>-linux-amd64 --repo strengthened/keycloak-mcp \
+  --bundle keycloak-mcp-<version>.sigstore.json
 ```
 
 The zip holds the directory `quarkus-app`; run the server with `java -jar quarkus-app/quarkus-run.jar`. The binary

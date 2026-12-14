@@ -2,7 +2,8 @@ name: Release
 
 # Builds a release from a tag v<version> that matches the pom version: multi-arch images on GHCR and a draft
 # GitHub Release with the JVM app, the native binaries, their CycloneDX SBOMs and SHA256SUMS. Every asset and image
-# gets a signed build provenance attestation, and each image an SBOM attestation. The maintainer publishes the draft.
+# gets a signed build provenance attestation, and each image an SBOM attestation. The release also carries the Sigstore
+# bundle of the assets' provenance. The maintainer publishes the draft.
 
 on:
   push:
@@ -311,13 +312,19 @@ jobs:
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
       - name: Attest the provenance of the release assets
+        id: assets-attestation
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*
+      # The provenance's Sigstore bundle goes next to the assets it covers, outside dist/ so it is not its own subject
+      - name: Copy the provenance bundle
+        env:
+          BUNDLE: ${{ steps.assets-attestation.outputs.bundle-path }}
+        run: cp -- "$BUNDLE" "keycloak-mcp-$VERSION.sigstore.json"
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v$VERSION" --draft --verify-tag --title "v$VERSION" --notes-file notes.md \
             --prerelease="$PRERELEASE" --latest="$([ "$PRERELEASE" = true ] && echo false || echo true)" \
-            dist/*
+            dist/* "keycloak-mcp-$VERSION.sigstore.json"
