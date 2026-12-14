@@ -14,8 +14,7 @@ concurrency:
 
 jobs:
   # Sets code=true when the pull request changes the server's sources, build files, image files or this workflow, and
-  # always on a manual run. The build jobs skip otherwise; a skipped job reports success, so they still pass as
-  # required checks.
+  # always on a manual run. The build jobs skip otherwise, and the result job counts them as passed.
   changes:
     name: Changed files
     runs-on: ubuntu-24.04
@@ -97,3 +96,24 @@ jobs:
       # gate, which an IT-only run would fail.
       # No upload: the release workflow builds its own binaries, and artifact storage is small.
       - run: ./mvnw -B verify -Dnative -Djacoco.skip=true -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false
+
+  # The one check the main ruleset requires. It reports on every run, also when the build jobs are skipped: a skipped
+  # matrix job reports one check under its unexpanded name, which never matches the per-runner names. It fails when a
+  # job it needs failed or was cancelled; a skipped build job counts as passed.
+  result:
+    name: CI result
+    needs: [changes, jvm, native]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - env:
+          RESULTS: ${{ needs.changes.result }} ${{ needs.jvm.result }} ${{ needs.native.result }}
+        run: |
+          echo "changes, jvm, native: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::A CI job ended with $result"; exit 1 ;;
+            esac
+          done

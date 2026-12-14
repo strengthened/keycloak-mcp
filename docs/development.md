@@ -380,8 +380,10 @@ in `pom.xml`, check that the `quarkus-mcp-server` version supports it, and follo
 `ubuntu-24.04-arm`. It uploads nothing, and the scan downloads the Trivy databases on every run. On a pull request, a
 first job compares the test merge commit with the base branch and runs the builds only when the pull request changes
 `src/`, `docker/`, `pom.xml`, the Maven wrapper, `.sdkmanrc`, `.dockerignore`, `.trivyignore`, `.github/actions/` or
-the workflow itself; otherwise the build jobs show as skipped, which counts as success for required checks. A run from
-the Actions tab always runs the builds. A newer push to a pull request cancels the run for the older one.
+the workflow itself; otherwise the build jobs show as skipped. A last job, `CI result`, waits for the others and fails
+when any of them failed or was cancelled; skipped build jobs count as passed. It is the check that the `main` ruleset
+requires, because a skipped matrix job reports one check under its unexpanded name instead of one per runner. A run
+from the Actions tab always runs the builds. A newer push to a pull request cancels the run for the older one.
 
 The Maven wrapper downloads the Maven distribution with a single request and checks it against
 `distributionSha256Sum` in `.mvn/wrapper/maven-wrapper.properties`. Every job in `ci.yml` and `release.yml` that runs
