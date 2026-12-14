@@ -17,6 +17,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
   Keycloak minors for `linux/amd64` and `linux/arm64`, in the layout of `MCP_DOCS_DIR`. A monthly workflow rebuilds
   it, with a build provenance attestation and an SBOM attestation. It is meant for the chart's
   `docs.dir.image.reference` in air-gapped clusters and is best-effort.
+- Each GitHub Release carries `keycloak-mcp-<version>.sigstore.json`, the Sigstore bundle of the build provenance of
+  its assets, for `gh attestation verify --bundle`.
 
 ### Changed
 

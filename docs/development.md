@@ -457,9 +457,10 @@ builds. It tags the multi-arch images `<version>`, `<version>-native` and, for v
 `latest`; writes `SHA256SUMS`; signs
 [artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations): build provenance
 for both multi-arch images and every asset, and each image SBOM against its per-CPU digest, with the image
-attestations pushed to GHCR; and creates a draft GitHub Release with the assets and the `CHANGELOG.md` section of the
-version as its notes. It is the only job with `id-token: write`. A pre-release such as `0.2.0-rc.1` uses the section
-of `0.2.0` and doesn't move `latest`. When the tests fail, nothing is tagged, attested or released, but the images the
+attestations pushed to GHCR; and creates a draft GitHub Release with the assets, the Sigstore bundle of their
+provenance (`keycloak-mcp-<version>.sigstore.json`) and the `CHANGELOG.md` section of the version as its notes. It
+is the only job with `id-token: write`. A pre-release such as `0.2.0-rc.1` uses the section of `0.2.0` and doesn't
+move `latest`. When the tests fail, nothing is tagged, attested or released, but the images the
 builds already pushed stay on GHCR as untagged digests; delete them under the package's settings.
 
 ```mermaid
