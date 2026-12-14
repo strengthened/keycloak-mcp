@@ -73,6 +73,10 @@ By making a contribution to this project, I certify that:
 
 ## Making a change
 
+New functionality comes with tests in the automated suite that CI runs on pull requests: tests under `src/test/java`
+for the server, and tests under `charts/keycloak-mcp/tests` for the Helm chart. A bug fix comes with a test that fails
+without the fix.
+
 Run the tests and the formatter check before you open a pull request:
 
 ```shell

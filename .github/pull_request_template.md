@@ -13,6 +13,7 @@ Closes #
 ## Checklist
 
 - [ ] `./mvnw verify` passes.
+- [ ] New functionality has tests, and a bug fix has a test that fails without the fix.
 - [ ] Every commit has a `Signed-off-by` line ([DCO](https://github.com/strengthened/keycloak-mcp/blob/main/CONTRIBUTING.md#developer-certificate-of-origin)).
 - [ ] Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
 - [ ] `CHANGELOG.md` has an entry under `[Unreleased]`, or the change is not user-visible.
