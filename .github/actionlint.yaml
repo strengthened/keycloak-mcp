@@ -5,3 +5,6 @@ paths:
       # actionlint 1.7.12 rejects the self-repository syntax ($/path/to/action), which GitHub recommends and zizmor's
       # self-repository audit requires. Remove once actionlint supports it: https://github.com/rhysd/actionlint/issues/711
       - 'specifying action "\$/[^"]+" in invalid format because ref is missing'
+      # actionlint 1.7.12 doesn't know the workflow key cache-mode, which GitHub Actions added in September 2026 and
+      # scorecard.yml sets. Remove once actionlint knows it: https://github.com/ossf/scorecard-action#workflow-linters
+      - 'unexpected key "cache-mode" for "workflow" section'
