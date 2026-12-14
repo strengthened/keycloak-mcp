@@ -8,6 +8,8 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-14
+
 ### Added
 
 - `docs.dir.existingClaim` and `docs.dir.image.reference` mount a docs directory read-only at
@@ -23,6 +25,10 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 
 - The pod mounts an `emptyDir` at `/tmp`, so the JVM image (`image.tag=<appVersion>`) starts under the read-only root
   filesystem. Before, it crashed because Vert.x could not create `/tmp/vertx-cache`. The native image is unaffected.
+
+### Changed
+
+- `appVersion` is `1.4.0`.
 
 ## [1.3.0] - 2026-12-13
 
@@ -120,7 +126,8 @@ All notable changes to the keycloak-mcp Helm chart are listed here. The chart is
 - Pod and container security contexts that meet the Pod Security "restricted" profile, and a values schema that
   rejects overrides breaking it.
 
-[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v1.3.0...HEAD
+[Unreleased]: https://github.com/strengthened/keycloak-mcp/compare/chart-v1.4.0...HEAD
+[1.4.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.4.0
 [1.3.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.3.0
 [1.2.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.2.0
 [1.1.0]: https://github.com/strengthened/keycloak-mcp/releases/tag/chart-v1.1.0

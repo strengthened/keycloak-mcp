@@ -2,8 +2,8 @@ apiVersion: v2
 name: keycloak-mcp
 description: The keycloak-mcp shared HTTP server, an MCP server for the Keycloak Admin API
 type: application
-version: 1.3.0
-appVersion: "1.3.0"
+version: 1.4.0
+appVersion: "1.4.0"
 home: https://github.com/strengthened/keycloak-mcp
 icon: https://raw.githubusercontent.com/strengthened/keycloak-mcp/main/docs/assets/icon.svg
 sources:
