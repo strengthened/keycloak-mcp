@@ -577,6 +577,9 @@ sh docker/docs-image.sh context .scratch/docs-image 26.8.2 26.7.5 26.6.9
 Run it into an empty directory. `.scratch/docs-image/content` and `.scratch/docs-image/Dockerfile` are the image; the
 clones in `.scratch/docs-image/work` are not.
 
+The first published image (26.8.2, 26.7.5 and 26.6.9) is one gzip layer of about 96 MiB per platform. The window moves
+each month, so the size changes with it.
+
 GHCR creates the package on the first push as private. After the first run, set its visibility to public under the
 package settings, then check it without logging in:
 
