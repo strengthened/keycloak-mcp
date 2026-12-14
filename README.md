@@ -15,6 +15,7 @@ or pi inspect and administer a Keycloak server in plain language, over stdio for
 [![Release](https://img.shields.io/github/v/release/strengthened/keycloak-mcp)](https://github.com/strengthened/keycloak-mcp/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/strengthened/keycloak-mcp/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/strengthened/keycloak-mcp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/strengthened/keycloak-mcp)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/strengthened/keycloak-mcp/badge)](https://scorecard.dev/viewer/?uri=github.com/strengthened/keycloak-mcp)
 [![Image](https://img.shields.io/badge/image-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/strengthened/keycloak-mcp/pkgs/container/keycloak-mcp)
 [![Helm chart](https://img.shields.io/badge/Helm-chart-0F1689?logo=helm&logoColor=white)](charts/keycloak-mcp/README.md)
 <br>
