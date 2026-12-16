@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.ws.rs.core.Response;
 
 import org.keycloak.admin.client.Keycloak;
 
@@ -90,10 +91,7 @@ public class OrganizationService {
             confirmDisable.accept(label(org));
         }
         apply(org, input);
-        call(() -> {
-            KeycloakErrors.checked(() -> proxy().update(realm, id, org));
-            return null;
-        });
+        run(() -> proxy().update(realm, id, org));
         return get(realm, id);
     }
 
@@ -117,10 +115,7 @@ public class OrganizationService {
     /** Adds the user; returns the organization's label. */
     public String addMember(String realm, String organization, String userId) {
         Map<String, Object> org = resolve(realm, organization);
-        call(() -> {
-            KeycloakErrors.checked(() -> proxy().addMember(realm, string(org, "id"), userId));
-            return null;
-        });
+        run(() -> proxy().addMember(realm, string(org, "id"), userId));
         return label(org);
     }
 
@@ -144,11 +139,56 @@ public class OrganizationService {
             throw e;
         }
         confirm.accept(label(org), Objects.requireNonNullElse(string(member, "membershipType"), "UNMANAGED"));
+        run(() -> proxy().removeMember(realm, id, userId));
+        return label(org);
+    }
+
+    /**
+     * Links the provider when it is not linked, then sets the supplied link settings over the current ones. When the
+     * settings fail on a link this call made, the link is removed again.
+     */
+    public OrganizationDetail link(String realm, String organization, String alias, Boolean autoMembership,
+            String membershipType) {
+        String id = string(resolve(realm, organization), "id");
+        OrganizationDetail.IdentityProviderLink current = call(() -> proxy().identityProviders(realm, id)).stream()
+                .filter(provider -> alias.equals(provider.get("alias")))
+                .map(provider -> link(provider, id))
+                .findFirst()
+                .orElse(null);
+        if (current == null) {
+            run(() -> proxy().link(realm, id, alias));
+        }
+        if (autoMembership != null || membershipType != null) {
+            Map<String, Object> settings = new LinkedHashMap<>();
+            settings.put("autoMembership", autoMembership != null ? autoMembership
+                    : current == null || current.autoMembership());
+            settings.put("membershipType", membershipType != null ? membershipType
+                    : current == null ? "UNMANAGED" : current.membershipType());
+            try {
+                run(() -> proxy().updateLink(realm, id, alias, settings));
+            } catch (RuntimeException e) {
+                if (current == null) {
+                    run(() -> proxy().unlink(realm, id, alias));
+                }
+                throw e;
+            }
+        }
+        return get(realm, id);
+    }
+
+    /** Unlinks the provider; returns the organization's label. */
+    public String unlink(String realm, String organization, String alias) {
+        Map<String, Object> org = resolve(realm, organization);
+        run(() -> proxy().unlink(realm, string(org, "id"), alias));
+        return label(org);
+    }
+
+    /** A call that answers a bare {@link Response}, failing on any status but success. */
+    private static void run(Supplier<Response> action) {
         call(() -> {
-            KeycloakErrors.checked(() -> proxy().removeMember(realm, id, userId));
+            KeycloakErrors.checked(action);
             return null;
         });
-        return label(org);
     }
 
     /** {@code organization <name> (<id>)}, as questions name it. */

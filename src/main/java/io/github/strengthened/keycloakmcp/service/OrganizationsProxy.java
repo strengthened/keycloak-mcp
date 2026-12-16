@@ -82,4 +82,21 @@ public interface OrganizationsProxy {
     @Path("{id}/identity-providers")
     @Produces(MediaType.APPLICATION_JSON)
     List<Map<String, Object>> identityProviders(@PathParam("realm") String realm, @PathParam("id") String id);
+
+    /** The body is the provider alias as a JSON string. */
+    @POST
+    @Path("{id}/identity-providers")
+    @Consumes(MediaType.APPLICATION_JSON)
+    Response link(@PathParam("realm") String realm, @PathParam("id") String id, String alias);
+
+    /** The body holds {@code autoMembership} and {@code membershipType}. */
+    @PUT
+    @Path("{id}/identity-providers/{alias}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    Response updateLink(@PathParam("realm") String realm, @PathParam("id") String id,
+            @PathParam("alias") String alias, Map<String, Object> settings);
+
+    @DELETE
+    @Path("{id}/identity-providers/{alias}")
+    Response unlink(@PathParam("realm") String realm, @PathParam("id") String id, @PathParam("alias") String alias);
 }
