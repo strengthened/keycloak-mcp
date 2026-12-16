@@ -125,6 +125,9 @@ class ToolAnnotationsTest {
             entry("addIdentityProviderMapper", CREATE),
             entry("updateIdentityProviderMapper", CHANGE),
             entry("deleteIdentityProviderMapper", CHANGE),
+            // OrganizationTools
+            entry("listOrganizations", READ),
+            entry("getOrganization", READ),
             // IdentityProviderTools
             entry("listIdentityProviderTypes", READ),
             entry("listIdentityProviders", READ),
