@@ -128,6 +128,8 @@ class ToolAnnotationsTest {
             // OrganizationTools
             entry("listOrganizations", READ),
             entry("getOrganization", READ),
+            entry("createOrganization", CREATE),
+            entry("updateOrganization", CHANGE),
             // IdentityProviderTools
             entry("listIdentityProviderTypes", READ),
             entry("listIdentityProviders", READ),

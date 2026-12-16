@@ -26,6 +26,7 @@ import org.keycloak.representations.idm.ClientScopeRepresentation;
 import org.keycloak.representations.idm.GroupRepresentation;
 import org.keycloak.representations.idm.IdentityProviderMapperRepresentation;
 import org.keycloak.representations.idm.IdentityProviderRepresentation;
+import org.keycloak.representations.idm.OrganizationRepresentation;
 import org.keycloak.representations.idm.ProtocolMapperRepresentation;
 import org.keycloak.representations.idm.RealmEventsConfigRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
@@ -552,6 +553,39 @@ class ConfirmElicitationToolsTest {
 
         accepts("updateIdentityProvider", args);
         assertFalse(acme().identityProviders().get(alias).toRepresentation().isEnabled());
+    }
+
+    /** A throwaway realm with organizations on, holding the organization {@code name}; returns the realm. */
+    String createOrganizationRealm(String name) {
+        RealmRepresentation realm = new RealmRepresentation();
+        realm.setRealm(tmp());
+        realm.setEnabled(true);
+        realm.setOrganizationsEnabled(true);
+        keycloak.realms().create(realm);
+        OrganizationRepresentation org = new OrganizationRepresentation();
+        org.setName(name);
+        org.setEnabled(true);
+        try (var response = keycloak.realm(realm.getRealm()).organizations().create(org)) {
+            CreatedResponseUtil.getCreatedId(response);
+        }
+        return realm.getRealm();
+    }
+
+    OrganizationRepresentation organization(String realm, String name) {
+        return keycloak.realm(realm).organizations().search(name, true, 0, 1).getFirst();
+    }
+
+    @Test
+    void disablingAnOrganizationDeclinedThenAccepted() {
+        String realm = createOrganizationRealm("Acme");
+        Map<String, Object> args = Map.of("realm", realm, "organization", "Acme", "enabled", false);
+
+        declines("updateOrganization", args, "organization Acme (" + organization(realm, "Acme").getId() + ")",
+                realm, "skips it at sign-in", "read-only");
+        assertTrue(organization(realm, "Acme").isEnabled());
+
+        accepts("updateOrganization", args);
+        assertFalse(organization(realm, "Acme").isEnabled());
     }
 
     @Test

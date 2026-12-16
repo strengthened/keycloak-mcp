@@ -234,4 +234,157 @@ class OrganizationToolsTest {
 
         client.disconnect();
     }
+
+    static Map<String, Object> domain(String name, boolean verified, String identityProviderAlias) {
+        Map<String, Object> domain = new HashMap<>(Map.of("name", name, "verified", verified));
+        if (identityProviderAlias != null) {
+            domain.put("identityProviderAlias", identityProviderAlias);
+        }
+        return domain;
+    }
+
+    @Test
+    void createOrganizationSetsEveryField() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("createOrganization", args("name", "Acme", "alias", "acme", "description", "Customer",
+                        "redirectUrl", "https://acme.example/home", "attributes", Map.of("tier", List.of("gold")),
+                        "domains", List.of(domain("acme.example", true, null), domain("acme.org", false, null))),
+                        response -> {
+                            assertFalse(response.isError(), text(response));
+                            JsonNode org = readTree(text(response));
+                            assertEquals("Acme", org.get("name").asText());
+                            assertEquals("acme", org.get("alias").asText());
+                            assertTrue(org.get("enabled").asBoolean());
+                            assertEquals("Customer", org.get("description").asText());
+                            assertEquals("https://acme.example/home", org.get("redirectUrl").asText());
+                            assertEquals("gold", org.get("attributes").get("tier").get(0).asText());
+                            assertTrue(withField(org.get("domains"), "name", "acme.example").get("verified").asBoolean());
+                            assertFalse(withField(org.get("domains"), "name", "acme.org").get("verified").asBoolean());
+                            assertEquals(0, org.get("memberCount").asLong());
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("getOrganization", args("organization", "Acme"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals("acme", readTree(text(response)).get("alias").asText());
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void createOrganizationPassesKeycloaksConflictsOn() {
+        createOrganization("Acme", Map.of(), "acme.example");
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("createOrganization", args("name", "Acme"), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Keycloak returned 409 Conflict: A organization with the same name already exists.",
+                            text(response));
+                })
+                .toolsCall("createOrganization", args("name", "Other", "domains",
+                        List.of(domain("acme.example", false, null))), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("Domain acme.example is already linked"), text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(1, kc().organizations().list(0, 10).size());
+    }
+
+    @Test
+    void updateOrganizationMergesAndKeepsDomainRouting() {
+        String id = createOrganization("Acme", Map.of("tier", List.of("gold")), "acme.example");
+        createProvider("acme-oidc");
+        org(id).identityProviders().addIdentityProvider("acme-oidc").close();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("updateOrganization", args("organization", "Acme", "domains",
+                        List.of(domain("acme.example", true, "acme-oidc"))), response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertEquals("acme-oidc", readTree(text(response)).get("domains").get(0)
+                                    .get("identityProviderAlias").asText());
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("updateOrganization", args("organization", id, "description", "Changed", "attributes",
+                        Map.of("region", List.of("eu"))), response -> {
+                            assertFalse(response.isError(), text(response));
+                            JsonNode org = readTree(text(response));
+                            assertEquals("Changed", org.get("description").asText());
+                            assertEquals("Acme", org.get("name").asText());
+                            assertEquals("gold", org.get("attributes").get("tier").get(0).asText());
+                            assertEquals("eu", org.get("attributes").get("region").get(0).asText());
+                            JsonNode domain = org.get("domains").get(0);
+                            assertTrue(domain.get("verified").asBoolean());
+                            assertEquals("acme-oidc", domain.get("identityProviderAlias").asText());
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("updateOrganization", args("organization", id, "name", "Acme Corp", "domains",
+                        List.of(domain("acme.org", false, null))), response -> {
+                            assertFalse(response.isError(), text(response));
+                            JsonNode org = readTree(text(response));
+                            assertEquals("Acme Corp", org.get("name").asText());
+                            assertEquals("Changed", org.get("description").asText());
+                            assertEquals("Acme", org.get("alias").asText());
+                            assertEquals(1, org.get("domains").size());
+                            assertEquals("acme.org", org.get("domains").get(0).get("name").asText());
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void disablingAnOrganizationNeedsConfirmation() {
+        String id = createOrganization("Acme", Map.of());
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("updateOrganization", args("organization", "Acme", "enabled", false), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).contains("confirm=true"), text(response));
+                })
+                .thenAssertResults();
+        assertTrue(org(id).toRepresentation().isEnabled());
+        client.when()
+                .toolsCall("updateOrganization", args("organization", "Acme", "enabled", false, "confirm", true),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+        assertFalse(org(id).toRepresentation().isEnabled());
+        client.when()
+                .toolsCall("updateOrganization", args("organization", "Acme", "enabled", true),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+        assertTrue(org(id).toRepresentation().isEnabled());
+
+        client.disconnect();
+    }
+
+    @Test
+    void organizationWritesRefuseMaster() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("createOrganization", Map.of("realm", "master", "name", "Acme"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).startsWith("createOrganization is refused for the master realm"),
+                            text(response));
+                })
+                .toolsCall("updateOrganization", Map.of("realm", "master", "organization", "Acme"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).startsWith("updateOrganization is refused for the master realm"),
+                            text(response));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
 }
