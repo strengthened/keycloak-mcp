@@ -2,16 +2,17 @@
 
 † asks you to [confirm](configuration.md#confirmations); unless you accept, the call fails and Keycloak is unchanged.
 Write tools refuse the `master` realm, because it holds the Keycloak administrators. List tools return one JSON array;
-`searchUsers` and `getGroupMembers` page with `first` and `max` (1 to 500, default 50); `getRole` pages the role's
+`searchUsers`, `getGroupMembers`, `listOrganizations` and `listOrganizationMembers` page with `first` and `max` (1 to
+500, default 50); `getRole` pages the role's
 users and groups the same way. Times in tool output are ISO-8601 UTC strings, such as `2026-12-12T10:15:30.123Z`; they
 show milliseconds only where Keycloak stores them.
 
-Every tool has a title and MCP behavior hints, which a client can use to decide which calls to ask you about. The
-Effect column shows them: read-only tools change nothing, additive tools only add (a new user, a group membership),
-and destructive tools change or remove what exists. Calling a tool again with the same arguments changes nothing
-more, except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `addClientScopeMapper`,
-`addClientMapper`, `addIdentityProviderMapper`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`, `regenerateClientSecret`,
-`sendActionsEmail`, `testSmtpSettings`, `logoutUser` and `logoutRealm`. Only the
+Every tool has a title and MCP behavior hints, which a client can use to decide which calls to ask you about. The Effect
+column shows them: read-only tools change nothing, additive tools only add (a new user, a group membership), and
+destructive tools change or remove what exists. Calling a tool again with the same arguments changes nothing more,
+except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `addClientScopeMapper`, `addClientMapper`,
+`addIdentityProviderMapper`, `addOrganizationMember`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`,
+`regenerateClientSecret`, `sendActionsEmail`, `testSmtpSettings`, `logoutUser` and `logoutRealm`. Only the
 [documentation tools](#keycloak-documentation) reach outside Keycloak, and `sendActionsEmail` and `testSmtpSettings`,
 which have Keycloak send an email.
 
@@ -440,6 +441,42 @@ member, of the group and of its subgroups, gains them at once.
 group with its subgroups and members, under `parentPath` or to the top level, and refuses a destination inside the
 group itself. `assignGroupRole` and `unassignGroupRole` take a realm role, or a client role with `roleClientId`;
 `unassignGroupRole` refuses a role that is not mapped to the group.
+
+## Organizations
+
+Organizations group the users of a customer or partner under a name, email domains and the identity providers they
+sign in with. The realm must have them turned on: `updateRealmGeneralSettings` with `organizationsEnabled=true`. The
+tools take an organization's id or its exact name; Keycloak finds no organization by its alias. `listOrganizations`
+and `listOrganizationMembers` page with `first` and `max`.
+
+Members are `UNMANAGED` when an administrator added them and `MANAGED` when they joined by signing in through an
+identity provider linked as `MANAGED`. Keycloak deletes the user account of a `MANAGED` member who leaves, and of
+every `MANAGED` member when their organization is deleted, so `removeOrganizationMember` and `deleteOrganization`
+always ask you to [confirm](configuration.md#confirmations) and say how many accounts go. `UNMANAGED` members stay
+users. Disabling an organization makes Keycloak skip it at sign-in, leave it out of tokens and make its managed
+members read-only, so `updateOrganization` asks for that change.
+
+| Tool | Effect | Example prompt |
+|---|---|---|
+| `listOrganizations` | read-only | "Which organizations does acme have, and which domains do they own?" |
+| `getOrganization` | read-only | "Show me Acme in realm acme: domains, member count and identity providers." |
+| `listOrganizationMembers` | read-only | "Who are the members of Acme in realm acme, and which came in through its identity provider?" |
+| `getUserOrganizations` | read-only | "Which organizations is jdoe in, in realm acme?" |
+| `createOrganization` | additive | "Create the organization Acme with the domain acme.example in realm acme." |
+| `updateOrganization` | destructive | "Add the domain acme.org to Acme in realm acme." |
+| `updateOrganization`† (disable) | destructive | "Turn off the organization Acme in realm acme." |
+| `deleteOrganization`† | destructive | "Delete the organization Acme in realm acme." |
+| `addOrganizationMember` | additive | "Add jdoe to Acme in realm acme." |
+| `removeOrganizationMember`† | destructive | "Remove jdoe from Acme in realm acme." |
+| `linkOrganizationIdentityProvider` | destructive | "Let Acme's users sign in through acme-oidc and make them managed members." |
+| `unlinkOrganizationIdentityProvider` | destructive | "Unlink acme-oidc from Acme in realm acme." |
+
+`updateOrganization` sets the supplied attribute keys and keeps the others; a supplied domain list replaces every
+domain. Each domain has `verified`, `autoRedirect` and `identityProviderAlias`, the linked provider that users of the
+domain are sent to. A name, alias or domain that another organization uses fails with Keycloak's message, and the alias
+cannot change. `linkOrganizationIdentityProvider` sets `autoMembership` and `membershipType` on a new link, or changes
+them on an existing one; `MANAGED` needs `autoMembership`, and only one organization per provider may use it. When the
+settings of a new link fail, the link is removed again. Unlinking keeps the provider.
 
 ## Keycloak documentation
 

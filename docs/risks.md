@@ -27,6 +27,11 @@ The risks to know about:
   `clearSmtpSettings`, stop the realm's password resets, email verification and action emails. `testSmtpSettings`
   sends a real email to the user the server acts as. Default groups give their roles to every user created from then
   on. See [Realms](tools.md#realms).
+- **Organization tools can delete user accounts.** Keycloak deletes the user account of a `MANAGED` member who is
+  removed from an organization, and of every `MANAGED` member when the organization is deleted; the confirmation
+  question says how many. Linking a provider as `MANAGED` makes the users who sign in through it such members.
+  Disabling an organization stops routing its users to their identity provider and makes its managed members
+  read-only. See [Organizations](tools.md#organizations).
 - **Helpdesk tools reach people and lock them out.** `sendActionsEmail` has Keycloak email a real person, and each
   call sends another email with links that work for their lifespan; the email cannot be taken back.
   `deleteUserCredential` on a password or the only OTP device leaves the user unable to log in that way until it is

@@ -6,6 +6,14 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Organization tools: `listOrganizations`, `getOrganization`, `listOrganizationMembers`, `getUserOrganizations`,
+  `createOrganization`, `updateOrganization`, `deleteOrganization`, `addOrganizationMember`,
+  `removeOrganizationMember`, `linkOrganizationIdentityProvider` and `unlinkOrganizationIdentityProvider`. They take
+  an organization's id or exact name. Removing a member, deleting an organization and disabling one ask for
+  confirmation; the questions say when Keycloak deletes `MANAGED` members' accounts.
+
 ### Security
 
 - Quarkus 3.40.2.1 (was 3.40.2), which fixes CVE-2026-121844 and CVE-2026-121840, two authorization bypasses in
