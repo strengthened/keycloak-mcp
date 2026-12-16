@@ -497,4 +497,122 @@ class OrganizationToolsTest {
 
         client.disconnect();
     }
+
+    /** The links the admin client sees for an organization, as aliases. */
+    List<String> linkedAliases(String id) {
+        return org(id).identityProviders().getIdentityProviders().stream().map(IdentityProviderRepresentation::getAlias)
+                .toList();
+    }
+
+    @Test
+    void linkOrganizationIdentityProviderSetsAndChangesTheLink() {
+        String id = createOrganization("Acme", Map.of());
+        createProvider("acme-oidc");
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("linkOrganizationIdentityProvider", args("organization", "Acme", "alias", "acme-oidc"),
+                        response -> {
+                            assertFalse(response.isError(), text(response));
+                            JsonNode link = withField(readTree(text(response)).get("identityProviders"), "alias",
+                                    "acme-oidc");
+                            assertNotNull(link, text(response));
+                            assertTrue(link.get("autoMembership").asBoolean());
+                            assertEquals("UNMANAGED", link.get("membershipType").asText());
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("linkOrganizationIdentityProvider", args("organization", "Acme", "alias", "acme-oidc",
+                        "membershipType", "MANAGED"), response -> {
+                            assertFalse(response.isError(), text(response));
+                            JsonNode links = readTree(text(response)).get("identityProviders");
+                            assertEquals(1, links.size(), text(response));
+                            assertEquals("MANAGED", links.get(0).get("membershipType").asText());
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("linkOrganizationIdentityProvider", args("organization", "Acme", "alias", "acme-oidc",
+                        "autoMembership", false), response -> {
+                            assertTrue(response.isError());
+                            assertEquals("Keycloak returned 400 Bad Request: Auto-membership must be enabled when"
+                                    + " membership type is MANAGED", text(response));
+                        })
+                .toolsCall("getOrganization", args("organization", id), response -> {
+                    JsonNode link = readTree(text(response)).get("identityProviders").get(0);
+                    assertEquals("MANAGED", link.get("membershipType").asText());
+                    assertTrue(link.get("autoMembership").asBoolean());
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void aNewLinkWhoseSettingsFailIsUndone() {
+        String other = createOrganization("Other", Map.of());
+        createProvider("acme-oidc");
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("linkOrganizationIdentityProvider", args("organization", "Other", "alias", "acme-oidc",
+                        "autoMembership", false, "membershipType", "MANAGED"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("Auto-membership must be enabled"), text(response));
+                        })
+                .toolsCall("linkOrganizationIdentityProvider", args("organization", "Other", "alias", "nope"),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("Identity provider not found"), text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(List.of(), linkedAliases(other));
+    }
+
+    @Test
+    void unlinkOrganizationIdentityProviderKeepsTheProvider() {
+        String id = createOrganization("Acme", Map.of());
+        createProvider("acme-oidc");
+        org(id).identityProviders().addIdentityProvider("acme-oidc").close();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("unlinkOrganizationIdentityProvider", args("organization", "Acme", "alias", "acme-oidc"),
+                        response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertEquals("Unlinked identity provider acme-oidc from organization Acme (" + id
+                                    + ") in realm " + realm + "; the provider stays", text(response));
+                        })
+                .toolsCall("unlinkOrganizationIdentityProvider", args("organization", "Acme", "alias", "acme-oidc"),
+                        response -> assertTrue(response.isError()))
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(List.of(), linkedAliases(id));
+        assertEquals("acme-oidc", kc().identityProviders().get("acme-oidc").toRepresentation().getAlias());
+    }
+
+    @Test
+    void linkWritesRefuseMaster() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("linkOrganizationIdentityProvider", Map.of("realm", "master", "organization", "Acme",
+                        "alias", "x"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith(
+                                    "linkOrganizationIdentityProvider is refused for the master realm"), text(response));
+                        })
+                .toolsCall("unlinkOrganizationIdentityProvider", Map.of("realm", "master", "organization", "Acme",
+                        "alias", "x"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith(
+                                    "unlinkOrganizationIdentityProvider is refused for the master realm"),
+                                    text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
 }

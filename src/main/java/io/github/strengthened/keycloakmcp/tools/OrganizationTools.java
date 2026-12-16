@@ -151,6 +151,28 @@ public class OrganizationTools {
                 + ("MANAGED".equals(type[0]) ? "; Keycloak deleted the user account" : "; the user account stays");
     }
 
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Link organization identity provider", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Link an identity provider to an organization, or change the settings of an existing link. autoMembership: users who sign in through the provider join the organization. membershipType MANAGED: those members are deleted when they leave; it needs autoMembership and only one organization per provider may use it. A provider can link to several organizations. Returns the organization as getOrganization does. Refused for the master realm.")
+    OrganizationDetail linkOrganizationIdentityProvider(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = "Identity provider alias") @NotBlank String alias,
+            @ToolArg(description = "Whether users signing in through the provider join the organization; a new link defaults to true") Optional<Boolean> autoMembership,
+            @ToolArg(description = "MANAGED or UNMANAGED; a new link defaults to UNMANAGED") Optional<@Pattern(regexp = MEMBERSHIP_TYPES) String> membershipType) {
+        return organizations.link(realm, organization, alias, autoMembership.orElse(null),
+                membershipType.orElse(null));
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Unlink organization identity provider", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Unlink an identity provider from an organization. The provider stays in the realm, and the organization's domains stop routing to it. Refused for the master realm.")
+    String unlinkOrganizationIdentityProvider(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = "Identity provider alias") @NotBlank String alias) {
+        return "Unlinked identity provider " + alias + " from " + organizations.unlink(realm, organization, alias)
+                + " in realm " + realm + "; the provider stays";
+    }
+
     static String removalQuestion(String user, String username, String organization, String realm,
             String membershipType) {
         return "Remove " + user + " from " + organization + " in realm " + realm + "? " + username
