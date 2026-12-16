@@ -1,8 +1,10 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -12,6 +14,7 @@ import jakarta.inject.Singleton;
 import org.keycloak.admin.client.Keycloak;
 
 import io.github.strengthened.keycloakmcp.model.OrganizationDetail;
+import io.github.strengthened.keycloakmcp.model.OrganizationInput;
 import io.github.strengthened.keycloakmcp.model.OrganizationSummary;
 import io.quarkiverse.mcp.server.ToolCallException;
 
@@ -59,6 +62,85 @@ public class OrganizationService {
                 .map(provider -> link(provider, id))
                 .toList();
         return detail(org, members, links);
+    }
+
+    public OrganizationDetail create(String realm, OrganizationInput input) {
+        Map<String, Object> org = new LinkedHashMap<>();
+        org.put("enabled", true);
+        org.put("alias", input.alias());
+        apply(org, input);
+        String id = call(() -> KeycloakErrors.createdId(() -> proxy().create(realm, withoutNulls(org))));
+        return get(realm, id);
+    }
+
+    /**
+     * Merges the supplied fields into the organization as Keycloak stores it, so keys this server does not know keep
+     * their values.
+     *
+     * @param confirmDisable runs only when the call disables an enabled organization; it gets the organization's
+     *        label and throws to refuse
+     */
+    public OrganizationDetail update(String realm, String organization, OrganizationInput input,
+            Consumer<String> confirmDisable) {
+        String id = string(resolve(realm, organization), "id");
+        Map<String, Object> org = new LinkedHashMap<>(call(() -> proxy().get(realm, id)));
+        if (bool(org, "enabled") && Boolean.FALSE.equals(input.enabled())) {
+            confirmDisable.accept(label(org));
+        }
+        apply(org, input);
+        call(() -> {
+            KeycloakErrors.checked(() -> proxy().update(realm, id, org));
+            return null;
+        });
+        return get(realm, id);
+    }
+
+    /** {@code organization <name> (<id>)}, as questions name it. */
+    public static String label(Map<String, Object> org) {
+        return "organization " + string(org, "name") + " (" + string(org, "id") + ")";
+    }
+
+    static void apply(Map<String, Object> org, OrganizationInput input) {
+        putIfSet(org, "name", input.name());
+        putIfSet(org, "description", input.description());
+        putIfSet(org, "redirectUrl", input.redirectUrl());
+        putIfSet(org, "enabled", input.enabled());
+        if (input.attributes() != null) {
+            Map<String, Object> attributes = org.get("attributes") instanceof Map<?, ?> stored
+                    ? new LinkedHashMap<>(stringKeys(stored))
+                    : new LinkedHashMap<>();
+            attributes.putAll(input.attributes());
+            org.put("attributes", attributes);
+        }
+        if (input.domains() != null) {
+            org.put("domains", input.domains().stream().map(OrganizationService::domain).toList());
+        }
+    }
+
+    private static Map<String, Object> domain(OrganizationDetail.Domain domain) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("name", domain.name());
+        map.put("verified", domain.verified());
+        map.put("autoRedirect", domain.autoRedirect());
+        putIfSet(map, "identityProviderAlias", domain.identityProviderAlias());
+        return map;
+    }
+
+    private static void putIfSet(Map<String, Object> map, String key, Object value) {
+        if (value != null) {
+            map.put(key, value);
+        }
+    }
+
+    private static Map<String, Object> stringKeys(Map<?, ?> map) {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        map.forEach((key, value) -> copy.put(key.toString(), value));
+        return copy;
+    }
+
+    private static Map<String, Object> withoutNulls(Map<String, Object> map) {
+        map.values().removeIf(Objects::isNull);
+        return map;
     }
 
     /**

@@ -3,12 +3,16 @@ package io.github.strengthened.keycloakmcp.service;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 /**
  * A realm's organizations as raw JSON. The admin client 26.0.12 lacks fields Keycloak 26.8 sends (a domain's
@@ -28,6 +32,15 @@ public interface OrganizationsProxy {
     @Path("{id}")
     @Produces(MediaType.APPLICATION_JSON)
     Map<String, Object> get(@PathParam("realm") String realm, @PathParam("id") String id);
+
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    Response create(@PathParam("realm") String realm, Map<String, Object> organization);
+
+    @PUT
+    @Path("{id}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    Response update(@PathParam("realm") String realm, @PathParam("id") String id, Map<String, Object> organization);
 
     @GET
     @Path("{id}/members/count")
