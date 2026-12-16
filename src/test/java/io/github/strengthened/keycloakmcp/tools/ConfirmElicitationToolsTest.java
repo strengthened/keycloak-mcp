@@ -32,6 +32,7 @@ import org.keycloak.representations.idm.RealmEventsConfigRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.RequiredActionProviderRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
+import org.keycloak.representations.idm.UserRepresentation;
 
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
 import io.quarkus.test.junit.QuarkusTest;
@@ -586,6 +587,29 @@ class ConfirmElicitationToolsTest {
 
         accepts("updateOrganization", args);
         assertFalse(organization(realm, "Acme").isEnabled());
+    }
+
+    @Test
+    void removingAnOrganizationMemberDeclinedThenAccepted() {
+        String realm = createOrganizationRealm("Acme");
+        String org = organization(realm, "Acme").getId();
+        UserRepresentation user = new UserRepresentation();
+        user.setUsername("alice");
+        user.setEnabled(true);
+        String alice;
+        try (var response = keycloak.realm(realm).users().create(user)) {
+            alice = CreatedResponseUtil.getCreatedId(response);
+        }
+        keycloak.realm(realm).organizations().get(org).members().addMember(alice).close();
+        Map<String, Object> args = Map.of("realm", realm, "organization", "Acme", "userId", alice, "expectedUsername",
+                "alice");
+
+        declines("removeOrganizationMember", args, "user alice (" + alice + ")", "organization Acme (" + org + ")",
+                realm, "UNMANAGED", "stays");
+        assertEquals(1, keycloak.realm(realm).organizations().get(org).members().count());
+
+        accepts("removeOrganizationMember", args);
+        assertEquals(0, keycloak.realm(realm).organizations().get(org).members().count());
     }
 
     @Test

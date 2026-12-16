@@ -9,13 +9,17 @@ import jakarta.inject.Singleton;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
+import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.OrganizationDetail;
 import io.github.strengthened.keycloakmcp.model.OrganizationInput;
+import io.github.strengthened.keycloakmcp.model.OrganizationMember;
 import io.github.strengthened.keycloakmcp.model.OrganizationSummary;
 import io.github.strengthened.keycloakmcp.service.OrganizationService;
+import io.github.strengthened.keycloakmcp.service.UserService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -25,6 +29,7 @@ import io.quarkiverse.mcp.server.ToolGuardrails;
 public class OrganizationTools {
 
     static final String ORGANIZATION_ARG = "Organization id, or its exact name";
+    static final String MEMBERSHIP_TYPES = "MANAGED|UNMANAGED";
     static final String ATTRIBUTES_ARG = "Attributes, each a list of values, e.g. {\"tier\": [\"gold\"]}";
     static final String DOMAINS_ARG = "Email domains, each with name, verified, autoRedirect and the alias of a linked"
             + " identity provider to send its users to (identityProviderAlias), e.g. [{\"name\": \"acme.example\","
@@ -35,6 +40,9 @@ public class OrganizationTools {
 
     @Inject
     OrganizationService organizations;
+
+    @Inject
+    UserService users;
 
     @Tool(title = "List organizations", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the organizations of a realm: id, name, alias, enabled and domain names. Returns at most `max` organizations starting at `first`. The realm must have organizations turned on.")
     List<OrganizationSummary> listOrganizations(
@@ -90,5 +98,64 @@ public class OrganizationTools {
                         "Disabling " + label + " in realm " + realm + " makes Keycloak skip it at sign-in, leave it"
                                 + " out of tokens and make its managed members read-only. Call again with"
                                 + " confirm=true to proceed."));
+    }
+
+    @Tool(title = "List organization members", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the members of an organization: id, username, email, first and last name, enabled and membership type. MANAGED members came in through an identity provider linked as MANAGED and are deleted when they leave; UNMANAGED members only leave. Returns at most `max` members starting at `first`.")
+    List<OrganizationMember> listOrganizationMembers(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = "Substring matched against username, email, first and last name", defaultValue = "") String search,
+            @ToolArg(description = "MANAGED or UNMANAGED to list only those members") Optional<@Pattern(regexp = MEMBERSHIP_TYPES) String> membershipType,
+            @ToolArg(description = "Number of results to skip, for paging", defaultValue = "0") @Min(0) int first,
+            @ToolArg(description = "Max results (1-500)", defaultValue = "50") @Min(1) @Max(500) int max) {
+        return organizations.members(realm, organization, search, membershipType.orElse(null), first, max);
+    }
+
+    @Tool(title = "Get user organizations", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the organizations a user belongs to, as listOrganizations shows them.")
+    List<OrganizationSummary> getUserOrganizations(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId) {
+        return organizations.userOrganizations(realm, userId);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Add organization member", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Add an existing user to an organization as an UNMANAGED member. The user's email need not match the organization's domains. Refused for the master realm.")
+    String addOrganizationMember(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername) {
+        String user = UserService.label(users.expect(realm, userId, expectedUsername), userId);
+        return "Added " + user + " to " + organizations.addMember(realm, organization, userId) + " in realm " + realm;
+    }
+
+    @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
+    @Tool(title = "Remove organization member", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a member from an organization. An UNMANAGED member only leaves; for a MANAGED member Keycloak deletes the user account. "
+            + Confirmation.ASKS + " Refused for the master realm.")
+    String removeOrganizationMember(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        String username = users.expect(realm, userId, expectedUsername);
+        String user = UserService.label(username, userId);
+        String[] type = new String[1];
+        String org = organizations.removeMember(realm, organization, userId, user, (label, membershipType) -> {
+            type[0] = membershipType;
+            confirmation.require("removeOrganizationMember", elicitation, confirm,
+                    removalQuestion(user, username, label, realm, membershipType));
+        });
+        return "Removed " + user + " from " + org + " in realm " + realm
+                + ("MANAGED".equals(type[0]) ? "; Keycloak deleted the user account" : "; the user account stays");
+    }
+
+    static String removalQuestion(String user, String username, String organization, String realm,
+            String membershipType) {
+        return "Remove " + user + " from " + organization + " in realm " + realm + "? " + username
+                + ("MANAGED".equals(membershipType)
+                        ? " is a MANAGED member, so Keycloak deletes the user account. Irreversible."
+                        : " is an UNMANAGED member, so the user account stays.");
     }
 }

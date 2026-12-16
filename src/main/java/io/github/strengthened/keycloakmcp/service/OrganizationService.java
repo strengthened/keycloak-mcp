@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -15,6 +16,7 @@ import org.keycloak.admin.client.Keycloak;
 
 import io.github.strengthened.keycloakmcp.model.OrganizationDetail;
 import io.github.strengthened.keycloakmcp.model.OrganizationInput;
+import io.github.strengthened.keycloakmcp.model.OrganizationMember;
 import io.github.strengthened.keycloakmcp.model.OrganizationSummary;
 import io.quarkiverse.mcp.server.ToolCallException;
 
@@ -93,6 +95,60 @@ public class OrganizationService {
             return null;
         });
         return get(realm, id);
+    }
+
+    public List<OrganizationMember> members(String realm, String organization, String search, String membershipType,
+            int first, int max) {
+        String id = string(resolve(realm, organization), "id");
+        return call(() -> proxy().members(realm, id, search.isBlank() ? null : search, membershipType, first, max))
+                .stream()
+                .map(member -> new OrganizationMember(string(member, "id"), string(member, "username"),
+                        string(member, "email"), string(member, "firstName"), string(member, "lastName"),
+                        bool(member, "enabled"), string(member, "membershipType")))
+                .toList();
+    }
+
+    public List<OrganizationSummary> userOrganizations(String realm, String userId) {
+        return call(() -> proxy().userOrganizations(realm, userId, true)).stream()
+                .map(OrganizationService::summary)
+                .toList();
+    }
+
+    /** Adds the user; returns the organization's label. */
+    public String addMember(String realm, String organization, String userId) {
+        Map<String, Object> org = resolve(realm, organization);
+        call(() -> {
+            KeycloakErrors.checked(() -> proxy().addMember(realm, string(org, "id"), userId));
+            return null;
+        });
+        return label(org);
+    }
+
+    /**
+     * Removes the member; returns the organization's label.
+     *
+     * @param confirm gets the organization's label and the member's membership type; it throws to refuse
+     */
+    public String removeMember(String realm, String organization, String userId, String userLabel,
+            BiConsumer<String, String> confirm) {
+        Map<String, Object> org = resolve(realm, organization);
+        String id = string(org, "id");
+        Map<String, Object> member;
+        try {
+            member = call(() -> proxy().member(realm, id, userId));
+        } catch (ToolCallException e) {
+            if (e.getMessage() != null && e.getMessage().startsWith("Keycloak returned 404")) {
+                throw new ToolCallException(Character.toUpperCase(userLabel.charAt(0)) + userLabel.substring(1)
+                        + " is not a member of " + label(org) + " in realm " + realm + ". Nothing was changed.");
+            }
+            throw e;
+        }
+        confirm.accept(label(org), Objects.requireNonNullElse(string(member, "membershipType"), "UNMANAGED"));
+        call(() -> {
+            KeycloakErrors.checked(() -> proxy().removeMember(realm, id, userId));
+            return null;
+        });
+        return label(org);
     }
 
     /** {@code organization <name> (<id>)}, as questions name it. */
