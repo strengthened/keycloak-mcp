@@ -6,6 +6,12 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Quarkus 3.40.2.1 (was 3.40.2), which fixes CVE-2026-121844 and CVE-2026-121840, two authorization bypasses in
+  path-based HTTP security. keycloak-mcp's default configuration does not meet the conditions for either. Request
+  paths that are ambiguous after decoding, such as `%2F` with matrix parameters or a backslash, now get HTTP 400.
+
 ## [1.4.0] - 2026-12-14
 
 ### Added
