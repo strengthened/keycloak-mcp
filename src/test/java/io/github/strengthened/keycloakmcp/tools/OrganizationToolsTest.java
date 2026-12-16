@@ -584,6 +584,8 @@ class OrganizationToolsTest {
                             assertEquals("Unlinked identity provider acme-oidc from organization Acme (" + id
                                     + ") in realm " + realm + "; the provider stays", text(response));
                         })
+                .thenAssertResults();
+        client.when()
                 .toolsCall("unlinkOrganizationIdentityProvider", args("organization", "Acme", "alias", "acme-oidc"),
                         response -> assertTrue(response.isError()))
                 .thenAssertResults();
@@ -614,5 +616,43 @@ class OrganizationToolsTest {
                 .thenAssertResults();
 
         client.disconnect();
+    }
+
+    @Test
+    void deleteOrganizationNeedsConfirmationAndKeepsUnmanagedMembers() {
+        String id = createOrganization("Acme", Map.of());
+        String alice = createUser("alice");
+        org(id).members().addMember(alice).close();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("deleteOrganization", args("organization", "Acme"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).contains("confirm=true"), text(response));
+                })
+                .thenAssertResults();
+        assertEquals(1, kc().organizations().list(0, 10).size());
+        client.when()
+                .toolsCall("deleteOrganization", args("organization", "Acme", "confirm", true), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals("Deleted organization Acme (" + id + ") in realm " + realm, text(response));
+                })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("deleteOrganization", args("organization", "Acme", "confirm", true), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Organization Acme not found in realm " + realm, text(response));
+                })
+                .toolsCall("deleteOrganization", Map.of("realm", "master", "organization", "Acme", "confirm", true),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("deleteOrganization is refused for the master realm"),
+                                    text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(0, kc().organizations().list(0, 10).size());
+        assertEquals("alice", kc().users().get(alice).toRepresentation().getUsername());
     }
 }

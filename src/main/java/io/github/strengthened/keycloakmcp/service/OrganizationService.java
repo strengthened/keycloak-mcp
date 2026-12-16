@@ -191,6 +191,25 @@ public class OrganizationService {
         });
     }
 
+    /** What deleting an organization does: its members, and how many are MANAGED (at most {@link #MANAGED_CAP}). */
+    public record Deletion(String id, String label, long members, int managed) {
+    }
+
+    /** One more than the MANAGED members a deletion question counts, so a full page reads "more than 500". */
+    public static final int MANAGED_CAP = 501;
+
+    public Deletion deletion(String realm, String organization) {
+        Map<String, Object> org = resolve(realm, organization);
+        String id = string(org, "id");
+        long members = call(() -> proxy().memberCount(realm, id));
+        int managed = call(() -> proxy().members(realm, id, null, "MANAGED", 0, MANAGED_CAP)).size();
+        return new Deletion(id, label(org), members, managed);
+    }
+
+    public void delete(String realm, String id) {
+        run(() -> proxy().delete(realm, id));
+    }
+
     /** {@code organization <name> (<id>)}, as questions name it. */
     public static String label(Map<String, Object> org) {
         return "organization " + string(org, "name") + " (" + string(org, "id") + ")";

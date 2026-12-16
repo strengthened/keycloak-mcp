@@ -130,6 +130,7 @@ class ToolAnnotationsTest {
             entry("getOrganization", READ),
             entry("createOrganization", CREATE),
             entry("updateOrganization", CHANGE),
+            entry("deleteOrganization", CHANGE),
             entry("listOrganizationMembers", READ),
             entry("getUserOrganizations", READ),
             entry("addOrganizationMember", CREATE),
