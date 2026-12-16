@@ -43,6 +43,10 @@ public interface OrganizationsProxy {
     @Consumes(MediaType.APPLICATION_JSON)
     Response update(@PathParam("realm") String realm, @PathParam("id") String id, Map<String, Object> organization);
 
+    @DELETE
+    @Path("{id}")
+    Response delete(@PathParam("realm") String realm, @PathParam("id") String id);
+
     @GET
     @Path("{id}/members/count")
     @Produces(MediaType.APPLICATION_JSON)

@@ -613,6 +613,19 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void deletingAnOrganizationDeclinedThenAccepted() {
+        String realm = createOrganizationRealm("Acme");
+        String org = organization(realm, "Acme").getId();
+        Map<String, Object> args = Map.of("realm", realm, "organization", "Acme");
+
+        declines("deleteOrganization", args, "organization Acme (" + org + ")", realm, "0 members", "Irreversible");
+        assertEquals(1, keycloak.realm(realm).organizations().list(0, 10).size());
+
+        accepts("deleteOrganization", args);
+        assertEquals(0, keycloak.realm(realm).organizations().list(0, 10).size());
+    }
+
+    @Test
     void updatingAProviderWithoutDisablingSendsNoDialog() {
         String alias = createProvider();
         McpStreamableTestClient client = elicitingClient();

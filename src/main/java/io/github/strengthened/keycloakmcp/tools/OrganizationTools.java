@@ -173,6 +173,33 @@ public class OrganizationTools {
                 + " in realm " + realm + "; the provider stays";
     }
 
+    @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
+    @Tool(title = "Delete organization", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete an organization. UNMANAGED members stay users; Keycloak deletes the user accounts of MANAGED members. Linked identity providers are unlinked, not deleted. Irreversible. "
+            + Confirmation.ASKS + " Refused for the master realm.")
+    String deleteOrganization(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        OrganizationService.Deletion deletion = organizations.deletion(realm, organization);
+        confirmation.require("deleteOrganization", elicitation, confirm,
+                deletionQuestion(deletion.label(), realm, deletion.members(), deletion.managed()));
+        organizations.delete(realm, deletion.id());
+        return "Deleted " + deletion.label() + " in realm " + realm;
+    }
+
+    static String deletionQuestion(String organization, String realm, long members, int managed) {
+        String count = members == 1 ? "1 member" : members + " members";
+        String fate = managed == 0
+                ? count + ", none MANAGED, so every member stays a user."
+                : count + "; Keycloak deletes the user accounts of the "
+                        + (managed >= OrganizationService.MANAGED_CAP ? "more than " + (OrganizationService.MANAGED_CAP - 1)
+                                : managed)
+                        + " MANAGED ones, and the others stay users.";
+        return "Delete " + organization + " in realm " + realm + "? It has " + fate
+                + " Linked identity providers are unlinked, not deleted. Irreversible.";
+    }
+
     static String removalQuestion(String user, String username, String organization, String realm,
             String membershipType) {
         return "Remove " + user + " from " + organization + " in realm " + realm + "? " + username
