@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
@@ -46,6 +47,36 @@ public interface OrganizationsProxy {
     @Path("{id}/members/count")
     @Produces(MediaType.APPLICATION_JSON)
     long memberCount(@PathParam("realm") String realm, @PathParam("id") String id);
+
+    @GET
+    @Path("{id}/members")
+    @Produces(MediaType.APPLICATION_JSON)
+    List<Map<String, Object>> members(@PathParam("realm") String realm, @PathParam("id") String id,
+            @QueryParam("search") String search, @QueryParam("membershipType") String membershipType,
+            @QueryParam("first") Integer first, @QueryParam("max") Integer max);
+
+    @GET
+    @Path("{id}/members/{userId}")
+    @Produces(MediaType.APPLICATION_JSON)
+    Map<String, Object> member(@PathParam("realm") String realm, @PathParam("id") String id,
+            @PathParam("userId") String userId);
+
+    /** The body is the user id as a JSON string. */
+    @POST
+    @Path("{id}/members")
+    @Consumes(MediaType.APPLICATION_JSON)
+    Response addMember(@PathParam("realm") String realm, @PathParam("id") String id, String userId);
+
+    @DELETE
+    @Path("{id}/members/{userId}")
+    Response removeMember(@PathParam("realm") String realm, @PathParam("id") String id,
+            @PathParam("userId") String userId);
+
+    @GET
+    @Path("members/{userId}/organizations")
+    @Produces(MediaType.APPLICATION_JSON)
+    List<Map<String, Object>> userOrganizations(@PathParam("realm") String realm, @PathParam("userId") String userId,
+            @QueryParam("briefRepresentation") Boolean briefRepresentation);
 
     @GET
     @Path("{id}/identity-providers")

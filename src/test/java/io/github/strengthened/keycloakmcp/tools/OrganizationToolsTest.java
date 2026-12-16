@@ -387,4 +387,114 @@ class OrganizationToolsTest {
 
         client.disconnect();
     }
+
+    @Test
+    void addAndListOrganizationMembers() {
+        String id = createOrganization("Acme", Map.of());
+        String alice = createUser("alice");
+        createUser("bob");
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("addOrganizationMember", args("organization", "Acme", "userId", alice,
+                        "expectedUsername", "alice"), response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertEquals("Added user alice (" + alice + ") to organization Acme (" + id
+                                    + ") in realm " + realm, text(response));
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("listOrganizationMembers", args("organization", "Acme"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode members = readTree(text(response));
+                    assertEquals(1, members.size(), text(response));
+                    assertEquals(alice, members.get(0).get("id").asText());
+                    assertEquals("alice", members.get(0).get("username").asText());
+                    assertEquals("alice@example.org", members.get(0).get("email").asText());
+                    assertTrue(members.get(0).get("enabled").asBoolean());
+                    assertEquals("UNMANAGED", members.get(0).get("membershipType").asText());
+                })
+                .toolsCall("listOrganizationMembers", args("organization", id, "search", "ali"),
+                        response -> assertEquals(1, readTree(text(response)).size(), text(response)))
+                .toolsCall("listOrganizationMembers", args("organization", id, "membershipType", "MANAGED"),
+                        response -> assertEquals(0, readTree(text(response)).size(), text(response)))
+                .toolsCall("getUserOrganizations", args("userId", alice), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode orgs = readTree(text(response));
+                    assertEquals(1, orgs.size(), text(response));
+                    assertEquals("Acme", orgs.get(0).get("name").asText());
+                })
+                .toolsCall("addOrganizationMember", args("organization", "Acme", "userId", alice,
+                        "expectedUsername", "alice"), response -> {
+                            assertTrue(response.isError());
+                            assertEquals("Keycloak returned 409 Conflict: User is already a member of the organization.",
+                                    text(response));
+                        })
+                .toolsCall("addOrganizationMember", args("organization", "Acme", "userId", alice,
+                        "expectedUsername", "bob"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).endsWith(", not bob. Nothing was changed."), text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void removeOrganizationMemberNeedsConfirmationAndKeepsTheUser() {
+        String id = createOrganization("Acme", Map.of());
+        String alice = createUser("alice");
+        String bob = createUser("bob");
+        org(id).members().addMember(alice).close();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("removeOrganizationMember", args("organization", "Acme", "userId", alice,
+                        "expectedUsername", "alice"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("confirm=true"), text(response));
+                        })
+                .thenAssertResults();
+        assertEquals(1, org(id).members().count());
+        client.when()
+                .toolsCall("removeOrganizationMember", args("organization", "Acme", "userId", alice,
+                        "expectedUsername", "alice", "confirm", true), response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertEquals("Removed user alice (" + alice + ") from organization Acme (" + id
+                                    + ") in realm " + realm + "; the user account stays", text(response));
+                        })
+                .toolsCall("removeOrganizationMember", args("organization", "Acme", "userId", bob,
+                        "expectedUsername", "bob", "confirm", true), response -> {
+                            assertTrue(response.isError());
+                            assertEquals("User bob (" + bob + ") is not a member of organization Acme (" + id
+                                    + ") in realm " + realm + ". Nothing was changed.", text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(0, org(id).members().count());
+        assertEquals("alice", kc().users().get(alice).toRepresentation().getUsername());
+    }
+
+    @Test
+    void memberWritesRefuseMaster() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("addOrganizationMember", Map.of("realm", "master", "organization", "Acme", "userId", "x",
+                        "expectedUsername", "x"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("addOrganizationMember is refused for the master realm"),
+                                    text(response));
+                        })
+                .toolsCall("removeOrganizationMember", Map.of("realm", "master", "organization", "Acme", "userId",
+                        "x", "expectedUsername", "x", "confirm", true), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("removeOrganizationMember is refused for the master realm"),
+                                    text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
 }
