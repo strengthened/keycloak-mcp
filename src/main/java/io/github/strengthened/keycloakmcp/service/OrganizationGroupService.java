@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -73,6 +74,55 @@ public class OrganizationGroupService {
         return OrganizationService.call(() -> org.groups().group(id).getMembers(first, max, true)).stream()
                 .map(OrganizationGroupService::member)
                 .toList();
+    }
+
+    /** Creates a group at the top level, or under {@code parentPath}; returns it as {@link #get} does. */
+    public OrganizationGroupDetail create(String realm, String organization, String name, String parentPath) {
+        Org org = org(realm, organization);
+        GroupRepresentation group = new GroupRepresentation();
+        group.setName(name);
+        String id = parentPath == null
+                ? OrganizationService.call(() -> KeycloakErrors.createdId(() -> org.groups().addTopLevelGroup(group)))
+                : createSubGroup(org, find(org, parentPath).getId(), group);
+        return detail(full(org, id));
+    }
+
+    private static String createSubGroup(Org org, String parentId, GroupRepresentation group) {
+        return OrganizationService
+                .call(() -> KeycloakErrors.createdId(() -> org.groups().group(parentId).addSubGroup(group)));
+    }
+
+    /**
+     * Renames the group and sets the supplied attribute keys, keeping the others. Keycloak's PUT clears a description
+     * the body leaves out, so the full group read back is sent.
+     */
+    public OrganizationGroupDetail update(String realm, String organization, String path, String name,
+            Map<String, List<String>> attributes) {
+        Org org = org(realm, organization);
+        GroupRepresentation group = full(org, find(org, path).getId());
+        if (name != null) {
+            group.setName(name);
+        }
+        if (attributes != null) {
+            Map<String, List<String>> merged = new HashMap<>(group.getAttributes() == null ? Map.of()
+                    : group.getAttributes());
+            merged.putAll(attributes);
+            group.setAttributes(merged);
+        }
+        try {
+            OrganizationService.call(() -> {
+                KeycloakErrors.checked(() -> org.groups().group(group.getId()).update(group));
+                return null;
+            });
+        } catch (ToolCallException e) {
+            // Keycloak answers a rename onto a sibling's name with a generic "Duplicate resource error"
+            if (name != null && e.getMessage() != null && e.getMessage().startsWith("Keycloak returned 409")) {
+                throw new ToolCallException("A sibling of " + path + " is already named " + name
+                        + ". Nothing was changed.");
+            }
+            throw e;
+        }
+        return detail(full(org, group.getId()));
     }
 
     /** The group at {@code path}, in brief; the only place that says a path is unknown. */

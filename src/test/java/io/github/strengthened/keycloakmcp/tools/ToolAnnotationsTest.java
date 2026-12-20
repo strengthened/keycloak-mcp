@@ -145,6 +145,8 @@ class ToolAnnotationsTest {
             entry("listOrganizationGroups", READ),
             entry("getOrganizationGroup", READ),
             entry("getOrganizationGroupMembers", READ),
+            entry("createOrganizationGroup", CREATE),
+            entry("updateOrganizationGroup", CHANGE),
             // IdentityProviderTools
             entry("listIdentityProviderTypes", READ),
             entry("listIdentityProviders", READ),

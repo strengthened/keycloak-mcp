@@ -322,6 +322,27 @@ public class OrganizationTools {
         return groups.members(realm, organization, path, first, max);
     }
 
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Create organization group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false), description = "Create an organization group, top-level or under an existing group of the same organization. Returns the new group with its path. Refused for the master realm.")
+    OrganizationGroupDetail createOrganizationGroup(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = "Group name, unique among its siblings") @NotBlank String name,
+            @ToolArg(description = "Path of the parent group, for example /eng; omit for a top-level group") Optional<String> parentPath) {
+        return groups.create(realm, organization, name, parentPath.filter(p -> !p.isBlank()).orElse(null));
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Update organization group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Rename an organization group or set its attributes. Supplied attribute keys replace those keys and keep the others; the description stays. Subgroups follow a rename. Returns the group under its new path. Refused for the master realm.")
+    OrganizationGroupDetail updateOrganizationGroup(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = GROUP_PATH_ARG) @NotBlank String path,
+            @ToolArg(description = "New name, unique among its siblings") Optional<String> name,
+            @ToolArg(description = ATTRIBUTES_ARG) Optional<Map<String, List<String>>> attributes) {
+        return groups.update(realm, organization, path, name.orElse(null), attributes.orElse(null));
+    }
+
     static String deletionQuestion(String organization, String realm, long members, int managed) {
         String count = members == 1 ? "1 member" : members + " members";
         String fate = managed == 0
