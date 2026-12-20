@@ -37,6 +37,9 @@ what the call removes or resets before you make it.
 | `clearAllLockouts` | Every brute-force lockout of the realm; during an attack the attacker can try again | None; lockouts build up again on failed logins |
 | `updateOrganization` | Asks when disabling an organization: Keycloak skips it at sign-in, leaves it out of tokens and makes its managed members read-only | Enable it again |
 | `removeOrganizationMember` | The membership; for a `MANAGED` member, Keycloak deletes the user account | Add an `UNMANAGED` member again with `addOrganizationMember`; a deleted account is gone |
+| `setOrganizationMembershipType` | Asks when making a member `MANAGED`: Keycloak then deletes the account when the member is removed or the organization is deleted | Set the type back to `UNMANAGED` |
+| `moveOrganizationGroup` | The group's place in the organization's tree; its subgroups and members move with it | Move the group back |
+| `deleteOrganizationGroup` | The group and its subgroups; members stay users and organization members | Create the groups again and add the members back |
 | `revokeOrganizationInvitation` | The invitation; its emailed link stops working | Invite the address again with `inviteOrganizationMember`, which sends a new email |
 | `deleteOrganization` | The organization, its domains and links; Keycloak deletes the accounts of its `MANAGED` members, and `UNMANAGED` members stay users | Create it again and add the members back; deleted accounts are gone |
 | `clearEvents` | Every stored event of one kind (login or admin) | None |

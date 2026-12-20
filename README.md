@@ -51,7 +51,7 @@ and Goose.
 
 | Surface | What it offers |
 | :- | :- |
-| [148 tools](docs/tools.md) | Realms, users, clients, client secrets, client scopes and their mappers, identity providers and their mappers, organizations, authentication flows, required actions, sessions, events, roles, groups, and the Keycloak documentation of the connected release |
+| [158 tools](docs/tools.md) | Realms, users, clients, client secrets, client scopes and their mappers, identity providers and their mappers, organizations, authentication flows, required actions, sessions, events, roles, groups, and the Keycloak documentation of the connected release |
 | [4 resources](docs/resources.md) | Read-only realm data (`keycloak://realms`, `keycloak://realms/{realm}`), the server version and the documentation topics (`keycloak://docs/{path}`) |
 | [4 prompts](docs/prompts.md) | `audit-realm`, `troubleshoot-login`, `setup-client` and `review-upgrade` |
 | [4 skills](docs/skills.md) | `safe-changes`, `login-troubleshooting`, `flow-change` and `security-audit`, through the MCP Skills extension |
