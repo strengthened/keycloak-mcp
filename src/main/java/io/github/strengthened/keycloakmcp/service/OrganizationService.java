@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -203,11 +204,66 @@ public class OrganizationService {
             String lastName, String clientId) {
         String id = string(resolve(realm, organization), "id");
         sending(() -> run(() -> proxy().inviteUser(realm, id, email, firstName, lastName, clientId)));
-        return call(() -> proxy().invitations(realm, id, null, email.trim(), null, 0, 1)).stream()
-                .map(OrganizationInvitation::of)
-                .findFirst()
+        return invitationByEmail(realm, id, email.trim())
                 .orElseThrow(() -> new ToolCallException("Keycloak sent the invitation to " + email
                         + " but lists none for it"));
+    }
+
+    /**
+     * Resends the invitation an id or email names. Keycloak replaces it with a new one, which is read back by email.
+     *
+     * @return what was resent, with the new and the old id
+     */
+    public String resend(String realm, String organization, String invitation) {
+        Map<String, Object> org = resolve(realm, organization);
+        String id = string(org, "id");
+        OrganizationInvitation old = invitation(realm, org, invitation);
+        sending(() -> run(() -> proxy().resendInvitation(realm, id, old.id())));
+        OrganizationInvitation fresh = invitationByEmail(realm, id, old.email())
+                .orElseThrow(() -> new ToolCallException("Keycloak resent the invitation to " + old.email()
+                        + " but lists none for it"));
+        return "Resent the invitation for " + old.email() + " to " + label(org) + " in realm " + realm
+                + "; the new id is " + fresh.id() + " and it expires at " + fresh.expiresAt() + ". The old id "
+                + old.id() + " and its link no longer work.";
+    }
+
+    /** An invitation to revoke, with the label of its organization. */
+    public record Revocation(String organizationId, String organizationLabel, OrganizationInvitation invitation) {
+    }
+
+    public Revocation revocation(String realm, String organization, String invitation) {
+        Map<String, Object> org = resolve(realm, organization);
+        return new Revocation(string(org, "id"), label(org), invitation(realm, org, invitation));
+    }
+
+    public void revoke(String realm, Revocation revocation) {
+        run(() -> proxy().deleteInvitation(realm, revocation.organizationId(), revocation.invitation().id()));
+    }
+
+    /**
+     * The invitation an id or an email names. An id is looked up first; a value that is not one of this
+     * organization's invitation ids is taken as an email, matched exactly.
+     */
+    OrganizationInvitation invitation(String realm, Map<String, Object> org, String value) {
+        String id = string(org, "id");
+        if (UUID.matcher(value).matches()) {
+            try {
+                return OrganizationInvitation.of(call(() -> proxy().invitation(realm, id, value)));
+            } catch (ToolCallException e) {
+                if (e.getMessage() == null || !e.getMessage().endsWith("Invitation not found")) {
+                    throw e;
+                }
+            }
+        }
+        return invitationByEmail(realm, id, value)
+                .orElseThrow(() -> new ToolCallException("Invitation " + value + " not found in " + label(org)
+                        + " in realm " + realm));
+    }
+
+    private Optional<OrganizationInvitation> invitationByEmail(String realm, String id, String email) {
+        return call(() -> proxy().invitations(realm, id, null, email, null, 0, 1)).stream()
+                .map(OrganizationInvitation::of)
+                .findFirst();
     }
 
     /** A call that sends an invitation email; a send failure gets the SMTP hint. */

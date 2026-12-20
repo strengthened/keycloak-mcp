@@ -103,6 +103,12 @@ class OrganizationInvitationToolsTest {
         return to;
     }
 
+    /** The id of the invitation Keycloak lists for the email. */
+    String invitationId(String email) {
+        return kc().organizations().get(org).invitations().list(null, email, 0, 1)
+                .getFirst().getId();
+    }
+
     String createUser(String username, String email) {
         UserRepresentation user = new UserRepresentation();
         user.setUsername(username);
@@ -332,5 +338,109 @@ class OrganizationInvitationToolsTest {
                 .thenAssertResults();
 
         client.disconnect();
+    }
+
+    @Test
+    void resendOrganizationInvitationReplacesTheInvitation() throws Exception {
+        seedInvitation("dana@example.org", "Dana", "Doe");
+        String first = invitationId("dana@example.org");
+        emptyInbox();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("resendOrganizationInvitation", args("invitation", "dana@example.org"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertTrue(text(response).contains("old id " + first), text(response));
+                })
+                .thenAssertResults();
+        String second = invitationId("dana@example.org");
+        assertFalse(first.equals(second));
+        client.when()
+                .toolsCall("resendOrganizationInvitation", args("invitation", second), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertTrue(text(response).startsWith("Resent the invitation for dana@example.org to organization"
+                            + " Acme (" + org + ") in realm " + realm + "; the new id is "), text(response));
+                })
+                .toolsCall("resendOrganizationInvitation", Map.of("realm", "master", "organization", "Acme",
+                        "invitation", "x"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("resendOrganizationInvitation is refused for the"
+                                    + " master realm"), text(response));
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("listOrganizationInvitations", args(), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode invitations = readTree(text(response));
+                    assertEquals(1, invitations.size(), text(response));
+                    assertEquals("Dana", invitations.get(0).get("firstName").asText());
+                    assertFalse(second.equals(invitations.get(0).get("id").asText()), text(response));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(List.of("dana@example.org", "dana@example.org"), recipients());
+    }
+
+    @Test
+    void resendOrganizationInvitationPassesTheDisabledOrganizationRefusalOn() {
+        seedInvitation("dana@example.org", null, null);
+        OrganizationRepresentation acme = kc().organizations().get(org).toRepresentation();
+        acme.setEnabled(false);
+        kc().organizations().get(org).update(acme).close();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("resendOrganizationInvitation", args("invitation", "dana@example.org"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).endsWith("Organization is disabled"), text(response));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void revokeOrganizationInvitationNeedsConfirmation() {
+        seedInvitation("dana@example.org", null, null);
+        String id = invitationId("dana@example.org");
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("revokeOrganizationInvitation", args("invitation", "dana@example.org"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).contains("confirm=true"), text(response));
+                })
+                .toolsCall("revokeOrganizationInvitation", args("invitation", "nope@example.org", "confirm", true),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertEquals("Invitation nope@example.org not found in organization Acme (" + org + ")"
+                                    + " in realm " + realm, text(response));
+                        })
+                .toolsCall("revokeOrganizationInvitation", args("invitation", UUID.randomUUID().toString(), "confirm",
+                        true), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("Invitation "), text(response));
+                            assertTrue(text(response).endsWith(" not found in organization Acme (" + org + ") in realm "
+                                    + realm), text(response));
+                        })
+                .toolsCall("revokeOrganizationInvitation", Map.of("realm", "master", "organization", "Acme",
+                        "invitation", "x", "confirm", true), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("revokeOrganizationInvitation is refused for the"
+                                    + " master realm"), text(response));
+                        })
+                .thenAssertResults();
+        assertEquals(1, kc().organizations().get(org).invitations().list().size());
+        client.when()
+                .toolsCall("revokeOrganizationInvitation", args("invitation", id, "confirm", true), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals("Revoked the invitation for dana@example.org to organization Acme (" + org + ") in"
+                            + " realm " + realm + "; its link no longer works", text(response));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(0, kc().organizations().get(org).invitations().list().size());
     }
 }
