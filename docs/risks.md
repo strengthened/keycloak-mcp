@@ -31,7 +31,8 @@ The risks to know about:
   removed from an organization, and of every `MANAGED` member when the organization is deleted; the confirmation
   question says how many. Linking a provider as `MANAGED` makes the users who sign in through it such members.
   Disabling an organization stops routing its users to their identity provider and makes its managed members
-  read-only. See [Organizations](tools.md#organizations).
+  read-only. Inviting or resending an invitation has Keycloak email a real person at once; the email cannot be taken
+  back, and revoking the invitation only stops its link. See [Organizations](tools.md#organizations).
 - **Helpdesk tools reach people and lock them out.** `sendActionsEmail` has Keycloak email a real person, and each
   call sends another email with links that work for their lifespan; the email cannot be taken back.
   `deleteUserCredential` on a password or the only OTP device leaves the user unable to log in that way until it is
