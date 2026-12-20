@@ -304,7 +304,106 @@ class OrganizationGroupToolsTest {
                             assertTrue(text(response).startsWith("updateOrganizationGroup is refused for the master"
                                     + " realm"), text(response));
                         })
+                .toolsCall("moveOrganizationGroup", Map.of("realm", "master", "organization", "Acme", "path", "/x",
+                        "confirm", true), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("moveOrganizationGroup is refused for the master"
+                                    + " realm"), text(response));
+                        })
+                .toolsCall("deleteOrganizationGroup", Map.of("realm", "master", "organization", "Acme", "path",
+                        "/x", "confirm", true), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("deleteOrganizationGroup is refused for the master"
+                                    + " realm"), text(response));
+                        })
                 .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void moveOrganizationGroupNeedsConfirmationAndTakesTheSubtree() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("moveOrganizationGroup", args("path", "/eng/backend", "parentPath", "/ops"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).contains("confirm=true"), text(response));
+                })
+                .thenAssertResults();
+        assertEquals("/eng/backend", groups().group(backend).toRepresentation(false).getPath());
+        client.when()
+                .toolsCall("moveOrganizationGroup", args("path", "/eng/backend", "parentPath", "/ops", "confirm",
+                        true), response -> {
+                            assertFalse(response.isError(), text(response));
+                            JsonNode group = readTree(text(response));
+                            assertEquals(backend, group.get("id").asText());
+                            assertEquals("/ops/backend", group.get("path").asText());
+                        })
+                .thenAssertResults();
+        assertEquals("/ops/backend/api", groups().group(api).toRepresentation(false).getPath());
+        client.when()
+                .toolsCall("moveOrganizationGroup", args("path", "/ops/backend", "confirm", true), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals("/backend", readTree(text(response)).get("path").asText());
+                })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("moveOrganizationGroup", args("path", "/eng", "parentPath", "/eng", "confirm", true),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertEquals("Group /eng cannot move under itself or its own subgroup /eng. Nothing was"
+                                    + " changed.", text(response));
+                        })
+                .toolsCall("moveOrganizationGroup", args("path", "/backend", "parentPath", "/backend/api", "confirm",
+                        true), response -> {
+                            assertTrue(response.isError());
+                            assertEquals("Group /backend cannot move under itself or its own subgroup /backend/api."
+                                    + " Nothing was changed.", text(response));
+                        })
+                .toolsCall("moveOrganizationGroup", args("path", "/eng", "parentPath", "/nope", "confirm", true),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertEquals("Group /nope not found in organization Acme (" + acme + ")", text(response));
+                        })
+                .thenAssertResults();
+        assertEquals("/backend", groups().group(backend).toRepresentation(false).getPath());
+
+        client.disconnect();
+    }
+
+    @Test
+    void deleteOrganizationGroupNeedsConfirmationAndKeepsTheMembers() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("deleteOrganizationGroup", args("path", "/eng"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).contains("confirm=true"), text(response));
+                })
+                .thenAssertResults();
+        assertEquals("eng", groups().group(eng).toRepresentation(false).getName());
+        client.when()
+                .toolsCall("deleteOrganizationGroup", args("path", "/eng", "confirm", true), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals("Deleted group /eng of organization Acme (" + acme + ") in realm " + realm
+                            + " with its subgroups; its members stay users", text(response));
+                })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("listOrganizationGroups", args(), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode list = readTree(text(response));
+                    assertEquals(1, list.size(), text(response));
+                    assertEquals("/ops", list.get(0).get("path").asText());
+                })
+                .toolsCall("deleteOrganizationGroup", args("path", "/eng", "confirm", true), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Group /eng not found in organization Acme (" + acme + ")", text(response));
+                })
+                .thenAssertResults();
+        assertEquals("alice", kc().users().get(alice).toRepresentation().getUsername());
+        assertEquals(2, org().members().count());
 
         client.disconnect();
     }

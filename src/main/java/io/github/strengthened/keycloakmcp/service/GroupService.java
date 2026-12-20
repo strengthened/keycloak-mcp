@@ -84,7 +84,7 @@ public class GroupService {
     }
 
     /** Refuses a destination inside the group's own subtree, which Keycloak answers with a 500. */
-    public void checkMove(String path, String parentPath) {
+    public static void checkMove(String path, String parentPath) {
         if (parentPath != null && (parentPath.equals(path) || parentPath.startsWith(path + "/"))) {
             throw new ToolCallException("Group " + path + " cannot move under itself or its own subgroup "
                     + parentPath + ". Nothing was changed.");

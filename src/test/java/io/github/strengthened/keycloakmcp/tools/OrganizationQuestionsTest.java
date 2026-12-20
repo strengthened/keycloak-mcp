@@ -47,4 +47,27 @@ class OrganizationQuestionsTest {
                 + " the user account when bob is removed from the organization or the organization is deleted.",
                 OrganizationTools.managedQuestion("user bob (1)", "bob", "organization Acme (2)", "acme"));
     }
+
+    @Test
+    void movingAGroupNamesTheDestination() {
+        assertEquals("Move group /eng/backend of organization Acme (2) in realm acme under /ops? Its subgroups and"
+                + " members move with it.",
+                OrganizationTools.moveQuestion("/eng/backend", "/ops", "organization Acme (2)", "acme"));
+        assertEquals("Move group /eng/backend of organization Acme (2) in realm acme to the top level? Its subgroups"
+                + " and members move with it.",
+                OrganizationTools.moveQuestion("/eng/backend", null, "organization Acme (2)", "acme"));
+    }
+
+    @Test
+    void deletingAGroupCountsSubgroupsAndMembers() {
+        assertEquals("Delete group /eng of organization Acme (2) in realm acme? It has 1 subgroup, deleted with it,"
+                + " and 1 direct member, who stays a user. Irreversible.",
+                OrganizationTools.groupDeletionQuestion("/eng", "organization Acme (2)", "acme", 1, 1));
+        assertEquals("Delete group /eng of organization Acme (2) in realm acme? It has 3 subgroups, deleted with it,"
+                + " and more than 500 direct members, who stay users. Irreversible.",
+                OrganizationTools.groupDeletionQuestion("/eng", "organization Acme (2)", "acme", 3, 501));
+        assertEquals("Delete group /eng of organization Acme (2) in realm acme? It has no subgroups and no direct"
+                + " members. Irreversible.",
+                OrganizationTools.groupDeletionQuestion("/eng", "organization Acme (2)", "acme", 0, 0));
+    }
 }

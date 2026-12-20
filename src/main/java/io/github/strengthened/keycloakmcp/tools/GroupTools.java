@@ -95,7 +95,7 @@ public class GroupTools {
             @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
             Elicitation elicitation) {
         String parent = parentPath.filter(p -> !p.isBlank()).orElse(null);
-        groups.checkMove(path, parent);
+        GroupService.checkMove(path, parent);
         if (parent != null) {
             AdminGrants.Check check = adminGrants.ofGroup(realm, parent);
             if (check.needsConfirmation()) {
