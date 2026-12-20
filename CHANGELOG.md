@@ -13,6 +13,10 @@ All notable changes to keycloak-mcp are listed here. The format follows
   `removeOrganizationMember`, `linkOrganizationIdentityProvider` and `unlinkOrganizationIdentityProvider`. They take
   an organization's id or exact name. Removing a member, deleting an organization and disabling one ask for
   confirmation; the questions say when Keycloak deletes `MANAGED` members' accounts.
+- Organization invitation tools: `listOrganizationInvitations`, `inviteOrganizationMember` (by email, or an existing
+  user by id, with an optional `clientId` for where the user lands), `resendOrganizationInvitation` and
+  `revokeOrganizationInvitation`, which asks for confirmation. Invite and resend have Keycloak send an email, so they
+  need the realm's SMTP settings.
 
 ### Changed
 

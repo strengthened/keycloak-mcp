@@ -2,7 +2,8 @@
 
 † asks you to [confirm](configuration.md#confirmations); unless you accept, the call fails and Keycloak is unchanged.
 Write tools refuse the `master` realm, because it holds the Keycloak administrators. List tools return one JSON array;
-`searchUsers`, `getGroupMembers`, `listOrganizations` and `listOrganizationMembers` page with `first` and `max` (1 to
+`searchUsers`, `getGroupMembers`, `listOrganizations`, `listOrganizationMembers` and `listOrganizationInvitations`
+page with `first` and `max` (1 to
 500, default 50); `getRole` pages the role's
 users and groups the same way. Times in tool output are ISO-8601 UTC strings, such as `2026-12-12T10:15:30.123Z`; they
 show milliseconds only where Keycloak stores them.
@@ -12,9 +13,10 @@ column shows them: read-only tools change nothing, additive tools only add (a ne
 destructive tools change or remove what exists. Calling a tool again with the same arguments changes nothing more,
 except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `addClientScopeMapper`, `addClientMapper`,
 `addIdentityProviderMapper`, `addOrganizationMember`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`,
-`regenerateClientSecret`, `sendActionsEmail`, `testSmtpSettings`, `logoutUser` and `logoutRealm`. Only the
-[documentation tools](#keycloak-documentation) reach outside Keycloak, and `sendActionsEmail` and `testSmtpSettings`,
-which have Keycloak send an email.
+`regenerateClientSecret`, `sendActionsEmail`, `testSmtpSettings`, `inviteOrganizationMember`,
+`resendOrganizationInvitation`, `logoutUser` and `logoutRealm`. Only the
+[documentation tools](#keycloak-documentation) reach outside Keycloak, and `sendActionsEmail`, `testSmtpSettings`,
+`inviteOrganizationMember` and `resendOrganizationInvitation`, which have Keycloak send an email.
 
 With `MCP_READ_ONLY=true` the server lists and runs only the read-only tools; see
 [Read-only mode](configuration.md#read-only-mode).
@@ -446,8 +448,8 @@ group itself. `assignGroupRole` and `unassignGroupRole` take a realm role, or a 
 
 Organizations group the users of a customer or partner under a name, email domains and the identity providers they
 sign in with. The realm must have them turned on: `updateRealmGeneralSettings` with `organizationsEnabled=true`. The
-tools take an organization's id or its exact name; Keycloak finds no organization by its alias. `listOrganizations`
-and `listOrganizationMembers` page with `first` and `max`.
+tools take an organization's id or its exact name; Keycloak finds no organization by its alias. `listOrganizations`,
+`listOrganizationMembers` and `listOrganizationInvitations` page with `first` and `max`.
 
 Members are `UNMANAGED` when an administrator added them and `MANAGED` when they joined by signing in through an
 identity provider linked as `MANAGED`. Keycloak deletes the user account of a `MANAGED` member who leaves, and of
@@ -470,6 +472,10 @@ members read-only, so `updateOrganization` asks for that change.
 | `removeOrganizationMember`† | destructive | "Remove jdoe from Acme in realm acme." |
 | `linkOrganizationIdentityProvider` | destructive | "Let Acme's users sign in through acme-oidc and make them managed members." |
 | `unlinkOrganizationIdentityProvider` | destructive | "Unlink acme-oidc from Acme in realm acme." |
+| `listOrganizationInvitations` | read-only | "Which invitations to Acme in realm acme are still pending?" |
+| `inviteOrganizationMember` | additive, sends an email | "Invite `dana@acme.example` to Acme in realm acme." |
+| `resendOrganizationInvitation` | additive, sends an email | "Resend Dana's invitation to Acme in realm acme." |
+| `revokeOrganizationInvitation`† | destructive | "Revoke the invitation for `dana@acme.example` to Acme in realm acme." |
 
 `updateOrganization` sets the supplied attribute keys and keeps the others; a supplied domain list replaces every
 domain. Each domain has `verified`, `autoRedirect` and `identityProviderAlias`, the linked provider that users of the
@@ -477,6 +483,17 @@ domain are sent to. A name, alias or domain that another organization uses fails
 cannot change. `linkOrganizationIdentityProvider` sets `autoMembership` and `membershipType` on a new link, or changes
 them on an existing one; `MANAGED` needs `autoMembership`, and only one organization per provider may use it. When the
 settings of a new link fail, the link is removed again. Unlinking keeps the provider.
+
+Invitations need the realm's SMTP settings: `inviteOrganizationMember` and `resendOrganizationInvitation` have
+Keycloak email the address at once, and a failed send points at `testSmtpSettings`. An invitation names an email or
+an existing user (`userId` with `expectedUsername`); a user of that email gets a link to join, anyone else a link to
+register and join. `firstName` and `lastName` go together, because Keycloak drops one sent alone. `clientId` picks
+the client whose home URL the user lands on after joining; without it, the account client sends the user to the
+organization's redirect URL when set. Keycloak refuses an email that is already a member or has a pending
+invitation, and a disabled organization. An invitation is `PENDING` until it expires (12 hours by default, the
+realm's admin action token lifespan), then `EXPIRED`; joining or revoking deletes it. Resend and revoke name an
+invitation by id or email. Resending replaces the invitation: a new id and expiry, and the old link stops working.
+Revoking stops the emailed link.
 
 ## Keycloak documentation
 
