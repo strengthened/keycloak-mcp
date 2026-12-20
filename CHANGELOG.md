@@ -14,6 +14,12 @@ All notable changes to keycloak-mcp are listed here. The format follows
   an organization's id or exact name. Removing a member, deleting an organization and disabling one ask for
   confirmation; the questions say when Keycloak deletes `MANAGED` members' accounts.
 
+### Changed
+
+- The tests and the compose setup run against Keycloak 26.8.3 (was 26.8.2). Since 26.8.3, Keycloak requires
+  `manage-realm` to add or remove a realm default client scope, so `setRealmDefaultClientScope` fails without it on
+  that version; `manage-clients` was enough before.
+
 ### Fixed
 
 - A cancelled confirmation no longer says "the user dismissed the dialog". A client also cancels a question it could
