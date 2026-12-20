@@ -6,7 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -23,10 +30,12 @@ import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.representations.idm.OrganizationRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
+import org.keycloak.representations.idm.UserRepresentation;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.github.strengthened.keycloakmcp.McpClients;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
@@ -72,6 +81,34 @@ class OrganizationInvitationToolsTest {
         acme.setName("Acme");
         acme.setEnabled(true);
         org = CreatedResponseUtil.getCreatedId(kc().organizations().create(acme));
+    }
+
+    @BeforeEach
+    void emptyInbox() throws IOException, InterruptedException {
+        HttpClient.newHttpClient().send(HttpRequest.newBuilder(mailpitApi("messages")).DELETE().build(),
+                HttpResponse.BodyHandlers.discarding());
+    }
+
+    static URI mailpitApi(String path) {
+        return URI.create("http://" + mailpit.getHost() + ":" + mailpit.getMappedPort(8025) + "/api/v1/" + path);
+    }
+
+    /** The recipients of every email mailpit holds. */
+    static List<String> recipients() throws IOException, InterruptedException {
+        JsonNode inbox = new ObjectMapper().readTree(HttpClient.newHttpClient()
+                .send(HttpRequest.newBuilder(mailpitApi("messages")).build(), HttpResponse.BodyHandlers.ofString())
+                .body());
+        List<String> to = new ArrayList<>();
+        inbox.get("messages").forEach(message -> to.add(message.at("/To/0/Address").asText()));
+        return to;
+    }
+
+    String createUser(String username, String email) {
+        UserRepresentation user = new UserRepresentation();
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setEnabled(true);
+        return CreatedResponseUtil.getCreatedId(kc().users().create(user));
     }
 
     @AfterEach
@@ -155,6 +192,142 @@ class OrganizationInvitationToolsTest {
                 .toolsCall("listOrganizationInvitations", args("organization", "Nope"), response -> {
                     assertTrue(response.isError(), text(response));
                     assertEquals("Organization Nope not found in realm " + realm, text(response));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void inviteOrganizationMemberByEmailReturnsThePendingInvitationAndSendsTheEmail() throws Exception {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("inviteOrganizationMember", args("email", "Dana@Example.org", "firstName", "Dana",
+                        "lastName", "Doe"), response -> {
+                            assertFalse(response.isError(), text(response));
+                            JsonNode invitation = readTree(text(response));
+                            assertEquals("dana@example.org", invitation.get("email").asText(), text(response));
+                            assertEquals("Dana", invitation.get("firstName").asText());
+                            assertEquals("PENDING", invitation.get("status").asText());
+                            assertTrue(invitation.hasNonNull("id"));
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("listOrganizationInvitations", args(), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals(1, readTree(text(response)).size(), text(response));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(List.of("dana@example.org"), recipients());
+    }
+
+    @Test
+    void inviteOrganizationMemberByUserIdInvitesTheUsersEmail() throws Exception {
+        String bob = createUser("bob", "bob@example.org");
+        String carol = createUser("carol", null);
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("inviteOrganizationMember", args("userId", bob, "expectedUsername", "alice"), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("User " + bob + " in realm " + realm + " is bob, not alice. Nothing was changed.",
+                            text(response));
+                })
+                .toolsCall("inviteOrganizationMember", args("userId", carol, "expectedUsername", "carol"), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("User carol (" + carol + ") has no email address, so it cannot be invited."
+                            + " Nothing was sent.", text(response));
+                })
+                .thenAssertResults();
+        assertEquals(List.of(), recipients());
+        client.when()
+                .toolsCall("inviteOrganizationMember", args("userId", bob, "expectedUsername", "bob"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals("bob@example.org", readTree(text(response)).get("email").asText(), text(response));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(List.of("bob@example.org"), recipients());
+    }
+
+    @Test
+    void inviteOrganizationMemberRefusesBadArgumentsAndPassesKeycloakRefusalsOn() throws Exception {
+        String member = createUser("mem", "mem@example.org");
+        kc().organizations().get(org).members().addMember(member).close();
+        seedInvitation("pending@example.org", null, null);
+        emptyInbox();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("inviteOrganizationMember", args("email", "nia@example.org", "firstName", "Nia"),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertEquals("Give both firstName and lastName, or neither. Nothing was sent.",
+                                    text(response));
+                        })
+                .toolsCall("inviteOrganizationMember", args("email", "x@example.org", "userId", member,
+                        "expectedUsername", "mem"), response -> {
+                            assertTrue(response.isError());
+                            assertEquals("Give either email or userId, not both. Nothing was sent.", text(response));
+                        })
+                .toolsCall("inviteOrganizationMember", args(), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Give either email or userId, not both. Nothing was sent.", text(response));
+                })
+                .toolsCall("inviteOrganizationMember", args("userId", member), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Give expectedUsername with userId. Nothing was sent.", text(response));
+                })
+                .toolsCall("inviteOrganizationMember", args("email", "mem@example.org"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).endsWith("User already a member of the organization"), text(response));
+                })
+                .toolsCall("inviteOrganizationMember", args("email", "pending@example.org"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).endsWith("User already has a pending invitation"), text(response));
+                })
+                .toolsCall("inviteOrganizationMember", args("email", "c@example.org", "clientId", "nope"),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).endsWith("Client doesn't exist"), text(response));
+                        })
+                .toolsCall("inviteOrganizationMember", Map.of("realm", "master", "organization", "Acme", "email",
+                        "m@example.org"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("inviteOrganizationMember is refused for the master"
+                                    + " realm"), text(response));
+                        })
+                .thenAssertResults();
+        assertEquals(List.of(), recipients());
+        client.when()
+                .toolsCall("inviteOrganizationMember", args("email", "c@example.org", "clientId", "account-console"),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(List.of("c@example.org"), recipients());
+    }
+
+    @Test
+    void inviteOrganizationMemberWithoutSmtpPointsAtTheSmtpSettings() {
+        RealmRepresentation patch = new RealmRepresentation();
+        patch.setSmtpServer(Map.of());
+        kc().update(patch);
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("inviteOrganizationMember", args("email", "dana@example.org"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).endsWith("Failed to send invite email. Check the realm's SMTP"
+                            + " settings with testSmtpSettings."), text(response));
+                })
+                .toolsCall("listOrganizationInvitations", args(), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals(0, readTree(text(response)).size(), text(response));
                 })
                 .thenAssertResults();
 

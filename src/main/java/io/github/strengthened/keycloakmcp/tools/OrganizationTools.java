@@ -19,11 +19,13 @@ import io.github.strengthened.keycloakmcp.model.OrganizationInput;
 import io.github.strengthened.keycloakmcp.model.OrganizationInvitation;
 import io.github.strengthened.keycloakmcp.model.OrganizationMember;
 import io.github.strengthened.keycloakmcp.model.OrganizationSummary;
+import io.github.strengthened.keycloakmcp.model.UserDetail;
 import io.github.strengthened.keycloakmcp.service.OrganizationService;
 import io.github.strengthened.keycloakmcp.service.UserService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
+import io.quarkiverse.mcp.server.ToolCallException;
 import io.quarkiverse.mcp.server.ToolGuardrails;
 
 @Singleton
@@ -186,6 +188,40 @@ public class OrganizationTools {
             @ToolArg(description = "Number of results to skip, for paging", defaultValue = "0") @Min(0) int first,
             @ToolArg(description = "Max results (1-500)", defaultValue = "50") @Min(1) @Max(500) int max) {
         return organizations.invitations(realm, organization, status.orElse(null), email, search, first, max);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Invite organization member", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true), description = "Invite someone to an organization by email, or an existing user by id. Keycloak emails the address at once: a user with that email gets a link to join, anyone else a link to register and join. The link expires after the realm's admin action token lifespan (12 hours by default). Keycloak refuses an email that is already a member or has a pending invitation, and a disabled organization. Returns the invitation as listOrganizationInvitations shows it. Needs the realm's SMTP settings. Refused for the master realm.")
+    OrganizationInvitation inviteOrganizationMember(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = "Email address to invite; give this or userId") Optional<String> email,
+            @ToolArg(description = "Id (UUID) of an existing user to invite at their email; give this or email") Optional<String> userId,
+            @ToolArg(description = UserService.EXPECTED_ARG + "; required with userId") Optional<String> expectedUsername,
+            @ToolArg(description = "First name for the registration form; give it with lastName or not at all") Optional<String> firstName,
+            @ToolArg(description = "Last name for the registration form; give it with firstName or not at all") Optional<String> lastName,
+            @ToolArg(description = "Client id whose home URL the user lands on after joining; default the account client, which sends the user to the organization's redirect URL when set") Optional<String> clientId) {
+        if (email.isPresent() == userId.isPresent()) {
+            throw new ToolCallException("Give either email or userId, not both. Nothing was sent.");
+        }
+        if (firstName.isPresent() != lastName.isPresent()) {
+            // Keycloak drops a first name sent without a last name, and the other way round
+            throw new ToolCallException("Give both firstName and lastName, or neither. Nothing was sent.");
+        }
+        String address = email.orElse(null);
+        if (userId.isPresent()) {
+            String expected = expectedUsername
+                    .orElseThrow(() -> new ToolCallException("Give expectedUsername with userId. Nothing was sent."));
+            UserDetail user = users.get(realm, userId.get());
+            UserService.requireExpected(realm, userId.get(), user.username(), expected);
+            if (user.email() == null || user.email().isBlank()) {
+                throw new ToolCallException("User " + user.username() + " (" + userId.get() + ") has no email"
+                        + " address, so it cannot be invited. Nothing was sent.");
+            }
+            address = user.email();
+        }
+        return organizations.invite(realm, organization, address, firstName.orElse(null), lastName.orElse(null),
+                clientId.orElse(null));
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
