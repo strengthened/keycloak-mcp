@@ -17,6 +17,7 @@ import org.keycloak.admin.client.Keycloak;
 
 import io.github.strengthened.keycloakmcp.model.OrganizationDetail;
 import io.github.strengthened.keycloakmcp.model.OrganizationInput;
+import io.github.strengthened.keycloakmcp.model.OrganizationInvitation;
 import io.github.strengthened.keycloakmcp.model.OrganizationMember;
 import io.github.strengthened.keycloakmcp.model.OrganizationSummary;
 import io.quarkiverse.mcp.server.ToolCallException;
@@ -181,6 +182,15 @@ public class OrganizationService {
         Map<String, Object> org = resolve(realm, organization);
         run(() -> proxy().unlink(realm, string(org, "id"), alias));
         return label(org);
+    }
+
+    public List<OrganizationInvitation> invitations(String realm, String organization, String status, String email,
+            String search, int first, int max) {
+        String id = string(resolve(realm, organization), "id");
+        return call(() -> proxy().invitations(realm, id, status, email.isBlank() ? null : email,
+                search.isBlank() ? null : search, first, max)).stream()
+                .map(OrganizationInvitation::of)
+                .toList();
     }
 
     /** A call that answers a bare {@link Response}, failing on any status but success. */

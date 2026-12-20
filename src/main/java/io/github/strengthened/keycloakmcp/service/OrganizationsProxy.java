@@ -103,4 +103,12 @@ public interface OrganizationsProxy {
     @DELETE
     @Path("{id}/identity-providers/{alias}")
     Response unlink(@PathParam("realm") String realm, @PathParam("id") String id, @PathParam("alias") String alias);
+
+    /** {@code status} is case sensitive: PENDING or EXPIRED; {@code email} matches exactly, ignoring case. */
+    @GET
+    @Path("{id}/invitations")
+    @Produces(MediaType.APPLICATION_JSON)
+    List<Map<String, Object>> invitations(@PathParam("realm") String realm, @PathParam("id") String id,
+            @QueryParam("status") String status, @QueryParam("email") String email,
+            @QueryParam("search") String search, @QueryParam("first") Integer first, @QueryParam("max") Integer max);
 }
