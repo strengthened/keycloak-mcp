@@ -15,7 +15,7 @@ public class DocsOfflineProfile implements QuarkusTestProfile {
     public Map<String, String> getConfigOverrides() {
         try {
             Path dir = Files.createTempDirectory(Files.createDirectories(Path.of("target")), "docs-offline");
-            OfflineDocs.build(dir, "26.4.6", "26.8.2");
+            OfflineDocs.build(dir, "26.4.6", "26.8.2", "26.8.3");
             return Map.of("MCP_DOCS_DIR", dir.toAbsolutePath().toString(), "MCP_DOCS_NETWORK", "false");
         } catch (IOException e) {
             throw new UncheckedIOException(e);

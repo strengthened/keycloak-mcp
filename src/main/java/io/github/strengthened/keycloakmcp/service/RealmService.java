@@ -45,7 +45,7 @@ public class RealmService {
         });
     }
 
-    /** The Keycloak server's version, such as {@code 26.8.2}. */
+    /** The Keycloak server's version, such as {@code 26.8.3}. */
     public String version() {
         return KeycloakErrors.call(() -> keycloak.serverInfo().getInfo().getSystemInfo().getVersion());
     }

@@ -62,7 +62,7 @@ public class RequiredActionService {
     }
 
     /**
-     * Sets {@code enabled} and {@code defaultAction} where given. Keycloak 26.8.2 replaces every field on update (a
+     * Sets {@code enabled} and {@code defaultAction} where given. Keycloak 26.8.3 replaces every field on update (a
      * body without alias leaves a row no endpoint can reach), so the stored action is read and sent back whole.
      *
      * @param confirm runs with the consequences, before the write, only when the call disables an enabled action or
@@ -96,7 +96,7 @@ public class RequiredActionService {
         return get(realm, alias);
     }
 
-    /** Keycloak 26.8.2 ignores a move past the first or last action, so the ends are refused here. */
+    /** Keycloak 26.8.3 ignores a move past the first or last action, so the ends are refused here. */
     public List<RequiredActionSummary> move(String realm, String alias, MoveDirection direction) {
         List<RequiredActionProviderRepresentation> actions = all(realm);
         int index = indexOf(actions, realm, alias);
@@ -115,7 +115,7 @@ public class RequiredActionService {
     }
 
     /**
-     * Merges {@code config} into the stored config. Keycloak 26.8.2 replaces the whole map and drops undeclared keys
+     * Merges {@code config} into the stored config. Keycloak 26.8.3 replaces the whole map and drops undeclared keys
      * without an error, so keys are checked and the stored ones kept here; Keycloak checks the values.
      */
     public RequiredActionDetail setConfig(String realm, String alias, Map<String, String> config) {

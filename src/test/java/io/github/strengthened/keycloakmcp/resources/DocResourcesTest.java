@@ -59,7 +59,7 @@ class DocResourcesTest {
                 .resourcesRead("keycloak://server/version", response -> {
                     TextResourceContents contents = single(response);
                     assertEquals("application/json", contents.mimeType());
-                    assertEquals("{\"version\":\"26.8.2\",\"docsTag\":\"26.8.2\",\"exactMatch\":true}",
+                    assertEquals("{\"version\":\"26.8.3\",\"docsTag\":\"26.8.3\",\"exactMatch\":true}",
                             readTree(contents.text()).toString());
                 })
                 .thenAssertResults();
@@ -86,7 +86,7 @@ class DocResourcesTest {
                 })
                 .thenAssertResults();
 
-        assertEquals(List.of("/raw/26.8.2/docs/documentation/server_admin/topics/authentication/flows.adoc"),
+        assertEquals(List.of("/raw/26.8.3/docs/documentation/server_admin/topics/authentication/flows.adoc"),
                 github.requests().stream().filter(path -> path.startsWith("/raw/")).toList());
         client.disconnect();
     }

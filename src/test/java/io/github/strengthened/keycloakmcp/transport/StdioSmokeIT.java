@@ -117,7 +117,7 @@ class StdioSmokeIT {
 
             assertFalse(docs.path("result").path("isError").asBoolean(), docs.toString());
             JsonNode topics = JSON.readTree(docs.path("result").path("content").path(0).path("text").asText());
-            assertEquals("26.8.2", topics.path("docsTag").asText(), docs.toString());
+            assertEquals("26.8.3", topics.path("docsTag").asText(), docs.toString());
             assertEquals(11, topics.path("topics").size(), docs.toString());
         } finally {
             process.destroy();

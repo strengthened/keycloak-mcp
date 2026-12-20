@@ -37,7 +37,7 @@ public class IdentityProviderMapperService {
     }
 
     /**
-     * Keycloak 26.8.2 stores a mapper of any type and any sync mode, so the type, the keys and the sync mode are checked
+     * Keycloak 26.8.3 stores a mapper of any type and any sync mode, so the type, the keys and the sync mode are checked
      * here before the write.
      */
     public IdentityProviderDetail add(String realm, String alias, String name, String mapperType,

@@ -57,13 +57,13 @@ class DocsOfflineTest {
 
     @Test
     void theToolsReadTheDirectoryAndNothingReachesTheNetwork() throws Exception {
-        String flows = Files.readString(Path.of("src/test/resources/fake-github/raw/26.8.2/" + FLOWS));
+        String flows = Files.readString(Path.of("src/test/resources/fake-github/raw/26.8.3/" + FLOWS));
         McpStreamableTestClient client = McpClients.connected();
 
         client.when()
                 .toolsCall("listDocs", Map.of(), response -> {
                     JsonNode result = json(response);
-                    assertEquals("26.8.2", result.get("docsTag").asText());
+                    assertEquals("26.8.3", result.get("docsTag").asText());
                     assertTrue(result.get("exactMatch").asBoolean(), result.toString());
                     List<String> paths = result.get("topics").findValuesAsText("path");
                     assertTrue(paths.contains(FLOWS), paths.toString());
@@ -81,11 +81,11 @@ class DocsOfflineTest {
                 })
                 .toolsCall("listDocs", Map.of("version", "26.8.9"), response -> {
                     JsonNode result = json(response);
-                    assertEquals("26.8.2", result.get("docsTag").asText());
+                    assertEquals("26.8.3", result.get("docsTag").asText());
                     assertFalse(result.get("exactMatch").asBoolean(), result.toString());
                 })
                 .toolsCall("getServerVersion", Map.of(), response -> assertEquals(
-                        "{\"version\":\"26.8.2\",\"docsTag\":\"26.8.2\",\"exactMatch\":true}", json(response).toString()))
+                        "{\"version\":\"26.8.3\",\"docsTag\":\"26.8.3\",\"exactMatch\":true}", json(response).toString()))
                 .resourcesRead("keycloak://docs/" + FLOWS.replace("/", "%2F"), response -> assertEquals(flows,
                         response.contents().getFirst().asText().text()))
                 .thenAssertResults();
