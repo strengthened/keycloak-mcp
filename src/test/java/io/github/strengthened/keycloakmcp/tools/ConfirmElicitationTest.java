@@ -216,7 +216,8 @@ class ConfirmElicitationTest {
 
         deleteUserAnswering(id, "cancel", null, response -> {
             assertTrue(response.isError());
-            assertTrue(text(response).contains("dismissed"), text(response));
+            assertTrue(text(response).contains("the request was cancelled"), text(response));
+            assertFalse(text(response).contains("the user"), text(response));
             assertTrue(text(response).endsWith("Nothing was changed."), text(response));
         });
 
