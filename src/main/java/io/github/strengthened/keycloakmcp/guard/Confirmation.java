@@ -109,7 +109,9 @@ public class Confirmation {
                 }
             }
             case DECLINE -> throw declined(tool + " was not confirmed: the user declined.");
-            case CANCEL -> throw declined(tool + " was not confirmed: the user dismissed the dialog.");
+            // A client also cancels a question it could not show, so don't claim the user saw it
+            case CANCEL -> throw declined(tool + " was not confirmed: the request was cancelled, so the question may"
+                    + " not have been shown.");
         }
     }
 
