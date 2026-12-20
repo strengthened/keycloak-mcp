@@ -207,4 +207,105 @@ class OrganizationGroupToolsTest {
 
         client.disconnect();
     }
+
+    @Test
+    void createOrganizationGroupAtTheTopAndUnderAParent() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("createOrganizationGroup", args("name", "qa"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode group = readTree(text(response));
+                    assertEquals("/qa", group.get("path").asText());
+                    assertEquals(0, group.get("subGroupCount").asLong());
+                })
+                .toolsCall("createOrganizationGroup", args("name", "web", "parentPath", "/eng"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals("/eng/web", readTree(text(response)).get("path").asText());
+                })
+                .toolsCall("createOrganizationGroup", args("name", "eng"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).contains("Group with the given name already exists."), text(response));
+                })
+                .toolsCall("createOrganizationGroup", args("name", "backend", "parentPath", "/eng"), response -> {
+                    assertTrue(response.isError());
+                    assertTrue(text(response).contains("Sibling group with the given name already exists"),
+                            text(response));
+                })
+                .toolsCall("createOrganizationGroup", args("name", "x", "parentPath", "/nope"), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Group /nope not found in organization Acme (" + acme + ")", text(response));
+                })
+                .thenAssertResults();
+        assertEquals(List.of("backend", "web"), groups().group(eng).getSubGroups(null, null, 0, 10).stream()
+                .map(GroupRepresentation::getName).sorted().toList());
+        assertEquals(3, groups().getAll(null, null, null, 0, 10, true, false).size());
+
+        client.disconnect();
+    }
+
+    @Test
+    void updateOrganizationGroupKeepsDescriptionAndOtherAttributes() {
+        subGroup(eng, "frontend");
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("updateOrganizationGroup", args("path", "/eng", "name", "engineering"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode group = readTree(text(response));
+                    assertEquals("/engineering", group.get("path").asText());
+                    assertEquals("Engineering", group.get("description").asText());
+                    assertEquals("42", group.get("attributes").get("cost").get(0).asText());
+                })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("updateOrganizationGroup", args("path", "/engineering", "attributes",
+                        Map.of("tier", List.of("gold"))), response -> {
+                            assertFalse(response.isError(), text(response));
+                            JsonNode attributes = readTree(text(response)).get("attributes");
+                            assertEquals("42", attributes.get("cost").get(0).asText(), text(response));
+                            assertEquals("gold", attributes.get("tier").get(0).asText(), text(response));
+                        })
+                .toolsCall("getOrganizationGroup", args("path", "/engineering/backend"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals(backend, readTree(text(response)).get("id").asText());
+                })
+                .toolsCall("updateOrganizationGroup", args("path", "/engineering/backend", "name", "frontend"),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertEquals("A sibling of /engineering/backend is already named frontend. Nothing was"
+                                    + " changed.", text(response));
+                        })
+                .toolsCall("updateOrganizationGroup", args("path", "/nope", "name", "x"), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Group /nope not found in organization Acme (" + acme + ")", text(response));
+                })
+                .thenAssertResults();
+        assertEquals("Engineering", groups().group(eng).toRepresentation(false).getDescription());
+        assertEquals("backend", groups().group(backend).toRepresentation(false).getName());
+
+        client.disconnect();
+    }
+
+    @Test
+    void groupWritesRefuseMaster() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("createOrganizationGroup", Map.of("realm", "master", "organization", "Acme", "name", "x"),
+                        response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("createOrganizationGroup is refused for the master"
+                                    + " realm"), text(response));
+                        })
+                .toolsCall("updateOrganizationGroup", Map.of("realm", "master", "organization", "Acme", "path",
+                        "/x"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("updateOrganizationGroup is refused for the master"
+                                    + " realm"), text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
 }
