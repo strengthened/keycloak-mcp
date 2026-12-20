@@ -449,14 +449,16 @@ group itself. `assignGroupRole` and `unassignGroupRole` take a realm role, or a 
 Organizations group the users of a customer or partner under a name, email domains and the identity providers they
 sign in with. The realm must have them turned on: `updateRealmGeneralSettings` with `organizationsEnabled=true`. The
 tools take an organization's id or its exact name; Keycloak finds no organization by its alias. `listOrganizations`,
-`listOrganizationMembers` and `listOrganizationInvitations` page with `first` and `max`.
+`listOrganizationMembers`, `listOrganizationInvitations` and `getOrganizationGroupMembers` page with `first` and
+`max`.
 
 Members are `UNMANAGED` when an administrator added them and `MANAGED` when they joined by signing in through an
 identity provider linked as `MANAGED`. Keycloak deletes the user account of a `MANAGED` member who leaves, and of
 every `MANAGED` member when their organization is deleted, so `removeOrganizationMember` and `deleteOrganization`
 always ask you to [confirm](configuration.md#confirmations) and say how many accounts go. `UNMANAGED` members stay
 users. Disabling an organization makes Keycloak skip it at sign-in, leave it out of tokens and make its managed
-members read-only, so `updateOrganization` asks for that change.
+members read-only, so `updateOrganization` asks for that change. `setOrganizationMembershipType` changes a member's
+type; making a member `MANAGED` asks first, because a later removal or organization delete then deletes the account.
 
 | Tool | Effect | Example prompt |
 |---|---|---|
@@ -476,6 +478,16 @@ members read-only, so `updateOrganization` asks for that change.
 | `inviteOrganizationMember` | additive, sends an email | "Invite `dana@acme.example` to Acme in realm acme." |
 | `resendOrganizationInvitation` | additive, sends an email | "Resend Dana's invitation to Acme in realm acme." |
 | `revokeOrganizationInvitation`† | destructive | "Revoke the invitation for `dana@acme.example` to Acme in realm acme." |
+| `setOrganizationMembershipType`† (to `MANAGED`) | destructive | "Make jdoe a managed member of Acme in realm acme." |
+| `listOrganizationGroups` | read-only | "Which groups does Acme have in realm acme?" |
+| `getOrganizationGroup` | read-only | "Show me Acme's group /eng/backend in realm acme." |
+| `getOrganizationGroupMembers` | read-only | "Who is in Acme's group /eng in realm acme?" |
+| `createOrganizationGroup` | additive | "Create the group eng in Acme, with backend under it, in realm acme." |
+| `updateOrganizationGroup` | destructive | "Rename Acme's group /eng to engineering in realm acme." |
+| `moveOrganizationGroup`† | destructive | "Move /eng/frontend to the top level of Acme in realm acme." |
+| `deleteOrganizationGroup`† | destructive | "Delete Acme's group /eng in realm acme." |
+| `addOrganizationGroupMember` | additive | "Add jdoe to Acme's group /eng in realm acme." |
+| `removeOrganizationGroupMember` | destructive | "Remove jdoe from Acme's group /eng in realm acme." |
 
 `updateOrganization` sets the supplied attribute keys and keeps the others; a supplied domain list replaces every
 domain. Each domain has `verified`, `autoRedirect` and `identityProviderAlias`, the linked provider that users of the
@@ -494,6 +506,14 @@ invitation, and a disabled organization. An invitation is `PENDING` until it exp
 realm's admin action token lifespan), then `EXPIRED`; joining or revoking deletes it. Resend and revoke name an
 invitation by id or email. Resending replaces the invitation: a new id and expiry, and the old link stops working.
 Revoking stops the emailed link.
+
+Organization groups form their own tree, separate from realm groups: the [group tools](#groups) do not see
+them, and these tools name them by a path inside the organization, such as `/eng/backend`. Only members of the
+organization can join its groups; leaving a group keeps the organization membership, and leaving the organization
+leaves its groups. `updateOrganizationGroup` renames a group or sets attribute keys and keeps its description.
+`moveOrganizationGroup` refuses a move under the group itself or one of its subgroups. Deleting a group deletes its
+subgroups; its members stay users. Keycloak 26.8.3 accepts role mappings on organization groups but grants them to
+no member, so no tool sets them.
 
 ## Keycloak documentation
 

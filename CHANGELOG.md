@@ -17,6 +17,11 @@ All notable changes to keycloak-mcp are listed here. The format follows
   user by id, with an optional `clientId` for where the user lands), `resendOrganizationInvitation` and
   `revokeOrganizationInvitation`, which asks for confirmation. Invite and resend have Keycloak send an email, so they
   need the realm's SMTP settings.
+- `setOrganizationMembershipType`, which asks for confirmation when it makes a member `MANAGED`.
+- Organization group tools: `listOrganizationGroups`, `getOrganizationGroup`, `getOrganizationGroupMembers`,
+  `createOrganizationGroup`, `updateOrganizationGroup`, `moveOrganizationGroup`, `deleteOrganizationGroup`,
+  `addOrganizationGroupMember` and `removeOrganizationGroupMember`. They name groups by a path inside the
+  organization; moving and deleting a group ask for confirmation.
 
 ### Changed
 
