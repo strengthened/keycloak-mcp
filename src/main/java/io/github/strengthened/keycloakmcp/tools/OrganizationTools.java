@@ -343,6 +343,56 @@ public class OrganizationTools {
         return groups.update(realm, organization, path, name.orElse(null), attributes.orElse(null));
     }
 
+    @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
+    @Tool(title = "Move organization group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Move an organization group, with its subgroups and members, under another group of the same organization, or to the top level when parentPath is omitted. "
+            + Confirmation.ASKS + " Returns the group under its new path. Refused for the master realm.")
+    OrganizationGroupDetail moveOrganizationGroup(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = GROUP_PATH_ARG) @NotBlank String path,
+            @ToolArg(description = "Path of the new parent group, for example /eng; omit to move to the top level") Optional<String> parentPath,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        String parent = parentPath.filter(p -> !p.isBlank()).orElse(null);
+        return groups.move(realm, organization, path, parent, label -> confirmation.require("moveOrganizationGroup",
+                elicitation, confirm, moveQuestion(path, parent, label, realm)));
+    }
+
+    @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
+    @Tool(title = "Delete organization group", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Delete an organization group and all its subgroups. The members stay users and organization members. Irreversible. "
+            + Confirmation.ASKS + " Refused for the master realm.")
+    String deleteOrganizationGroup(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = GROUP_PATH_ARG) @NotBlank String path,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        OrganizationGroupService.Deletion deletion = groups.deletion(realm, organization, path);
+        confirmation.require("deleteOrganizationGroup", elicitation, confirm,
+                groupDeletionQuestion(path, deletion.label(), realm, deletion.subGroups(), deletion.members()));
+        groups.delete(deletion);
+        return "Deleted group " + path + " of " + deletion.label() + " in realm " + realm
+                + " with its subgroups; its members stay users";
+    }
+
+    static String moveQuestion(String path, String parentPath, String organization, String realm) {
+        return "Move group " + path + " of " + organization + " in realm " + realm
+                + (parentPath == null ? " to the top level" : " under " + parentPath)
+                + "? Its subgroups and members move with it.";
+    }
+
+    static String groupDeletionQuestion(String path, String organization, String realm, long subGroups, int members) {
+        String subs = subGroups == 0 ? "no subgroups"
+                : (subGroups == 1 ? "1 subgroup" : subGroups + " subgroups") + ", deleted with it,";
+        String people = members == 0 ? "no direct members"
+                : members >= OrganizationGroupService.MEMBER_CAP
+                        ? "more than " + (OrganizationGroupService.MEMBER_CAP - 1) + " direct members, who stay users"
+                        : members == 1 ? "1 direct member, who stays a user"
+                                : members + " direct members, who stay users";
+        return "Delete group " + path + " of " + organization + " in realm " + realm + "? It has " + subs + " and "
+                + people + ". Irreversible.";
+    }
+
     static String deletionQuestion(String organization, String realm, long members, int managed) {
         String count = members == 1 ? "1 member" : members + " members";
         String fate = managed == 0

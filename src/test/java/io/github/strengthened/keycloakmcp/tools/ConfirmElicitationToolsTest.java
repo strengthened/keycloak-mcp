@@ -635,6 +635,56 @@ class ConfirmElicitationToolsTest {
         accepts("setOrganizationMembershipType", args);
     }
 
+    /** Creates a top-level group, or a subgroup of {@code parentId}, in the organization; returns its id. */
+    String organizationGroup(String realm, String org, String parentId, String name) {
+        GroupRepresentation group = new GroupRepresentation();
+        group.setName(name);
+        var groups = keycloak.realm(realm).organizations().get(org).groups();
+        try (var response = parentId == null ? groups.addTopLevelGroup(group)
+                : groups.group(parentId).addSubGroup(group)) {
+            return CreatedResponseUtil.getCreatedId(response);
+        }
+    }
+
+    @Test
+    void movingAnOrganizationGroupDeclinedThenAccepted() {
+        String realm = createOrganizationRealm("Acme");
+        String org = organization(realm, "Acme").getId();
+        String eng = organizationGroup(realm, org, null, "eng");
+        String backend = organizationGroup(realm, org, eng, "backend");
+        organizationGroup(realm, org, null, "ops");
+        Map<String, Object> args = Map.of("realm", realm, "organization", "Acme", "path", "/eng/backend",
+                "parentPath", "/ops");
+
+        declines("moveOrganizationGroup", args, "/eng/backend", "organization Acme (" + org + ")", realm, "/ops");
+        assertEquals("/eng/backend",
+                keycloak.realm(realm).organizations().get(org).groups().group(backend).toRepresentation(false)
+                        .getPath());
+
+        accepts("moveOrganizationGroup", args);
+        assertEquals("/ops/backend",
+                keycloak.realm(realm).organizations().get(org).groups().group(backend).toRepresentation(false)
+                        .getPath());
+    }
+
+    @Test
+    void deletingAnOrganizationGroupDeclinedThenAccepted() {
+        String realm = createOrganizationRealm("Acme");
+        String org = organization(realm, "Acme").getId();
+        String eng = organizationGroup(realm, org, null, "eng");
+        organizationGroup(realm, org, eng, "backend");
+        Map<String, Object> args = Map.of("realm", realm, "organization", "Acme", "path", "/eng");
+
+        declines("deleteOrganizationGroup", args, "/eng", "organization Acme (" + org + ")", realm, "1 subgroup",
+                "no direct members", "Irreversible");
+        assertEquals(1, keycloak.realm(realm).organizations().get(org).groups()
+                .getAll(null, null, null, 0, 10, true, false).size());
+
+        accepts("deleteOrganizationGroup", args);
+        assertEquals(0, keycloak.realm(realm).organizations().get(org).groups()
+                .getAll(null, null, null, 0, 10, true, false).size());
+    }
+
     @Test
     void deletingAnOrganizationDeclinedThenAccepted() {
         String realm = createOrganizationRealm("Acme");

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -26,6 +27,8 @@ import io.quarkiverse.mcp.server.ToolCallException;
 public class OrganizationGroupService {
 
     private static final int PAGE_SIZE = 100;
+    /** Members counted for the delete question; reaching it reads as "more than" one less. */
+    public static final int MEMBER_CAP = 501;
 
     @Inject
     @Caller
@@ -123,6 +126,46 @@ public class OrganizationGroupService {
             throw e;
         }
         return detail(full(org, group.getId()));
+    }
+
+    /**
+     * Moves the group, with its subgroups and members, under {@code parentPath}, or to the top level when null.
+     *
+     * @param confirm gets the organization's label once both paths resolve; it throws to refuse
+     */
+    public OrganizationGroupDetail move(String realm, String organization, String path, String parentPath,
+            Consumer<String> confirm) {
+        GroupService.checkMove(path, parentPath);
+        Org org = org(realm, organization);
+        GroupRepresentation group = full(org, find(org, path).getId());
+        String parentId = parentPath == null ? null : find(org, parentPath).getId();
+        confirm.accept(org.label());
+        OrganizationService.call(() -> {
+            KeycloakErrors.checked(() -> parentId == null ? org.groups().addTopLevelGroup(group)
+                    : org.groups().group(parentId).addSubGroup(group));
+            return null;
+        });
+        return detail(full(org, group.getId()));
+    }
+
+    /** What deleting a group takes: its direct subgroups (deleted with it) and direct members (they stay users). */
+    public record Deletion(String label, String groupId, long subGroups, int members, OrganizationGroupsResource groups) {
+    }
+
+    public Deletion deletion(String realm, String organization, String path) {
+        Org org = org(realm, organization);
+        GroupRepresentation group = full(org, find(org, path).getId());
+        int members = OrganizationService.call(() -> org.groups().group(group.getId()).getMembers(0, MEMBER_CAP, true))
+                .size();
+        return new Deletion(org.label(), group.getId(), group.getSubGroupCount() == null ? 0 : group.getSubGroupCount(),
+                members, org.groups());
+    }
+
+    public void delete(Deletion deletion) {
+        OrganizationService.call(() -> {
+            deletion.groups().group(deletion.groupId()).delete();
+            return null;
+        });
     }
 
     /** The group at {@code path}, in brief; the only place that says a path is unknown. */
