@@ -316,6 +316,18 @@ class OrganizationGroupToolsTest {
                             assertTrue(text(response).startsWith("deleteOrganizationGroup is refused for the master"
                                     + " realm"), text(response));
                         })
+                .toolsCall("addOrganizationGroupMember", Map.of("realm", "master", "organization", "Acme", "path",
+                        "/x", "userId", "x", "expectedUsername", "x"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("addOrganizationGroupMember is refused for the master"
+                                    + " realm"), text(response));
+                        })
+                .toolsCall("removeOrganizationGroupMember", Map.of("realm", "master", "organization", "Acme", "path",
+                        "/x", "userId", "x", "expectedUsername", "x"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith("removeOrganizationGroupMember is refused for the"
+                                    + " master realm"), text(response));
+                        })
                 .thenAssertResults();
 
         client.disconnect();
@@ -403,6 +415,79 @@ class OrganizationGroupToolsTest {
                 })
                 .thenAssertResults();
         assertEquals("alice", kc().users().get(alice).toRepresentation().getUsername());
+        assertEquals(2, org().members().count());
+
+        client.disconnect();
+    }
+
+    @Test
+    void addOrganizationGroupMember() {
+        String carol = createUser("carol");
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("addOrganizationGroupMember", args("path", "/ops", "userId", alice, "expectedUsername",
+                        "alice"), response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertEquals("Added user alice (" + alice + ") to group /ops of organization Acme (" + acme
+                                    + ") in realm " + realm, text(response));
+                        })
+                .toolsCall("addOrganizationGroupMember", args("path", "/ops", "userId", carol, "expectedUsername",
+                        "carol"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("User is not member of the organization"),
+                                    text(response));
+                        })
+                .toolsCall("addOrganizationGroupMember", args("path", "/ops", "userId", bob, "expectedUsername",
+                        "alice"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("bob"), text(response));
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("addOrganizationGroupMember", args("path", "/ops", "userId", alice, "expectedUsername",
+                        "alice"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("User is already a member of the group"),
+                                    text(response));
+                        })
+                .toolsCall("getOrganizationGroupMembers", args("path", "/ops"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode members = readTree(text(response));
+                    assertEquals(1, members.size(), text(response));
+                    assertEquals("alice", members.get(0).get("username").asText());
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void removeOrganizationGroupMemberKeepsTheOrganizationMembership() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("removeOrganizationGroupMember", args("path", "/eng", "userId", alice, "expectedUsername",
+                        "alice"), response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertEquals("Removed user alice (" + alice + ") from group /eng of organization Acme ("
+                                    + acme + ") in realm " + realm + "; alice stays an organization member",
+                                    text(response));
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("removeOrganizationGroupMember", args("path", "/eng", "userId", alice, "expectedUsername",
+                        "alice"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("User not a member"), text(response));
+                        })
+                .toolsCall("removeOrganizationGroupMember", args("path", "/eng", "userId", bob, "expectedUsername",
+                        "alice"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("bob"), text(response));
+                        })
+                .thenAssertResults();
+        assertEquals(List.of(bob), groups().group(eng).getMembers(0, 10, true).stream().map(m -> m.getId()).toList());
         assertEquals(2, org().members().count());
 
         client.disconnect();

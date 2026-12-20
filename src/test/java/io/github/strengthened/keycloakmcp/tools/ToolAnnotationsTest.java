@@ -149,6 +149,8 @@ class ToolAnnotationsTest {
             entry("updateOrganizationGroup", CHANGE),
             entry("moveOrganizationGroup", CHANGE),
             entry("deleteOrganizationGroup", CHANGE),
+            entry("addOrganizationGroupMember", ADD),
+            entry("removeOrganizationGroupMember", CHANGE),
             // IdentityProviderTools
             entry("listIdentityProviderTypes", READ),
             entry("listIdentityProviders", READ),
