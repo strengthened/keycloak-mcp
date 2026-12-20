@@ -16,6 +16,7 @@ import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.OrganizationDetail;
 import io.github.strengthened.keycloakmcp.model.OrganizationInput;
+import io.github.strengthened.keycloakmcp.model.OrganizationInvitation;
 import io.github.strengthened.keycloakmcp.model.OrganizationMember;
 import io.github.strengthened.keycloakmcp.model.OrganizationSummary;
 import io.github.strengthened.keycloakmcp.service.OrganizationService;
@@ -30,6 +31,8 @@ public class OrganizationTools {
 
     static final String ORGANIZATION_ARG = "Organization id, or its exact name";
     static final String MEMBERSHIP_TYPES = "MANAGED|UNMANAGED";
+    /** Keycloak answers 500 for any other value, lower case included. */
+    static final String INVITATION_STATUSES = "PENDING|EXPIRED";
     static final String ATTRIBUTES_ARG = "Attributes, each a list of values, e.g. {\"tier\": [\"gold\"]}";
     static final String DOMAINS_ARG = "Email domains, each with name, verified, autoRedirect and the alias of a linked"
             + " identity provider to send its users to (identityProviderAlias), e.g. [{\"name\": \"acme.example\","
@@ -171,6 +174,18 @@ public class OrganizationTools {
             @ToolArg(description = "Identity provider alias") @NotBlank String alias) {
         return "Unlinked identity provider " + alias + " from " + organizations.unlink(realm, organization, alias)
                 + " in realm " + realm + "; the provider stays";
+    }
+
+    @Tool(title = "List organization invitations", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the invitations of an organization: id, email, first and last name, status (PENDING, or EXPIRED once expiresAt has passed), sentAt and expiresAt. An accepted or revoked invitation is gone. Returns at most `max` invitations starting at `first`.")
+    List<OrganizationInvitation> listOrganizationInvitations(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = "PENDING or EXPIRED to list only those invitations") Optional<@Pattern(regexp = INVITATION_STATUSES) String> status,
+            @ToolArg(description = "Exact email address; empty matches any", defaultValue = "") String email,
+            @ToolArg(description = "Substring matched against email, first and last name; empty matches any", defaultValue = "") String search,
+            @ToolArg(description = "Number of results to skip, for paging", defaultValue = "0") @Min(0) int first,
+            @ToolArg(description = "Max results (1-500)", defaultValue = "50") @Min(1) @Max(500) int max) {
+        return organizations.invitations(realm, organization, status.orElse(null), email, search, first, max);
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })

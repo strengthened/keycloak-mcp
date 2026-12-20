@@ -137,6 +137,7 @@ class ToolAnnotationsTest {
             entry("removeOrganizationMember", CHANGE),
             entry("linkOrganizationIdentityProvider", CHANGE),
             entry("unlinkOrganizationIdentityProvider", CHANGE),
+            entry("listOrganizationInvitations", READ),
             // IdentityProviderTools
             entry("listIdentityProviderTypes", READ),
             entry("listIdentityProviders", READ),
