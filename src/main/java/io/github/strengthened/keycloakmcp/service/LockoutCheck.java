@@ -10,7 +10,7 @@ import org.keycloak.representations.idm.AuthenticationExecutionInfoRepresentatio
 
 /**
  * Finds the flows a user without a credential could not get through once its setup action is disabled: Keycloak
- * 26.8.2 throws {@code CREDENTIAL_SETUP_REQUIRED} when a {@code REQUIRED} step finds no credential and the setup
+ * 26.8.3 throws {@code CREDENTIAL_SETUP_REQUIRED} when a {@code REQUIRED} step finds no credential and the setup
  * action is off ({@code DefaultAuthenticationFlow}, {@code Authenticator.areRequiredActionsEnabled}).
  */
 final class LockoutCheck {

@@ -1,0 +1,3 @@
+= Keycloak 26.8.0
+
+Fixture text: what changed in 26.8.0.

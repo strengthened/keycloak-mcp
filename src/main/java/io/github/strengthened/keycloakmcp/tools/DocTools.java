@@ -20,8 +20,8 @@ public class DocTools {
 
     /** A release-like version, so no argument reaches a docs URL unchecked. */
     public static final String VERSION = "^\\d+(\\.\\d+){1,2}([.-][A-Za-z0-9.-]+)?$";
-    public static final String VERSION_MESSAGE = "must be a Keycloak version such as 26.8.2";
-    static final String VERSION_ARG = "Keycloak version whose docs to read, such as 26.8.2; default the connected server's";
+    public static final String VERSION_MESSAGE = "must be a Keycloak version such as 26.8.3";
+    static final String VERSION_ARG = "Keycloak version whose docs to read, such as 26.8.3; default the connected server's";
 
     @Inject
     DocsService docs;
