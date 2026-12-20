@@ -5,6 +5,7 @@ import java.util.Map;
 
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
@@ -103,6 +104,14 @@ public interface OrganizationsProxy {
     @DELETE
     @Path("{id}/identity-providers/{alias}")
     Response unlink(@PathParam("realm") String realm, @PathParam("id") String id, @PathParam("alias") String alias);
+
+    /** Answers 204 with no body; without {@code clientId} Keycloak uses the account client. */
+    @POST
+    @Path("{id}/members/invite-user")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    Response inviteUser(@PathParam("realm") String realm, @PathParam("id") String id,
+            @FormParam("email") String email, @FormParam("firstName") String firstName,
+            @FormParam("lastName") String lastName, @QueryParam("client_id") String clientId);
 
     /** {@code status} is case sensitive: PENDING or EXPIRED; {@code email} matches exactly, ignoring case. */
     @GET

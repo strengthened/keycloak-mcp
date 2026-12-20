@@ -27,6 +27,8 @@ import io.quarkiverse.mcp.server.ToolCallException;
 public class OrganizationService {
 
     static final String NOT_ENABLED = "Organizations not enabled for this realm.";
+    static final String SEND_FAILED = "Failed to send invite email";
+    static final String SMTP_HINT = ". Check the realm's SMTP settings with testSmtpSettings.";
     static final String ENABLE_HINT = " Turn it on with updateRealmGeneralSettings (organizationsEnabled=true).";
     private static final Pattern UUID = Pattern
             .compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
@@ -191,6 +193,33 @@ public class OrganizationService {
                 search.isBlank() ? null : search, first, max)).stream()
                 .map(OrganizationInvitation::of)
                 .toList();
+    }
+
+    /**
+     * Invites the email to the organization and returns the invitation Keycloak stored. Keycloak answers without a
+     * body and keeps one pending invitation per email, so the invitation is read back by email.
+     */
+    public OrganizationInvitation invite(String realm, String organization, String email, String firstName,
+            String lastName, String clientId) {
+        String id = string(resolve(realm, organization), "id");
+        sending(() -> run(() -> proxy().inviteUser(realm, id, email, firstName, lastName, clientId)));
+        return call(() -> proxy().invitations(realm, id, null, email.trim(), null, 0, 1)).stream()
+                .map(OrganizationInvitation::of)
+                .findFirst()
+                .orElseThrow(() -> new ToolCallException("Keycloak sent the invitation to " + email
+                        + " but lists none for it"));
+    }
+
+    /** A call that sends an invitation email; a send failure gets the SMTP hint. */
+    private static void sending(Runnable action) {
+        try {
+            action.run();
+        } catch (ToolCallException e) {
+            if (e.getMessage() != null && e.getMessage().endsWith(SEND_FAILED)) {
+                throw new ToolCallException(e.getMessage() + SMTP_HINT);
+            }
+            throw e;
+        }
     }
 
     /** A call that answers a bare {@link Response}, failing on any status but success. */
