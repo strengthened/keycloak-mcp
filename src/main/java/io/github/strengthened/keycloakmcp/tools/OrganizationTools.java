@@ -14,12 +14,15 @@ import jakarta.validation.constraints.Pattern;
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
+import io.github.strengthened.keycloakmcp.model.GroupSummary;
 import io.github.strengthened.keycloakmcp.model.OrganizationDetail;
+import io.github.strengthened.keycloakmcp.model.OrganizationGroupDetail;
 import io.github.strengthened.keycloakmcp.model.OrganizationInput;
 import io.github.strengthened.keycloakmcp.model.OrganizationInvitation;
 import io.github.strengthened.keycloakmcp.model.OrganizationMember;
 import io.github.strengthened.keycloakmcp.model.OrganizationSummary;
 import io.github.strengthened.keycloakmcp.model.UserDetail;
+import io.github.strengthened.keycloakmcp.service.OrganizationGroupService;
 import io.github.strengthened.keycloakmcp.service.OrganizationService;
 import io.github.strengthened.keycloakmcp.service.UserService;
 import io.quarkiverse.mcp.server.Elicitation;
@@ -37,6 +40,7 @@ public class OrganizationTools {
     static final String INVITATION_STATUSES = "PENDING|EXPIRED";
     static final String INVITATION_ARG = "Invitation id, or the invited email address";
     static final String ATTRIBUTES_ARG = "Attributes, each a list of values, e.g. {\"tier\": [\"gold\"]}";
+    static final String GROUP_PATH_ARG = "Organization group path, for example /eng/backend";
     static final String DOMAINS_ARG = "Email domains, each with name, verified, autoRedirect and the alias of a linked"
             + " identity provider to send its users to (identityProviderAlias), e.g. [{\"name\": \"acme.example\","
             + " \"verified\": true}]";
@@ -46,6 +50,9 @@ public class OrganizationTools {
 
     @Inject
     OrganizationService organizations;
+
+    @Inject
+    OrganizationGroupService groups;
 
     @Inject
     UserService users;
@@ -288,6 +295,31 @@ public class OrganizationTools {
                 deletionQuestion(deletion.label(), realm, deletion.members(), deletion.managed()));
         organizations.delete(realm, deletion.id());
         return "Deleted " + deletion.label() + " in realm " + realm;
+    }
+
+    @Tool(title = "List organization groups", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List every group of an organization, subgroups included, each with its full path such as /eng/backend. Organization groups are separate from realm groups: the realm group tools do not see them.")
+    List<GroupSummary> listOrganizationGroups(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization) {
+        return groups.list(realm, organization);
+    }
+
+    @Tool(title = "Get organization group", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get an organization group by path: id, name, path, description, subgroup count and attributes.")
+    OrganizationGroupDetail getOrganizationGroup(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = GROUP_PATH_ARG) @NotBlank String path) {
+        return groups.get(realm, organization, path);
+    }
+
+    @Tool(title = "Get organization group members", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the direct members of an organization group, as listOrganizationMembers shows members. Returns at most `max` members starting at `first`.")
+    List<OrganizationMember> getOrganizationGroupMembers(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = GROUP_PATH_ARG) @NotBlank String path,
+            @ToolArg(description = "Number of results to skip, for paging", defaultValue = "0") @Min(0) int first,
+            @ToolArg(description = "Max results (1-500)", defaultValue = "50") @Min(1) @Max(500) int max) {
+        return groups.members(realm, organization, path, first, max);
     }
 
     static String deletionQuestion(String organization, String realm, long members, int managed) {

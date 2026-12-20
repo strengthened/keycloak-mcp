@@ -1,0 +1,210 @@
+package io.github.strengthened.keycloakmcp.tools;
+
+import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.readTree;
+import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.keycloak.admin.client.CreatedResponseUtil;
+import org.keycloak.admin.client.Keycloak;
+import org.keycloak.admin.client.resource.OrganizationGroupsResource;
+import org.keycloak.admin.client.resource.OrganizationResource;
+import org.keycloak.admin.client.resource.RealmResource;
+import org.keycloak.representations.idm.GroupRepresentation;
+import org.keycloak.representations.idm.OrganizationRepresentation;
+import org.keycloak.representations.idm.RealmRepresentation;
+import org.keycloak.representations.idm.UserRepresentation;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import io.github.strengthened.keycloakmcp.McpClients;
+import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
+import io.quarkus.test.junit.QuarkusTest;
+
+/**
+ * The organization group tools in flag mode, each test in its own throwaway realm with organizations on, holding
+ * the organization Acme with the groups /eng (description and attribute), /eng/backend, /eng/backend/api and /ops.
+ */
+@QuarkusTest
+class OrganizationGroupToolsTest {
+
+    @Inject
+    Keycloak keycloak;
+
+    String realm;
+    String acme;
+    String eng;
+    String backend;
+    String api;
+    String ops;
+    String alice;
+    String bob;
+
+    @BeforeEach
+    void createRealm() {
+        RealmRepresentation created = new RealmRepresentation();
+        created.setRealm("tmp-orggrp-" + UUID.randomUUID());
+        created.setEnabled(true);
+        created.setOrganizationsEnabled(true);
+        keycloak.realms().create(created);
+        realm = created.getRealm();
+
+        OrganizationRepresentation org = new OrganizationRepresentation();
+        org.setName("Acme");
+        org.setEnabled(true);
+        acme = CreatedResponseUtil.getCreatedId(kc().organizations().create(org));
+        eng = topGroup("eng", "Engineering", Map.of("cost", List.of("42")));
+        backend = subGroup(eng, "backend");
+        api = subGroup(backend, "api");
+        ops = topGroup("ops", null, Map.of());
+        alice = createUser("alice");
+        bob = createUser("bob");
+        org().members().addMember(alice).close();
+        org().members().addMember(bob).close();
+        groups().group(eng).addMember(alice);
+        groups().group(eng).addMember(bob);
+    }
+
+    @AfterEach
+    void deleteRealms() {
+        keycloak.realms().findAll().stream().filter(r -> r.getRealm().startsWith("tmp-orggrp-"))
+                .forEach(r -> keycloak.realm(r.getRealm()).remove());
+    }
+
+    RealmResource kc() {
+        return keycloak.realm(realm);
+    }
+
+    OrganizationResource org() {
+        return kc().organizations().get(acme);
+    }
+
+    OrganizationGroupsResource groups() {
+        return org().groups();
+    }
+
+    String topGroup(String name, String description, Map<String, List<String>> attributes) {
+        GroupRepresentation group = new GroupRepresentation();
+        group.setName(name);
+        group.setDescription(description);
+        group.setAttributes(new HashMap<>(attributes));
+        return CreatedResponseUtil.getCreatedId(groups().addTopLevelGroup(group));
+    }
+
+    String subGroup(String parent, String name) {
+        GroupRepresentation group = new GroupRepresentation();
+        group.setName(name);
+        return CreatedResponseUtil.getCreatedId(groups().group(parent).addSubGroup(group));
+    }
+
+    String createUser(String username) {
+        UserRepresentation user = new UserRepresentation();
+        user.setUsername(username);
+        user.setEmail(username + "@example.org");
+        user.setEnabled(true);
+        return CreatedResponseUtil.getCreatedId(kc().users().create(user));
+    }
+
+    Map<String, Object> args(Object... keysAndValues) {
+        Map<String, Object> args = new HashMap<>(Map.of("realm", realm, "organization", "Acme"));
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            args.put((String) keysAndValues[i], keysAndValues[i + 1]);
+        }
+        return args;
+    }
+
+    @Test
+    void listOrganizationGroupsWalksTheWholeTree() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("listOrganizationGroups", args(), response -> {
+                    assertFalse(response.isError(), text(response));
+                    List<String> paths = new ArrayList<>();
+                    Map<String, Long> counts = new HashMap<>();
+                    for (JsonNode group : readTree(text(response))) {
+                        paths.add(group.get("path").asText());
+                        counts.put(group.get("path").asText(), group.get("subGroupCount").asLong());
+                    }
+                    assertEquals(List.of("/eng", "/eng/backend", "/eng/backend/api", "/ops"), paths);
+                    assertEquals(Map.of("/eng", 1L, "/eng/backend", 1L, "/eng/backend/api", 0L, "/ops", 0L), counts);
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void getOrganizationGroupByPath() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("getOrganizationGroup", args("path", "/eng"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode group = readTree(text(response));
+                    assertEquals(eng, group.get("id").asText());
+                    assertEquals("eng", group.get("name").asText());
+                    assertEquals("/eng", group.get("path").asText());
+                    assertEquals("Engineering", group.get("description").asText());
+                    assertEquals(1, group.get("subGroupCount").asLong());
+                    assertEquals("42", group.get("attributes").get("cost").get(0).asText());
+                    assertFalse(group.has("realmRoles"), text(response));
+                })
+                .toolsCall("getOrganizationGroup", args("path", "/eng/backend/api"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode group = readTree(text(response));
+                    assertEquals(api, group.get("id").asText());
+                    assertEquals(0, group.get("subGroupCount").asLong());
+                })
+                .toolsCall("getOrganizationGroup", args("path", "/eng/nope"), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Group /eng/nope not found in organization Acme (" + acme + ")", text(response));
+                })
+                .toolsCall("getOrganizationGroup", args("organization", "Nope", "path", "/eng"), response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Organization Nope not found in realm " + realm, text(response));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void getOrganizationGroupMembersShowsTheMembershipType() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("getOrganizationGroupMembers", args("path", "/eng"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode members = readTree(text(response));
+                    assertEquals(2, members.size(), text(response));
+                    for (JsonNode member : members) {
+                        assertEquals("UNMANAGED", member.get("membershipType").asText(), text(response));
+                        assertTrue(member.get("email").asText().endsWith("@example.org"), text(response));
+                    }
+                })
+                .toolsCall("getOrganizationGroupMembers", args("path", "/eng", "first", 1, "max", 1), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals(1, readTree(text(response)).size(), text(response));
+                })
+                .toolsCall("getOrganizationGroupMembers", args("path", "/eng/backend"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals(0, readTree(text(response)).size(), text(response));
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+}
