@@ -120,4 +120,21 @@ public interface OrganizationsProxy {
     List<Map<String, Object>> invitations(@PathParam("realm") String realm, @PathParam("id") String id,
             @QueryParam("status") String status, @QueryParam("email") String email,
             @QueryParam("search") String search, @QueryParam("first") Integer first, @QueryParam("max") Integer max);
+
+    @GET
+    @Path("{id}/invitations/{invitationId}")
+    @Produces(MediaType.APPLICATION_JSON)
+    Map<String, Object> invitation(@PathParam("realm") String realm, @PathParam("id") String id,
+            @PathParam("invitationId") String invitationId);
+
+    /** Deletes the invitation and invites its email again, under a new id. */
+    @POST
+    @Path("{id}/invitations/{invitationId}/resend")
+    Response resendInvitation(@PathParam("realm") String realm, @PathParam("id") String id,
+            @PathParam("invitationId") String invitationId);
+
+    @DELETE
+    @Path("{id}/invitations/{invitationId}")
+    Response deleteInvitation(@PathParam("realm") String realm, @PathParam("id") String id,
+            @PathParam("invitationId") String invitationId);
 }

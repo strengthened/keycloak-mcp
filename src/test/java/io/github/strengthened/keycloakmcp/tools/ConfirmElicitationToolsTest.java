@@ -34,6 +34,9 @@ import org.keycloak.representations.idm.RequiredActionProviderRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.utility.DockerImageName;
+
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -623,6 +626,30 @@ class ConfirmElicitationToolsTest {
 
         accepts("deleteOrganization", args);
         assertEquals(0, keycloak.realm(realm).organizations().list(0, 10).size());
+    }
+
+    @Test
+    void revokingAnOrganizationInvitationDeclinedThenAccepted() {
+        String realm = createOrganizationRealm("Acme");
+        String org = organization(realm, "Acme").getId();
+        try (GenericContainer<?> mailpit = new GenericContainer<>(DockerImageName.parse("axllent/mailpit:v1.27"))
+                .withExposedPorts(1025)) {
+            mailpit.start();
+            String bridge = mailpit.getContainerInfo().getNetworkSettings().getNetworks().get("bridge").getIpAddress();
+            RealmRepresentation patch = new RealmRepresentation();
+            patch.setSmtpServer(Map.of("host", bridge, "port", "1025", "from", "kc@example.test"));
+            keycloak.realm(realm).update(patch);
+            keycloak.realm(realm).organizations().get(org).members().inviteUser("dana@example.org", null, null)
+                    .close();
+        }
+        Map<String, Object> args = Map.of("realm", realm, "organization", "Acme", "invitation", "dana@example.org");
+
+        declines("revokeOrganizationInvitation", args, "dana@example.org", "organization Acme (" + org + ")", realm,
+                "PENDING", "link stops working");
+        assertEquals(1, keycloak.realm(realm).organizations().get(org).invitations().list().size());
+
+        accepts("revokeOrganizationInvitation", args);
+        assertEquals(0, keycloak.realm(realm).organizations().get(org).invitations().list().size());
     }
 
     @Test

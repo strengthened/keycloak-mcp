@@ -35,6 +35,7 @@ public class OrganizationTools {
     static final String MEMBERSHIP_TYPES = "MANAGED|UNMANAGED";
     /** Keycloak answers 500 for any other value, lower case included. */
     static final String INVITATION_STATUSES = "PENDING|EXPIRED";
+    static final String INVITATION_ARG = "Invitation id, or the invited email address";
     static final String ATTRIBUTES_ARG = "Attributes, each a list of values, e.g. {\"tier\": [\"gold\"]}";
     static final String DOMAINS_ARG = "Email domains, each with name, verified, autoRedirect and the alias of a linked"
             + " identity provider to send its users to (identityProviderAlias), e.g. [{\"name\": \"acme.example\","
@@ -222,6 +223,34 @@ public class OrganizationTools {
         }
         return organizations.invite(realm, organization, address, firstName.orElse(null), lastName.orElse(null),
                 clientId.orElse(null));
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Resend organization invitation", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true), description = "Resend an organization invitation, pending or expired. Keycloak emails the address at once and replaces the invitation with a new one: a new id and a new expiry, and the old id and link stop working. Keycloak refuses a disabled organization. Needs the realm's SMTP settings. Refused for the master realm.")
+    String resendOrganizationInvitation(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = INVITATION_ARG) @NotBlank String invitation) {
+        return organizations.resend(realm, organization, invitation);
+    }
+
+    @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
+    @Tool(title = "Revoke organization invitation", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Revoke an organization invitation: Keycloak deletes it and the emailed link stops working. Inviting the address again sends a new email. "
+            + Confirmation.ASKS + " Refused for the master realm.")
+    String revokeOrganizationInvitation(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = INVITATION_ARG) @NotBlank String invitation,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        OrganizationService.Revocation revocation = organizations.revocation(realm, organization, invitation);
+        String target = "invitation for " + revocation.invitation().email() + " to "
+                + revocation.organizationLabel() + " in realm " + realm;
+        confirmation.require("revokeOrganizationInvitation", elicitation, confirm, "Revoke the "
+                + revocation.invitation().status() + " " + target + "? The emailed link stops working; inviting the"
+                + " address again sends a new email.");
+        organizations.revoke(realm, revocation);
+        return "Revoked the " + target + "; its link no longer works";
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
