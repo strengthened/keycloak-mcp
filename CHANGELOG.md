@@ -14,6 +14,11 @@ All notable changes to keycloak-mcp are listed here. The format follows
   an organization's id or exact name. Removing a member, deleting an organization and disabling one ask for
   confirmation; the questions say when Keycloak deletes `MANAGED` members' accounts.
 
+### Fixed
+
+- A cancelled confirmation no longer says "the user dismissed the dialog". A client also cancels a question it could
+  not show, so the refusal now says the request was cancelled and the question may not have been shown.
+
 ### Security
 
 - Quarkus 3.40.2.1 (was 3.40.2), which fixes CVE-2026-121844 and CVE-2026-121840, two authorization bypasses in
