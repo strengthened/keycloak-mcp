@@ -375,6 +375,33 @@ public class OrganizationTools {
                 + " with its subgroups; its members stay users";
     }
 
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Add organization group member", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Add a member of the organization to one of its groups. Users outside the organization are refused. Refused for the master realm.")
+    String addOrganizationGroupMember(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = GROUP_PATH_ARG) @NotBlank String path,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername) {
+        String user = UserService.label(users.expect(realm, userId, expectedUsername), userId);
+        return "Added " + user + " to group " + path + " of " + groups.addMember(realm, organization, path, userId)
+                + " in realm " + realm;
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Remove organization group member", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Remove a user from an organization group. The user stays a member of the organization. Refused for the master realm.")
+    String removeOrganizationGroupMember(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = GROUP_PATH_ARG) @NotBlank String path,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername) {
+        String username = users.expect(realm, userId, expectedUsername);
+        String org = groups.removeMember(realm, organization, path, userId);
+        return "Removed " + UserService.label(username, userId) + " from group " + path + " of " + org + " in realm "
+                + realm + "; " + username + " stays an organization member";
+    }
+
     static String moveQuestion(String path, String parentPath, String organization, String realm) {
         return "Move group " + path + " of " + organization + " in realm " + realm
                 + (parentPath == null ? " to the top level" : " under " + parentPath)

@@ -168,6 +168,28 @@ public class OrganizationGroupService {
         });
     }
 
+    /** Adds an organization member to the group; returns the organization's label. */
+    public String addMember(String realm, String organization, String path, String userId) {
+        Org org = org(realm, organization);
+        String id = find(org, path).getId();
+        OrganizationService.call(() -> {
+            org.groups().group(id).addMember(userId);
+            return null;
+        });
+        return org.label();
+    }
+
+    /** Removes the user from the group, not from the organization; returns the organization's label. */
+    public String removeMember(String realm, String organization, String path, String userId) {
+        Org org = org(realm, organization);
+        String id = find(org, path).getId();
+        OrganizationService.call(() -> {
+            org.groups().group(id).removeMember(userId);
+            return null;
+        });
+        return org.label();
+    }
+
     /** The group at {@code path}, in brief; the only place that says a path is unknown. */
     GroupRepresentation find(Org org, String path) {
         try {
