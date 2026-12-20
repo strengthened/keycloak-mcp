@@ -37,6 +37,7 @@ jobs:
   build:
     if: github.repository == 'strengthened/keycloak-mcp'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs:
       tags: ${{ steps.names.outputs.tags }}
       moving: ${{ steps.names.outputs.moving }}

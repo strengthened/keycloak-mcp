@@ -18,6 +18,7 @@ jobs:
   label:
     name: Label by area
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read # Reads .github/labeler.yml from the base branch through the API
       pull-requests: write # Adds and removes the area labels on the pull request
