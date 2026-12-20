@@ -142,6 +142,9 @@ class ToolAnnotationsTest {
             entry("resendOrganizationInvitation", SEND),
             entry("revokeOrganizationInvitation", CHANGE),
             entry("setOrganizationMembershipType", CHANGE),
+            entry("listOrganizationGroups", READ),
+            entry("getOrganizationGroup", READ),
+            entry("getOrganizationGroupMembers", READ),
             // IdentityProviderTools
             entry("listIdentityProviderTypes", READ),
             entry("listIdentityProviders", READ),
