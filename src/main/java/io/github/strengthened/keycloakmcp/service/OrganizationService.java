@@ -104,10 +104,14 @@ public class OrganizationService {
         String id = string(resolve(realm, organization), "id");
         return call(() -> proxy().members(realm, id, search.isBlank() ? null : search, membershipType, first, max))
                 .stream()
-                .map(member -> new OrganizationMember(string(member, "id"), string(member, "username"),
-                        string(member, "email"), string(member, "firstName"), string(member, "lastName"),
-                        bool(member, "enabled"), string(member, "membershipType")))
+                .map(OrganizationService::member)
                 .toList();
+    }
+
+    static OrganizationMember member(Map<String, Object> member) {
+        return new OrganizationMember(string(member, "id"), string(member, "username"), string(member, "email"),
+                string(member, "firstName"), string(member, "lastName"), bool(member, "enabled"),
+                string(member, "membershipType"));
     }
 
     public List<OrganizationSummary> userOrganizations(String realm, String userId) {
@@ -132,9 +136,33 @@ public class OrganizationService {
             BiConsumer<String, String> confirm) {
         Map<String, Object> org = resolve(realm, organization);
         String id = string(org, "id");
-        Map<String, Object> member;
+        Map<String, Object> member = member(realm, org, userId, userLabel);
+        confirm.accept(label(org), Objects.requireNonNullElse(string(member, "membershipType"), "UNMANAGED"));
+        run(() -> proxy().removeMember(realm, id, userId));
+        return label(org);
+    }
+
+    /**
+     * Sets the member's membership type; returns the member as {@link #members} shows it.
+     *
+     * @param confirm gets the organization's label when the type changes to MANAGED; it throws to refuse
+     */
+    public OrganizationMember setMembershipType(String realm, String organization, String userId, String userLabel,
+            String membershipType, Consumer<String> confirm) {
+        Map<String, Object> org = resolve(realm, organization);
+        String id = string(org, "id");
+        String current = string(member(realm, org, userId, userLabel), "membershipType");
+        if ("MANAGED".equals(membershipType) && !"MANAGED".equals(current)) {
+            confirm.accept(label(org));
+        }
+        run(() -> proxy().setMembershipType(realm, id, userId, "\"" + membershipType + "\""));
+        return member(call(() -> proxy().member(realm, id, userId)));
+    }
+
+    /** The member's raw map; a user who is not a member fails naming them. */
+    private Map<String, Object> member(String realm, Map<String, Object> org, String userId, String userLabel) {
         try {
-            member = call(() -> proxy().member(realm, id, userId));
+            return call(() -> proxy().member(realm, string(org, "id"), userId));
         } catch (ToolCallException e) {
             if (e.getMessage() != null && e.getMessage().startsWith("Keycloak returned 404")) {
                 throw new ToolCallException(Character.toUpperCase(userLabel.charAt(0)) + userLabel.substring(1)
@@ -142,9 +170,6 @@ public class OrganizationService {
             }
             throw e;
         }
-        confirm.accept(label(org), Objects.requireNonNullElse(string(member, "membershipType"), "UNMANAGED"));
-        run(() -> proxy().removeMember(realm, id, userId));
-        return label(org);
     }
 
     /**

@@ -158,6 +158,28 @@ public class OrganizationTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Set organization membership type", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set a member's membership type. Keycloak deletes the user account of a MANAGED member when the member is removed from the organization or the organization is deleted; an UNMANAGED member only leaves. Only one organization may manage a user. Making a member MANAGED "
+            + Confirmation.ASKS_LOWER
+            + " Returns the member as listOrganizationMembers shows it. Refused for the master realm.")
+    OrganizationMember setOrganizationMembershipType(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = ORGANIZATION_ARG) @NotBlank String organization,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
+            @ToolArg(description = "MANAGED or UNMANAGED") @NotBlank @Pattern(regexp = MEMBERSHIP_TYPES) String membershipType,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        String username = users.expect(realm, userId, expectedUsername);
+        String user = UserService.label(username, userId);
+        return organizations.setMembershipType(realm, organization, userId, user, membershipType,
+                label -> confirmation.require("setOrganizationMembershipType", elicitation, confirm,
+                        managedQuestion(user, username, label, realm),
+                        "Making " + user + " a MANAGED member of " + label + " in realm " + realm + " means Keycloak"
+                                + " deletes the user account when " + username + " is removed from the organization"
+                                + " or the organization is deleted. Call again with confirm=true to proceed."));
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
     @Tool(title = "Link organization identity provider", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Link an identity provider to an organization, or change the settings of an existing link. autoMembership: users who sign in through the provider join the organization. membershipType MANAGED: those members are deleted when they leave; it needs autoMembership and only one organization per provider may use it. A provider can link to several organizations. Returns the organization as getOrganization does. Refused for the master realm.")
     OrganizationDetail linkOrganizationIdentityProvider(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -278,6 +300,12 @@ public class OrganizationTools {
                         + " MANAGED ones, and the others stay users.";
         return "Delete " + organization + " in realm " + realm + "? It has " + fate
                 + " Linked identity providers are unlinked, not deleted. Irreversible.";
+    }
+
+    static String managedQuestion(String user, String username, String organization, String realm) {
+        return "Make " + user + " a MANAGED member of " + organization + " in realm " + realm + "? Keycloak then deletes"
+                + " the user account when " + username + " is removed from the organization or the organization is"
+                + " deleted.";
     }
 
     static String removalQuestion(String user, String username, String organization, String realm,
