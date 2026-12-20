@@ -616,6 +616,26 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void makingAnOrganizationMemberManagedDeclinedThenAccepted() {
+        String realm = createOrganizationRealm("Acme");
+        String org = organization(realm, "Acme").getId();
+        UserRepresentation user = new UserRepresentation();
+        user.setUsername("alice");
+        user.setEnabled(true);
+        String alice;
+        try (var response = keycloak.realm(realm).users().create(user)) {
+            alice = CreatedResponseUtil.getCreatedId(response);
+        }
+        keycloak.realm(realm).organizations().get(org).members().addMember(alice).close();
+        Map<String, Object> args = Map.of("realm", realm, "organization", "Acme", "userId", alice, "expectedUsername",
+                "alice", "membershipType", "MANAGED");
+
+        declines("setOrganizationMembershipType", args, "user alice (" + alice + ")",
+                "organization Acme (" + org + ")", realm, "deletes the user account");
+        accepts("setOrganizationMembershipType", args);
+    }
+
+    @Test
     void deletingAnOrganizationDeclinedThenAccepted() {
         String realm = createOrganizationRealm("Acme");
         String org = organization(realm, "Acme").getId();

@@ -72,6 +72,13 @@ public interface OrganizationsProxy {
     @Consumes(MediaType.APPLICATION_JSON)
     Response addMember(@PathParam("realm") String realm, @PathParam("id") String id, String userId);
 
+    /** The body is {@code "MANAGED"} or {@code "UNMANAGED"} with its JSON quotes. */
+    @PUT
+    @Path("{id}/members/{userId}/membership-type")
+    @Consumes(MediaType.APPLICATION_JSON)
+    Response setMembershipType(@PathParam("realm") String realm, @PathParam("id") String id,
+            @PathParam("userId") String userId, String membershipType);
+
     @DELETE
     @Path("{id}/members/{userId}")
     Response removeMember(@PathParam("realm") String realm, @PathParam("id") String id,

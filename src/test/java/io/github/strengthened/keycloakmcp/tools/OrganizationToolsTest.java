@@ -493,7 +493,124 @@ class OrganizationToolsTest {
                             assertTrue(text(response).startsWith("removeOrganizationMember is refused for the master realm"),
                                     text(response));
                         })
+                .toolsCall("setOrganizationMembershipType", Map.of("realm", "master", "organization", "Acme",
+                        "userId", "x", "expectedUsername", "x", "membershipType", "UNMANAGED"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).startsWith(
+                                    "setOrganizationMembershipType is refused for the master realm"), text(response));
+                        })
                 .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    /** The membership type the admin API reports for a member, through the tool under test's read side. */
+    String membershipType(McpStreamableTestClient client, String userId) {
+        String[] type = new String[1];
+        client.when()
+                .toolsCall("listOrganizationMembers", args("organization", "Acme"), response -> {
+                    assertFalse(response.isError(), text(response));
+                    for (JsonNode member : readTree(text(response))) {
+                        if (userId.equals(member.get("id").asText())) {
+                            type[0] = member.get("membershipType").asText();
+                        }
+                    }
+                })
+                .thenAssertResults();
+        return type[0];
+    }
+
+    @Test
+    void setOrganizationMembershipTypeAsksOnlyForManaged() {
+        String id = createOrganization("Acme", Map.of());
+        String alice = createUser("alice");
+        org(id).members().addMember(alice).close();
+        Map<String, Object> managed = args("organization", "Acme", "userId", alice, "expectedUsername", "alice",
+                "membershipType", "MANAGED");
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("setOrganizationMembershipType", managed, response -> {
+                    assertTrue(response.isError());
+                    assertEquals("Making user alice (" + alice + ") a MANAGED member of organization Acme (" + id
+                            + ") in realm " + realm + " means Keycloak deletes the user account when alice is removed"
+                            + " from the organization or the organization is deleted. Call again with confirm=true"
+                            + " to proceed. Nothing was changed.", text(response));
+                })
+                .thenAssertResults();
+        assertEquals("UNMANAGED", membershipType(client, alice));
+
+        Map<String, Object> confirmed = new HashMap<>(managed);
+        confirmed.put("confirm", true);
+        client.when()
+                .toolsCall("setOrganizationMembershipType", confirmed, response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode member = readTree(text(response));
+                    assertEquals(alice, member.get("id").asText());
+                    assertEquals("alice", member.get("username").asText());
+                    assertEquals("MANAGED", member.get("membershipType").asText());
+                })
+                .thenAssertResults();
+        client.when()
+                // unchanged MANAGED does not ask again
+                .toolsCall("setOrganizationMembershipType", managed, response -> {
+                    assertFalse(response.isError(), text(response));
+                    assertEquals("MANAGED", readTree(text(response)).get("membershipType").asText());
+                })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("setOrganizationMembershipType", args("organization", "Acme", "userId", alice,
+                        "expectedUsername", "alice", "membershipType", "UNMANAGED"), response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertEquals("UNMANAGED", readTree(text(response)).get("membershipType").asText());
+                        })
+                .thenAssertResults();
+        assertEquals("UNMANAGED", membershipType(client, alice));
+
+        client.disconnect();
+    }
+
+    @Test
+    void setOrganizationMembershipTypeRefusals() {
+        String id = createOrganization("Acme", Map.of());
+        String other = createOrganization("Other", Map.of());
+        String alice = createUser("alice");
+        String bob = createUser("bob");
+        org(id).members().addMember(alice).close();
+        org(other).members().addMember(alice).close();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("setOrganizationMembershipType", args("organization", "Other", "userId", alice,
+                        "expectedUsername", "alice", "membershipType", "MANAGED", "confirm", true), response -> {
+                            assertFalse(response.isError(), text(response));
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("setOrganizationMembershipType", args("organization", "Acme", "userId", alice,
+                        "expectedUsername", "alice", "membershipType", "MANAGED", "confirm", true), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("User is already a managed member of another"
+                                    + " organization"), text(response));
+                        })
+                .toolsCall("setOrganizationMembershipType", args("organization", "Acme", "userId", bob,
+                        "expectedUsername", "bob", "membershipType", "UNMANAGED"), response -> {
+                            assertTrue(response.isError());
+                            assertEquals("User bob (" + bob + ") is not a member of organization Acme (" + id
+                                    + ") in realm " + realm + ". Nothing was changed.", text(response));
+                        })
+                .toolsCall("setOrganizationMembershipType", args("organization", "Acme", "userId", alice,
+                        "expectedUsername", "bob", "membershipType", "UNMANAGED"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("alice"), text(response));
+                        })
+                .toolsCall("setOrganizationMembershipType", args("organization", "Acme", "userId", alice,
+                        "expectedUsername", "alice", "membershipType", "managed"), response -> {
+                            assertTrue(response.isError());
+                            assertTrue(text(response).contains("MANAGED|UNMANAGED"), text(response));
+                        })
+                .thenAssertResults();
+        assertEquals("UNMANAGED", membershipType(client, alice));
 
         client.disconnect();
     }
