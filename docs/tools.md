@@ -330,8 +330,8 @@ list tools show, users by id, clients by `clientId`.
 `deleteSession` ends one session without asking; the user can sign in again. Set `type=OFFLINE` for an offline session:
 with the wrong type nothing ends, and the error says which type to use. `logoutUser` and `logoutRealm` ask you to
 [confirm](configuration.md#confirmations), and the dialog says how many sessions will end. Both also make Keycloak
-reject the tokens issued before the logout. Keycloak's own user logout leaves offline sessions listed with tokens that
-no longer work, so `logoutUser` deletes them too.
+reject the tokens issued before the logout. Before 26.8.4, Keycloak's own user logout leaves offline sessions listed
+with tokens that no longer work, so `logoutUser` deletes them too.
 
 | Tool | Effect | Example prompt |
 |---|---|---|

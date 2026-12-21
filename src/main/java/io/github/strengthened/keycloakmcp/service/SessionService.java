@@ -96,8 +96,8 @@ public class SessionService {
     }
 
     /**
-     * Logs a user out: Keycloak's user logout ends the regular sessions and rejects older tokens but leaves the offline
-     * sessions listed, so they are deleted too.
+     * Logs a user out: Keycloak's user logout ends the regular sessions and rejects older tokens. Before 26.8.4 it
+     * leaves the offline sessions listed, so they are deleted too; from 26.8.4 the logout ends them itself.
      *
      * @param expectedUsername the username {@code userId} must have; a mismatch is refused before the question
      * @param confirm takes the question with the session counts read just before; it throws to refuse
@@ -116,22 +116,20 @@ public class SessionService {
                     + " regular and " + quantity(offline.size(), "offline session")
                     + ", and Keycloak rejects the user's tokens issued before now.");
             user.logout();
-            long ended = offline.stream().filter(id -> endOffline(realm, id)).count();
+            offline.forEach(id -> endOffline(realm, id));
             return "Logged out user " + username + " in realm " + realm + ": ended " + regular + " regular and "
-                    + quantity(ended, "offline session") + ".";
+                    + quantity(offline.size(), "offline session") + ".";
         });
     }
 
-    /** False when the session ended between the count and the delete. */
-    private boolean endOffline(String realm, String sessionId) {
+    /** A 404 means the session already ended, for example by the user logout on Keycloak 26.8.4. */
+    private void endOffline(String realm, String sessionId) {
         try {
             keycloak.realm(realm).deleteSession(sessionId, true);
-            return true;
         } catch (WebApplicationException e) {
-            if (e.getResponse().getStatus() == 404) {
-                return false;
+            if (e.getResponse().getStatus() != 404) {
+                throw e;
             }
-            throw e;
         }
     }
 
