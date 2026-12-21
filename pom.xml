@@ -27,7 +27,7 @@
         <quarkus.platform.version>3.40.2.1</quarkus.platform.version>
         <quarkus-mcp-server.version>2.1.1</quarkus-mcp-server.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
-        <surefire-plugin.version>3.6.1</surefire-plugin.version>
+        <surefire-plugin.version>3.7.0</surefire-plugin.version>
         <formatter-plugin.version>2.29.0</formatter-plugin.version>
         <!-- Tag part between the version and -distroless; the native profile sets it to -native -->
         <image.flavor></image.flavor>
