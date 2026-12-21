@@ -31,7 +31,7 @@ import io.quarkiverse.mcp.server.ToolResponse;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
 import io.quarkus.test.junit.QuarkusTest;
 
-/** The doc tools against {@link FakeGitHub}, whose 26.8.3 tree is trimmed to a few included and excluded paths. */
+/** The doc tools against {@link FakeGitHub}, whose 26.8.4 tree is trimmed to a few included and excluded paths. */
 @QuarkusTest
 class DocToolsTest {
 
@@ -77,8 +77,8 @@ class DocToolsTest {
         client.when()
                 .toolsCall("listDocs", Map.of(), response -> {
                     JsonNode result = json(response);
-                    assertEquals("26.8.3", result.get("version").asText());
-                    assertEquals("26.8.3", result.get("docsTag").asText());
+                    assertEquals("26.8.4", result.get("version").asText());
+                    assertEquals("26.8.4", result.get("docsTag").asText());
                     assertTrue(result.get("exactMatch").asBoolean(), result.toString());
                     List<String> paths = paths(result);
                     assertEquals(11, paths.size(), paths.toString());
@@ -92,7 +92,7 @@ class DocToolsTest {
                 })
                 .thenAssertResults();
 
-        assertEquals(List.of("/api/git/matching-refs/tags/26.8.", "/api/git/trees/26.8.3:docs?recursive=1"),
+        assertEquals(List.of("/api/git/matching-refs/tags/26.8.", "/api/git/trees/26.8.4:docs?recursive=1"),
                 github.requests());
         client.disconnect();
     }
@@ -141,7 +141,7 @@ class DocToolsTest {
     }
 
     static String fixture(String path) {
-        try (InputStream in = DocToolsTest.class.getResourceAsStream("/fake-github/raw/26.8.3/" + path)) {
+        try (InputStream in = DocToolsTest.class.getResourceAsStream("/fake-github/raw/26.8.4/" + path)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -159,12 +159,12 @@ class DocToolsTest {
         client.when()
                 .toolsCall("getDoc", Map.of("path", FLOWS), response -> {
                     JsonNode result = json(response);
-                    assertEquals("26.8.3", result.get("version").asText());
-                    assertEquals("26.8.3", result.get("docsTag").asText());
+                    assertEquals("26.8.4", result.get("version").asText());
+                    assertEquals("26.8.4", result.get("docsTag").asText());
                     assertTrue(result.get("exactMatch").asBoolean(), result.toString());
                     assertEquals(FLOWS, result.get("path").asText());
                     assertEquals("Authentication flows", result.get("title").asText());
-                    assertEquals("https://github.com/keycloak/keycloak/blob/26.8.3/docs/" + FLOWS,
+                    assertEquals("https://github.com/keycloak/keycloak/blob/26.8.4/docs/" + FLOWS,
                             result.get("sourceUrl").asText());
                     assertEquals(List.of("documentation/server_admin/topics/authentication/password-policies.adoc",
                             "documentation/upgrading/topics/changes/changes-26_8_0.adoc"),
@@ -231,7 +231,7 @@ class DocToolsTest {
         }
 
         refused.forEach((path, message) -> assertEquals(
-                "No doc " + path + " in Keycloak 26.8.3; use listDocs to find one", message));
+                "No doc " + path + " in Keycloak 26.8.4; use listDocs to find one", message));
         assertEquals(0, fileRequests(), github.requests().toString());
         client.disconnect();
     }
@@ -305,8 +305,8 @@ class DocToolsTest {
         client.when()
                 .toolsCall("getReleaseNotes", Map.of(), response -> {
                     JsonNode result = json(response);
-                    assertEquals("26.8.3", result.get("version").asText());
-                    assertEquals("26.8.3", result.get("docsTag").asText());
+                    assertEquals("26.8.4", result.get("version").asText());
+                    assertEquals("26.8.4", result.get("docsTag").asText());
                     assertEquals(List.of(NOTES + "26_8_0.adoc"), notePaths(result));
                 })
                 .thenAssertResults();
@@ -337,15 +337,15 @@ class DocToolsTest {
         client.when()
                 .toolsCall("listDocs", Map.of("version", "26.8.2/../../pom.xml"), response -> {
                     assertTrue(response.isError());
-                    assertTrue(text(response).contains("must be a Keycloak version such as 26.8.3"), text(response));
+                    assertTrue(text(response).contains("must be a Keycloak version such as 26.8.4"), text(response));
                 })
                 .toolsCall("listDocs", Map.of("version", "nightly"), response -> {
                     assertTrue(response.isError());
-                    assertTrue(text(response).contains("must be a Keycloak version such as 26.8.3"), text(response));
+                    assertTrue(text(response).contains("must be a Keycloak version such as 26.8.4"), text(response));
                 })
                 .toolsCall("getReleaseNotes", Map.of("version", "26.8.2?x"), response -> {
                     assertTrue(response.isError());
-                    assertTrue(text(response).contains("must be a Keycloak version such as 26.8.3"), text(response));
+                    assertTrue(text(response).contains("must be a Keycloak version such as 26.8.4"), text(response));
                 })
                 .thenAssertResults();
 

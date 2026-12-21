@@ -33,7 +33,7 @@ import io.quarkiverse.mcp.server.ToolCallException;
 @Singleton
 public class ClientScopeService {
 
-    /** The scopes Keycloak 26.8.3 creates in every new realm, measured by ClientScopeToolsTest. */
+    /** The scopes Keycloak 26.8.4 creates in every new realm, measured by ClientScopeToolsTest. */
     public static final Set<String> BUILT_IN = Set.of(
             "AuthnContextClassRef", "acr", "address", "basic", "email", "kc-admin-api", "microprofile-jwt",
             "offline_access", "organization", "phone", "profile", "role_list", "roles", "saml_organization",

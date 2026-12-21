@@ -74,7 +74,7 @@ public class AuthenticationFlowService {
     }
 
     /**
-     * Keycloak 26.8.3 answers the delete of a flow in use with a 500 ({@code ModelException}), so the users are
+     * Keycloak 26.8.4 answers the delete of a flow in use with a 500 ({@code ModelException}), so the users are
      * checked here and named.
      */
     public void delete(String realm, String alias) {
@@ -106,7 +106,7 @@ public class AuthenticationFlowService {
                 throw new ToolCallException("A FORM sub-flow needs formProviderId, a type of kind form such as"
                         + " registration-page-form. Nothing was changed.");
             }
-            // Keycloak 26.8.3 stores any provider id on a form sub-flow
+            // Keycloak 26.8.4 stores any provider id on a form sub-flow
             if (types(realm, null).stream()
                     .noneMatch(t -> t.id().equals(formProviderId) && t.kind().equals("form"))) {
                 throw new ToolCallException(formProviderId + " is not a form type; listAuthenticatorTypes shows the"
@@ -125,7 +125,7 @@ public class AuthenticationFlowService {
         return get(realm, flowAlias);
     }
 
-    /** Keycloak 26.8.3 stores a requirement the step does not allow, so it is checked here. */
+    /** Keycloak 26.8.4 stores a requirement the step does not allow, so it is checked here. */
     public AuthenticationFlowDetail updateExecution(String realm, String flowAlias, String executionId,
             Requirement requirement) {
         List<AuthenticationExecutionInfoRepresentation> executions = editableExecutions(realm, flowAlias);
@@ -142,7 +142,7 @@ public class AuthenticationFlowService {
         return get(realm, flowAlias);
     }
 
-    /** Keycloak 26.8.3 ignores a move past the first or last sibling, so the edges are refused here. */
+    /** Keycloak 26.8.4 ignores a move past the first or last sibling, so the edges are refused here. */
     public AuthenticationFlowDetail moveExecution(String realm, String flowAlias, String executionId,
             MoveDirection direction) {
         List<AuthenticationExecutionInfoRepresentation> executions = editableExecutions(realm, flowAlias);
@@ -178,7 +178,7 @@ public class AuthenticationFlowService {
     }
 
     /**
-     * Creates the execution's config, or merges {@code config} into the one it has. Keycloak 26.8.3 stores a config
+     * Creates the execution's config, or merges {@code config} into the one it has. Keycloak 26.8.4 stores a config
      * on a step that takes none, undeclared keys, and a second config that replaces the first, so each is checked here.
      */
     public AuthenticationFlowDetail setConfig(String realm, String flowAlias, String executionId, String alias,

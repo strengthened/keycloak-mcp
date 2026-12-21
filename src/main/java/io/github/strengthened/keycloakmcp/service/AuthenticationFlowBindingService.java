@@ -30,7 +30,7 @@ public class AuthenticationFlowBindingService {
     ClientService clients;
 
     /**
-     * Binds a top-level flow to a realm slot and returns the alias it replaces. Keycloak 26.8.3 answers an unknown alias
+     * Binds a top-level flow to a realm slot and returns the alias it replaces. Keycloak 26.8.4 answers an unknown alias
      * with a 500, so the flow and its type are checked first.
      *
      * @param confirm runs after the checks and before the write; it throws to refuse

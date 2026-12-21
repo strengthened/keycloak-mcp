@@ -102,10 +102,10 @@ class DocsDisabledTest {
                 .toolsCall("getServerVersion", Map.of(), response -> {
                     String text = response.content().stream().map(c -> c.asText().text())
                             .collect(Collectors.joining());
-                    assertEquals("{\"version\":\"26.8.3\",\"docsTag\":null,\"exactMatch\":null}", text);
+                    assertEquals("{\"version\":\"26.8.4\",\"docsTag\":null,\"exactMatch\":null}", text);
                 })
                 .resourcesRead("keycloak://server/version", response -> assertEquals(
-                        "{\"version\":\"26.8.3\",\"docsTag\":null,\"exactMatch\":null}",
+                        "{\"version\":\"26.8.4\",\"docsTag\":null,\"exactMatch\":null}",
                         response.contents().getFirst().asText().text()))
                 .thenAssertResults();
 

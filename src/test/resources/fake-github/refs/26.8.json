@@ -38,5 +38,15 @@
       "type": "commit",
       "url": "https://api.github.com/repos/keycloak/keycloak/git/commits/000000000000000000000000805d132983803b0c"
     }
+  },
+  {
+    "ref": "refs/tags/26.8.4",
+    "node_id": "REF_fixture_26.8.4",
+    "url": "https://api.github.com/repos/keycloak/keycloak/git/refs/tags/26.8.4",
+    "object": {
+      "sha": "000000000000000000000000ba44a4d90cf31488",
+      "type": "commit",
+      "url": "https://api.github.com/repos/keycloak/keycloak/git/commits/000000000000000000000000ba44a4d90cf31488"
+    }
   }
 ]

@@ -40,7 +40,7 @@ docker compose -f docker/compose.yaml up -d
 ./mvnw package -DskipTests
 ```
 
-The compose Keycloak (`quay.io/keycloak/keycloak:26.8.3`) listens on <http://localhost:8080> with admin
+The compose Keycloak (`quay.io/keycloak/keycloak:26.8.4`) listens on <http://localhost:8080> with admin
 `admin/admin` and imports the realm `acme` as sample target data: users `jdoe`, `asmith` and `bwhite`; groups
 `/finance`, `/finance/payables` and `/engineering`; realm roles `viewer` and `editor`; clients `acme-web` and
 `reports-service`. The sections below connect an MCP client to it, with Claude Code as the example. For a real
