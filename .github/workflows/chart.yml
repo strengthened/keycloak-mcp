@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
-          version: v4.3.2
+          version: v4.3.3
           checksum-policy: required
       # helm lint and template, helm-unittest and kubeconform, with the images pinned in the script
       - run: charts/check.sh
@@ -44,7 +44,7 @@ jobs:
           persist-credentials: false
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
-          version: v4.3.2
+          version: v4.3.3
           checksum-policy: required
       - name: Log in to GHCR
         env:
