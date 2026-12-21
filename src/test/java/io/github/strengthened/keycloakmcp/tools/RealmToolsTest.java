@@ -281,7 +281,7 @@ class RealmToolsTest {
         client.when()
                 .toolsCall("getServerVersion", Map.of(), response -> {
                     assertFalse(response.isError(), text(response));
-                    assertEquals("{\"version\":\"26.8.3\",\"docsTag\":\"26.8.3\",\"exactMatch\":true}", text(response));
+                    assertEquals("{\"version\":\"26.8.4\",\"docsTag\":\"26.8.4\",\"exactMatch\":true}", text(response));
                 })
                 .thenAssertResults();
 
@@ -297,7 +297,7 @@ class RealmToolsTest {
             client.when()
                     .toolsCall("getServerVersion", Map.of(), response -> {
                         assertFalse(response.isError(), text(response));
-                        assertEquals("{\"version\":\"26.8.3\",\"docsTag\":null,\"exactMatch\":null}", text(response));
+                        assertEquals("{\"version\":\"26.8.4\",\"docsTag\":null,\"exactMatch\":null}", text(response));
                     })
                     .thenAssertResults();
         } finally {

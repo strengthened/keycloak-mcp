@@ -35,7 +35,7 @@ import io.quarkus.test.junit.QuarkusTest;
 @QuarkusTest
 class RequiredActionToolsTest {
 
-    /** The required actions of a fresh 26.8.3 realm, in priority order. */
+    /** The required actions of a fresh 26.8.4 realm, in priority order. */
     static final List<String> FRESH_ORDER = List.of("TERMS_AND_CONDITIONS", "UPDATE_PROFILE", "VERIFY_EMAIL",
             "CONFIGURE_TOTP", "UPDATE_PASSWORD", "delete_account", "UPDATE_EMAIL", "webauthn-register",
             "webauthn-register-passwordless", "VERIFY_PROFILE", "delete_credential", "idp_link",

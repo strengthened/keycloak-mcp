@@ -111,7 +111,7 @@ class KeycloakPromptsTest {
                     .withArguments(Map.of("targetVersion", target))
                     .withErrorAssert(error -> {
                         assertEquals(JsonRpcErrorCodes.INVALID_PARAMS, error.code(), target + ": " + error);
-                        assertTrue(error.message().contains("must be a Keycloak version such as 26.8.3"),
+                        assertTrue(error.message().contains("must be a Keycloak version such as 26.8.4"),
                                 target + ": " + error);
                     })
                     .send()

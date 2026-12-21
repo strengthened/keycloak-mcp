@@ -1,0 +1,15 @@
+[[_authentication-flows]]
+
+=== Authentication flows
+
+Fixture text: a flow is a list of steps that a login runs in order.
+
+include::password-policies.adoc[]
+include::conditions.adoc[leveloffset=+1]
+include::{project_templates}/attributes.adoc[]
+include::../../../upgrading/topics/changes/changes-26_8_0.adoc[]
+include::password-policies.adoc[]
+
+==== Built-in flows
+
+Fixture text: the browser flow handles browser logins.

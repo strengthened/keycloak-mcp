@@ -1,0 +1,13 @@
+<#import "/templates/guide.adoc" as tmpl>
+<#import "/templates/links.adoc" as links>
+
+<@tmpl.guide
+title="Configuring the hostname (v2)"
+summary="Fixture summary of the hostname guide."
+includedOptions="hostname hostname-*">
+
+== Why the hostname matters
+
+Fixture text: the hostname sets the URLs that clients see.
+
+</@tmpl.guide>

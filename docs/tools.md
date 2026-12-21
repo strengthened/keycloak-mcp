@@ -512,7 +512,7 @@ them, and these tools name them by a path inside the organization, such as `/eng
 organization can join its groups; leaving a group keeps the organization membership, and leaving the organization
 leaves its groups. `updateOrganizationGroup` renames a group or sets attribute keys and keeps its description.
 `moveOrganizationGroup` refuses a move under the group itself or one of its subgroups. Deleting a group deletes its
-subgroups; its members stay users. Keycloak 26.8.3 accepts role mappings on organization groups but grants them to
+subgroups; its members stay users. Keycloak 26.8.4 accepts role mappings on organization groups but grants them to
 no member, so no tool sets them.
 
 ## Keycloak documentation

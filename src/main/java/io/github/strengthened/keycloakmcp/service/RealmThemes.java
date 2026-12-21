@@ -12,7 +12,7 @@ import org.keycloak.representations.info.ThemeInfoRepresentation;
 import io.quarkiverse.mcp.server.ToolCallException;
 
 /**
- * Checks a realm's themes and locales after a change, since Keycloak 26.8.3 stores any theme name and any locale: a
+ * Checks a realm's themes and locales after a change, since Keycloak 26.8.4 stores any theme name and any locale: a
  * missing login theme breaks the login page.
  */
 public final class RealmThemes {
