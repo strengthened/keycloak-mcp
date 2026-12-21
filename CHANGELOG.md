@@ -25,12 +25,14 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ### Changed
 
-- The tests and the compose setup run against Keycloak 26.8.3 (was 26.8.2). Since 26.8.3, Keycloak requires
+- The tests and the compose setup run against Keycloak 26.8.4 (was 26.8.2). Since 26.8.3, Keycloak requires
   `manage-realm` to add or remove a realm default client scope, so `setRealmDefaultClientScope` fails without it on
   that version; `manage-clients` was enough before.
 
 ### Fixed
 
+- On Keycloak 26.8.4, `logoutUser` reported 0 offline sessions ended. Since 26.8.4, Keycloak's user logout ends the
+  offline sessions itself, so the delete that follows found none; the reply now counts them.
 - A cancelled confirmation no longer says "the user dismissed the dialog". A client also cancels a question it could
   not show, so the refusal now says the request was cancelled and the question may not have been shown.
 
