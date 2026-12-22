@@ -17,10 +17,12 @@ import org.keycloak.admin.client.resource.UserResource;
 import org.keycloak.representations.idm.ClientMappingsRepresentation;
 import org.keycloak.representations.idm.CredentialRepresentation;
 import org.keycloak.representations.idm.MappingsRepresentation;
+import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.GroupSummary;
+import io.github.strengthened.keycloakmcp.model.RequiredActionSummary;
 import io.github.strengthened.keycloakmcp.model.UserCount;
 import io.github.strengthened.keycloakmcp.model.UserDetail;
 import io.github.strengthened.keycloakmcp.model.UserFilter;
@@ -35,6 +37,9 @@ public class UserService {
     @Inject
     @Caller
     Keycloak keycloak;
+
+    @Inject
+    RequiredActionService requiredActions;
 
     public List<UserSummary> search(String realm, UserFilter filter, int first, int max) {
         String search = searchParam(filter);
@@ -145,6 +150,7 @@ public class UserService {
     }
 
     public UserDetail create(String realm, String username, UserInput input) {
+        requireEnabledActions(realm, input.requiredActions(), List.of());
         UserRepresentation user = new UserRepresentation();
         user.setUsername(username);
         user.setEnabled(true);
@@ -157,6 +163,10 @@ public class UserService {
         KeycloakErrors.run(() -> {
             UserResource resource = user(realm, userId);
             UserRepresentation user = resource.toRepresentation();
+            requireEnabledActions(realm, input.requiredActions(), user.getRequiredActions());
+            if (input.username() != null && !input.username().equalsIgnoreCase(user.getUsername())) {
+                requireRenameAllowed(realm);
+            }
             apply(user, input);
             resource.update(user);
         });
@@ -171,7 +181,55 @@ public class UserService {
         KeycloakErrors.run(() -> user(realm, userId).resetPassword(credential));
     }
 
+    /**
+     * Keycloak drops an action it does not know without a word, so every new one must be enabled in the realm;
+     * {@code current} are the user's actions, which may stay.
+     */
+    private void requireEnabledActions(String realm, List<String> actions, List<String> current) {
+        if (actions == null || actions.isEmpty()) {
+            return;
+        }
+        List<String> enabled = requiredActions.list(realm).stream()
+                .filter(RequiredActionSummary::enabled)
+                .map(RequiredActionSummary::alias)
+                .toList();
+        List<String> refused = actions.stream()
+                .filter(action -> !enabled.contains(action) && (current == null || !current.contains(action)))
+                .toList();
+        if (!refused.isEmpty()) {
+            throw new ToolCallException("Not an enabled required action of realm " + realm + ": "
+                    + String.join(", ", refused) + ". Enabled: " + String.join(", ", enabled)
+                    + ". Nothing was changed.");
+        }
+    }
+
+    /**
+     * With the email address as username Keycloak answers 204 and ignores the new name; without
+     * {@code editUsernameAllowed} it answers a message key. A caller who may not read these settings gets
+     * Keycloak's own answer.
+     */
+    private void requireRenameAllowed(String realm) {
+        RealmRepresentation settings = keycloak.realm(realm).toRepresentation();
+        if (Boolean.TRUE.equals(settings.isRegistrationEmailAsUsername())) {
+            throw new ToolCallException("Realm " + realm + " uses the email address as the username, so change the"
+                    + " email instead. Nothing was changed.");
+        }
+        if (Boolean.FALSE.equals(settings.isEditUsernameAllowed())) {
+            throw new ToolCallException("Realm " + realm + " does not allow changing usernames. Turn it on with"
+                    + " updateRealmLogin (editUsernameAllowed=true). Nothing was changed.");
+        }
+    }
+
     static void apply(UserRepresentation user, UserInput input) {
+        if (input.username() != null) {
+            user.setUsername(input.username());
+        }
+        if (input.emailVerified() != null) {
+            user.setEmailVerified(input.emailVerified());
+        }
+        if (input.requiredActions() != null) {
+            user.setRequiredActions(input.requiredActions());
+        }
         if (input.email() != null) {
             user.setEmail(input.email());
         }

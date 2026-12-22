@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
@@ -114,12 +115,16 @@ public class UserTools {
             @ToolArg(description = "First name") Optional<String> firstName,
             @ToolArg(description = "Last name") Optional<String> lastName,
             @ToolArg(description = "Whether the user can log in; default true") Optional<Boolean> enabled,
-            @ToolArg(description = "Custom attributes, each a list of values, e.g. {\"department\": [\"finance\"]}") Optional<Map<String, List<String>>> attributes) {
-        return users.create(realm, username, input(email, firstName, lastName, enabled, attributes));
+            @ToolArg(description = "Custom attributes, each a list of values, e.g. {\"department\": [\"finance\"]}") Optional<Map<String, List<String>>> attributes,
+            @ToolArg(description = "Whether the email address counts as verified; default false") Optional<Boolean> emailVerified,
+            @ToolArg(description = "Required actions for the next login, e.g. [\"UPDATE_PASSWORD\"]; each enabled in the realm (listRequiredActions)") Optional<List<String>> requiredActions) {
+        return users.create(realm, username,
+                input(Optional.empty(), email, firstName, lastName, enabled, emailVerified, requiredActions,
+                        attributes));
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Update user", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update a user. Only the supplied fields change; supplied attributes replace those keys and keep the others. Refused for the master realm.")
+    @Tool(title = "Update user", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update a user. Only the supplied fields change; supplied attributes replace those keys and keep the others, and an empty list removes the attribute. Refused for the master realm.")
     UserDetail updateUser(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "User id (UUID)") @NotBlank String userId,
@@ -128,9 +133,13 @@ public class UserTools {
             @ToolArg(description = "First name") Optional<String> firstName,
             @ToolArg(description = "Last name") Optional<String> lastName,
             @ToolArg(description = "Whether the user can log in") Optional<Boolean> enabled,
-            @ToolArg(description = "Attributes to set, each a list of values, e.g. {\"department\": [\"finance\"]}") Optional<Map<String, List<String>>> attributes) {
+            @ToolArg(description = "Attributes to set, each a list of values, e.g. {\"department\": [\"finance\"]}") Optional<Map<String, List<String>>> attributes,
+            @ToolArg(description = "New username; the realm must allow editing usernames") Optional<@Pattern(regexp = ".*\\S.*", message = "must not be blank") String> username,
+            @ToolArg(description = "Whether the email address counts as verified") Optional<Boolean> emailVerified,
+            @ToolArg(description = "Required actions for the next login; replaces the user's list, [] clears it (listRequiredActions)") Optional<List<String>> requiredActions) {
         users.expect(realm, userId, expectedUsername);
-        return users.update(realm, userId, input(email, firstName, lastName, enabled, attributes));
+        return users.update(realm, userId,
+                input(username, email, firstName, lastName, enabled, emailVerified, requiredActions, attributes));
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
@@ -146,9 +155,11 @@ public class UserTools {
         return "Password set for user " + userId + " in realm " + realm + (temporary ? "; change required at next login" : "");
     }
 
-    private static UserInput input(Optional<String> email, Optional<String> firstName, Optional<String> lastName,
-            Optional<Boolean> enabled, Optional<Map<String, List<String>>> attributes) {
-        return new UserInput(email.orElse(null), firstName.orElse(null), lastName.orElse(null), enabled.orElse(null),
+    private static UserInput input(Optional<String> username, Optional<String> email, Optional<String> firstName,
+            Optional<String> lastName, Optional<Boolean> enabled, Optional<Boolean> emailVerified,
+            Optional<List<String>> requiredActions, Optional<Map<String, List<String>>> attributes) {
+        return new UserInput(username.orElse(null), email.orElse(null), firstName.orElse(null), lastName.orElse(null),
+                enabled.orElse(null), emailVerified.orElse(null), requiredActions.orElse(null),
                 attributes.orElse(null));
     }
 
