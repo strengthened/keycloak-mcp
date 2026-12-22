@@ -208,6 +208,9 @@ class ToolAnnotationsTest {
             // UserTools
             entry("searchUsers", READ),
             entry("countUsers", READ),
+            entry("listUserFederatedIdentities", READ),
+            entry("linkUserFederatedIdentity", CREATE),
+            entry("unlinkUserFederatedIdentity", CHANGE),
             entry("getUser", READ),
             entry("getUserGroups", READ),
             entry("getUserRoles", READ),

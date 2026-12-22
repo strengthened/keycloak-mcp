@@ -23,6 +23,7 @@ import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.representations.idm.ClientScopeRepresentation;
+import org.keycloak.representations.idm.FederatedIdentityRepresentation;
 import org.keycloak.representations.idm.GroupRepresentation;
 import org.keycloak.representations.idm.IdentityProviderMapperRepresentation;
 import org.keycloak.representations.idm.IdentityProviderRepresentation;
@@ -422,6 +423,37 @@ class ConfirmElicitationToolsTest {
                 "cannot log in with a password");
 
         assertEquals(1, kc.users().get(userId).credentials().size());
+    }
+
+    @Test
+    void linkAndUnlinkFederatedIdentityDialogsNameTheAccount() {
+        String realm = createRealm();
+        RealmResource kc = keycloak.realm(realm);
+        IdentityProviderRepresentation provider = new IdentityProviderRepresentation();
+        provider.setAlias("corp");
+        provider.setProviderId("oidc");
+        provider.setConfig(Map.of("clientId", "x", "clientSecret", "y", "authorizationUrl",
+                "https://corp.example.org/a", "tokenUrl", "https://corp.example.org/t"));
+        kc.identityProviders().create(provider).close();
+        kc.users().create(UserHelpdeskToolsTest.user("alice", "alice@example.org", "alice")).close();
+        kc.users().create(UserHelpdeskToolsTest.user("bob", "bob@example.org", null)).close();
+        String alice = kc.users().search("alice", true).getFirst().getId();
+        String bob = kc.users().search("bob", true).getFirst().getId();
+
+        declines("linkUserFederatedIdentity",
+                Map.of("realm", realm, "userId", alice, "expectedUsername", "alice", "provider", "corp",
+                        "externalUserId", "ext-1", "externalUsername", "alice.c"),
+                "alice", alice, "corp", "ext-1", "alice.c", realm, "sign in as");
+        assertEquals(0, kc.users().get(alice).getFederatedIdentity().size());
+
+        FederatedIdentityRepresentation link = new FederatedIdentityRepresentation();
+        link.setUserId("ext-2");
+        link.setUserName("bob.c");
+        kc.users().get(bob).addFederatedIdentity("corp", link).close();
+        declines("unlinkUserFederatedIdentity",
+                Map.of("realm", realm, "userId", bob, "expectedUsername", "bob", "provider", "corp"), "bob", bob,
+                "corp", "ext-2", realm, "may be unable to sign in");
+        assertEquals(1, kc.users().get(bob).getFederatedIdentity().size());
     }
 
     @Test
