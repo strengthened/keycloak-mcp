@@ -28,7 +28,8 @@ class KeyMaterialTest {
         for (String jwks : new String[] { "{\"keys\":[{\"kty\":\"RSA\"}],\"keys\":[{\"kty\":\"RSA\"}]}",
                 "{\"keys\":[{\"kty\":\"RSA\",\"kid\":{\"d\":\"AQAB\"}}]}",
                 "{\"keys\":[{\"kty\":\"RSA\",\"x5c\":[\"MIIEvQIBADAN\"]}]}",
-                "{\"keys\":[{\"kty\":\"RSA\",\"p\":\"AQAB\"}]}", "{\"keys\":[]}", "{\"keys\":[{\"kty\":\"RSA\"}]} {\"d\":\"AQAB\"}" }) {
+                "{\"keys\":[{\"kty\":\"RSA\",\"p\":\"AQAB\"}]}", "{\"keys\":[]}",
+                "{\"keys\":[{\"kty\":\"RSA\"}]} {\"d\":\"AQAB\"}" }) {
             assertThrows(ToolCallException.class, () -> sent(jwks), jwks);
         }
     }
