@@ -6,6 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.interfaces.RSAPublicKey;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -235,5 +239,80 @@ class IdentityProviderConfigToolsTest {
         fails("reloadIdentityProviderKeys", provider("nope"), "Identity provider nope not found in realm acme");
         fails("reloadIdentityProviderKeys", Map.of("realm", "master", "alias", "any"),
                 "reloadIdentityProviderKeys is refused for the master realm");
+    }
+
+    static String pem(String type, byte[] der) {
+        return "-----BEGIN " + type + "-----\n" + Base64.getMimeEncoder().encodeToString(der) + "\n-----END " + type
+                + "-----\n";
+    }
+
+    static KeyPair keyPair() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        return generator.generateKeyPair();
+    }
+
+    /** The realm's RSA signing certificate, as base64 without PEM headers. */
+    String realmCertificate() {
+        return acme().keys().getKeyMetadata().getKeys().stream()
+                .filter(key -> "RS256".equals(key.getAlgorithm()) && key.getCertificate() != null)
+                .findFirst().orElseThrow().getCertificate();
+    }
+
+    static Map<String, Object> certificateArgs(String format, String content) {
+        return Map.of("realm", "acme", "format", format, "content", content);
+    }
+
+    @Test
+    void parsingACertificateGivesItAndItsPublicKey() {
+        String certificate = realmCertificate();
+        String pem = pem("CERTIFICATE", Base64.getDecoder().decode(certificate));
+
+        answers("parseIdentityProviderCertificate", certificateArgs("CERTIFICATE_PEM", pem), json -> {
+            assertEquals(certificate, readTree(json).get("certificate").asText());
+            assertFalse(readTree(json).get("publicKey").asText().isBlank(), json);
+        });
+    }
+
+    @Test
+    void parsingAPublicKeyAndAJwksGivesThePublicKey() throws Exception {
+        RSAPublicKey key = (RSAPublicKey) keyPair().getPublic();
+        String base64 = Base64.getEncoder().encodeToString(key.getEncoded());
+        Base64.Encoder url = Base64.getUrlEncoder().withoutPadding();
+        String jwks = "{\"keys\":[{\"kty\":\"RSA\",\"use\":\"sig\",\"alg\":\"RS256\",\"kid\":\"partner-1\",\"n\":\""
+                + url.encodeToString(key.getModulus().toByteArray()) + "\",\"e\":\""
+                + url.encodeToString(key.getPublicExponent().toByteArray()) + "\"}]}";
+
+        answers("parseIdentityProviderCertificate",
+                certificateArgs("PUBLIC_KEY_PEM", pem("PUBLIC KEY", key.getEncoded())), json -> assertEquals(base64,
+                        readTree(json).get("publicKey").asText().replaceAll("-----[A-Z ]+-----|\\s", ""), json));
+        answers("parseIdentityProviderCertificate", certificateArgs("JWKS", jwks), json -> {
+            assertEquals("partner-1", readTree(json).get("kid").asText(), json);
+            assertEquals(base64, readTree(json).get("publicKey").asText(), json);
+        });
+    }
+
+    @Test
+    void parsingRefusesAPrivateKeyInAnyForm() throws Exception {
+        byte[] der = keyPair().getPrivate().getEncoded();
+        String message = "The content holds a private key, which is never sent to Keycloak. Give the certificate or"
+                + " the public key only.";
+
+        fails("parseIdentityProviderCertificate", certificateArgs("CERTIFICATE_PEM", pem("PRIVATE KEY", der)), message);
+        fails("parseIdentityProviderCertificate",
+                certificateArgs("PUBLIC_KEY_PEM", Base64.getEncoder().encodeToString(der)), message);
+        fails("parseIdentityProviderCertificate",
+                certificateArgs("JWKS", "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"AQAB\",\"e\":\"AQAB\",\"d\":\"AQAB\"}]}"),
+                message);
+        fails("parseIdentityProviderCertificate",
+                certificateArgs("CERTIFICATE_PEM", "{\"kty\":\"oct\",\"k\":\"c2VjcmV0\"}"), message);
+    }
+
+    @Test
+    void parsingNamesTheFormatKeycloakCouldNotRead() {
+        fails("parseIdentityProviderCertificate", certificateArgs("CERTIFICATE_PEM", "not a certificate"),
+                "Keycloak could not read the content as CERTIFICATE_PEM.");
+        fails("parseIdentityProviderCertificate", certificateArgs("JWKS", "not json"),
+                "Keycloak could not read the content as JWKS.");
     }
 }
