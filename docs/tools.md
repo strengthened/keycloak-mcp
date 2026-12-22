@@ -12,7 +12,8 @@ Every tool has a title and MCP behavior hints, which a client can use to decide 
 column shows them: read-only tools change nothing, additive tools only add (a new user, a group membership), and
 destructive tools change or remove what exists. Calling a tool again with the same arguments changes nothing more,
 except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `addClientScopeMapper`, `addClientMapper`,
-`addIdentityProviderMapper`, `addOrganizationMember`, `linkUserFederatedIdentity`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`,
+`addIdentityProviderMapper`, `addOrganizationMember`, `linkUserFederatedIdentity`,
+`moveFlowExecution`, `moveRequiredAction`, `resetPassword`,
 `regenerateClientSecret`, `sendActionsEmail`, `testSmtpSettings`, `inviteOrganizationMember`,
 `resendOrganizationInvitation`, `logoutUser` and `logoutRealm`. Only the
 [documentation tools](#keycloak-documentation) reach outside Keycloak, and `sendActionsEmail`, `testSmtpSettings`,
