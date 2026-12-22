@@ -218,6 +218,7 @@ class ToolAnnotationsTest {
             entry("getUser", READ),
             entry("getUserGroups", READ),
             entry("getUserRoles", READ),
+            entry("getUserEffectiveRoles", READ),
             entry("createUser", CREATE),
             entry("updateUser", CHANGE),
             entry("resetPassword", STEP),
