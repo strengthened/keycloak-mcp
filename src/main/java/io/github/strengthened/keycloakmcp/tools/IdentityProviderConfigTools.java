@@ -39,4 +39,19 @@ public class IdentityProviderConfigTools {
                                 + " identity provider config for realm " + realm
                                 + "? Keycloak requests it from its own network."));
     }
+
+    @Tool(title = "Export identity provider", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Return the SAML service provider descriptor (XML) of a saml identity provider, to hand to the other party. Other types have none. Its URLs follow the URL this server uses to reach Keycloak, unless Keycloak has a fixed hostname: check them before sending it.")
+    String exportIdentityProvider(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Identity provider alias") @NotBlank String alias) {
+        return configs.export(realm, alias);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Reload identity provider keys", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = true), description = "Have Keycloak fetch an identity provider's signing keys again, for example after the other party rotated them. It needs an enabled provider with useJwksUrl and jwksUrl, or for saml useMetadataDescriptorUrl and metadataDescriptorUrl. Says whether keys were reloaded. Refused for the master realm.")
+    String reloadIdentityProviderKeys(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Identity provider alias") @NotBlank String alias) {
+        return configs.reloadKeys(realm, alias);
+    }
 }
