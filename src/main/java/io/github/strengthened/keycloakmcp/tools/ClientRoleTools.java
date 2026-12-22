@@ -1,5 +1,7 @@
 package io.github.strengthened.keycloakmcp.tools;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import jakarta.inject.Inject;
@@ -12,6 +14,7 @@ import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.RoleSummary;
+import io.github.strengthened.keycloakmcp.model.UpdatedRole;
 import io.github.strengthened.keycloakmcp.service.AdminGrants;
 import io.github.strengthened.keycloakmcp.service.RoleService;
 import io.github.strengthened.keycloakmcp.service.UserService;
@@ -51,17 +54,18 @@ public class ClientRoleTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Update client role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Rename a client role or change its description; what is not supplied stays. Holders keep the role under its new name, but apps that check the old name stop matching."
+    @Tool(title = "Update client role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Rename a client role, change its description or set attributes; what is not supplied stays. Holders keep the role under its new name, but apps that check the old name stop matching."
             + BUILT_IN)
-    RoleSummary updateClientRole(
+    UpdatedRole updateClientRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = CLIENT_ID) @NotBlank String clientId,
             @ToolArg(description = "Role name") @NotBlank String name,
             @ToolArg(description = "New name, unique in the client") Optional<String> newName,
-            @ToolArg(description = "What the role grants") Optional<String> description) {
+            @ToolArg(description = "What the role grants") Optional<String> description,
+            @ToolArg(description = RoleService.ATTRIBUTES_ARG) Optional<Map<String, List<String>>> attributes) {
         RoleService.checkWritableClient(clientId);
         return roles.update(realm, name, clientId, newName.filter(n -> !n.isBlank()).orElse(null),
-                description.orElse(null));
+                description.orElse(null), attributes.orElse(null));
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
