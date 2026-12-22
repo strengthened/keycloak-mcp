@@ -17,9 +17,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 /**
- * A realm's organizations as raw JSON. The admin client 26.0.12 lacks fields Keycloak 26.8 sends (a domain's
- * {@code autoRedirect} and {@code identityProviderAlias}, a provider's {@code organizationLinks}), so a typed
- * read-modify-write would drop them.
+ * A realm's organizations as raw JSON, so a read-modify-write keeps fields Keycloak sends that the admin client's types
+ * do not know yet.
  */
 @Path("/admin/realms/{realm}/organizations")
 public interface OrganizationsProxy {

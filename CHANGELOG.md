@@ -28,6 +28,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 - The tests and the compose setup run against Keycloak 26.8.4 (was 26.8.2). Since 26.8.3, Keycloak requires
   `manage-realm` to add or remove a realm default client scope, so `setRealmDefaultClientScope` fails without it on
   that version; `manage-clients` was enough before.
+- The server calls Keycloak through the admin client 26.0.13 (was 26.0.12), whose types match the Keycloak 26.8
+  representations.
 
 ### Fixed
 
