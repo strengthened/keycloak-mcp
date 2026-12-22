@@ -138,13 +138,17 @@ class SessionToolsTest {
     }
 
     static JsonNode tokenRequest(Map<String, String> form) {
+        return tokenRequest("acme", form);
+    }
+
+    static JsonNode tokenRequest(String realm, Map<String, String> form) {
         String body = form.entrySet().stream()
                 .map(e -> e.getKey() + "=" + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
                 .collect(Collectors.joining("&"));
         String keycloakUrl = ConfigProvider.getConfig().getValue("keycloak.url", String.class);
         try {
             HttpResponse<String> response = HTTP.send(HttpRequest
-                    .newBuilder(URI.create(keycloakUrl + "/realms/acme/protocol/openid-connect/token"))
+                    .newBuilder(URI.create(keycloakUrl + "/realms/" + realm + "/protocol/openid-connect/token"))
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build(), HttpResponse.BodyHandlers.ofString());
