@@ -5,10 +5,13 @@ import java.util.Map;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
+import io.github.strengthened.keycloakmcp.model.CertificateFormat;
+import io.github.strengthened.keycloakmcp.model.IdentityProviderCertificate;
 import io.github.strengthened.keycloakmcp.service.IdentityProviderConfigService;
 import io.quarkiverse.mcp.server.Elicitation;
 import io.quarkiverse.mcp.server.Tool;
@@ -53,5 +56,13 @@ public class IdentityProviderConfigTools {
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Identity provider alias") @NotBlank String alias) {
         return configs.reloadKeys(realm, alias);
+    }
+
+    @Tool(title = "Parse identity provider certificate", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Have Keycloak read a certificate, public key or JWKS and return publicKey, certificate and kid. Stores nothing: write the values with updateIdentityProvider. For saml the config key is signingCertificate; for OIDC types set publicKeySignatureVerifier, publicKeySignatureVerifierKeyId and useJwksUrl=false. Content holding a private key is refused.")
+    IdentityProviderCertificate parseIdentityProviderCertificate(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "What content is") @NotNull CertificateFormat format,
+            @ToolArg(description = "The PEM or JWKS text; never a private key") @NotBlank String content) {
+        return configs.parseCertificate(realm, format, content);
     }
 }

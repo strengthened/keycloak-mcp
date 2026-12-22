@@ -128,6 +128,7 @@ class ToolAnnotationsTest {
             entry("importIdentityProviderConfig", FETCH),
             entry("exportIdentityProvider", READ),
             entry("reloadIdentityProviderKeys", FETCH),
+            entry("parseIdentityProviderCertificate", READ),
             // IdentityProviderMapperTools
             entry("listIdentityProviderMapperTypes", READ),
             entry("addIdentityProviderMapper", CREATE),

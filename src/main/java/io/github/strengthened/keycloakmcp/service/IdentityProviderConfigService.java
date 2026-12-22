@@ -2,6 +2,7 @@ package io.github.strengthened.keycloakmcp.service;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -13,8 +14,11 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
 import org.keycloak.admin.client.Keycloak;
+import org.keycloak.representations.idm.CertificateRepresentation;
 import org.keycloak.representations.idm.IdentityProviderRepresentation;
 
+import io.github.strengthened.keycloakmcp.model.CertificateFormat;
+import io.github.strengthened.keycloakmcp.model.IdentityProviderCertificate;
 import io.quarkiverse.mcp.server.ToolCallException;
 
 /** Sets up identity providers from the other party's documents and keys. */
@@ -119,6 +123,30 @@ public class IdentityProviderConfigService {
                         ? "useMetadataDescriptorUrl=true and metadataDescriptorUrl"
                         : "useJwksUrl=true and jwksUrl")
                 + " in its config.";
+    }
+
+    /**
+     * Has Keycloak read a certificate, public key or JWKS into the values a provider config takes; stores nothing.
+     */
+    public IdentityProviderCertificate parseCertificate(String realm, CertificateFormat format, String content) {
+        if (PrivateKeys.in(content)) {
+            throw new ToolCallException("The content holds a private key, which is never sent to Keycloak. Give the"
+                    + " certificate or the public key only.");
+        }
+        CertificateRepresentation read = KeycloakErrors.call(() -> {
+            try {
+                return keycloak.proxy(IdentityProvidersProxy.class).uploadCertificate(realm, format.keycloakName(),
+                        content.getBytes(StandardCharsets.UTF_8));
+            } catch (WebApplicationException e) {
+                // Keycloak answers unreadable content with a 400 or a bare 500
+                int status = e.getResponse().getStatus();
+                if (status != 400 && status != 500) {
+                    throw e;
+                }
+                throw new ToolCallException("Keycloak could not read the content as " + format + ".");
+            }
+        });
+        return new IdentityProviderCertificate(read.getPublicKey(), read.getCertificate(), read.getKid());
     }
 
     /** The URL in ASCII form, so the confirmation question shows no invisible or look-alike characters. */
