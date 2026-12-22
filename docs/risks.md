@@ -56,6 +56,11 @@ The risks to know about:
   client role removes it from every user and group. See [Roles](tools.md#roles), [Client roles](tools.md#client-roles)
   and [Groups](tools.md#groups).
 
+- **Effective role lists can be incomplete.** Keycloak shows an identity only the role mappings and composites it may
+  view. Without `view-clients` of `realm-management`, `getUserEffectiveRoles` and `getGroupEffectiveRoles` leave out
+  client roles and give no error, so an empty or short list of client roles does not show that nobody holds them.
+  `getUserRoles` and `getGroup` are filtered the same way. See [Roles](tools.md#roles).
+
 - **The model can get it wrong.** An AI client may misread a request, pick the wrong realm or object, or call a tool
   you did not expect. The confirmation dialog and the `master` realm guard reduce this risk but do not remove it.
   Tools that change a user refuse an id whose username differs from the one the model sends, which catches a stale

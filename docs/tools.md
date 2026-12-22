@@ -5,7 +5,8 @@ Write tools refuse the `master` realm, because it holds the Keycloak administrat
 `searchUsers`, `getGroupMembers`, `listOrganizations`, `listOrganizationMembers` and `listOrganizationInvitations`
 page with `first` and `max` (1 to
 500, default 50); `getRole` pages the role's
-users and groups the same way. Times in tool output are ISO-8601 UTC strings, such as `2026-12-12T10:15:30.123Z`; they
+users and groups the same way. `listRealmRoles` and `listClientRoles` take the same arguments but return every role
+when none is given. Times in tool output are ISO-8601 UTC strings, such as `2026-12-12T10:15:30.123Z`; they
 show milliseconds only where Keycloak stores them.
 
 Every tool has a title and MCP behavior hints, which a client can use to decide which calls to ask you about. The Effect
@@ -104,6 +105,7 @@ the user as `user jdoe (<id>)`.
 | `getUser` | read-only | "Show the attributes of user jdoe in realm acme." |
 | `getUserGroups` | read-only | "Which groups is asmith in, in realm acme?" |
 | `getUserRoles` | read-only | "Which roles does jdoe have in realm acme?" |
+| `getUserEffectiveRoles` | read-only | "Which roles does jdoe really have in realm acme, and where do they come from?" |
 | `createUser` | additive | "Create user cgreen in realm acme with email `cgreen@corp.com`." |
 | `updateUser` | destructive | "Disable user bwhite in realm acme." |
 | `resetPassword` | destructive | "Give jdoe in realm acme a temporary password." |
@@ -405,18 +407,22 @@ it asks for every role that reaches a client role. The same check guards `addCom
 
 | Tool | Effect | Example prompt |
 |---|---|---|
-| `listRealmRoles` | read-only | "List the realm roles of acme." |
+| `listRealmRoles` | read-only | "List the realm roles of acme." "Which roles of acme mention invoices?" |
 | `listClientRoles` | read-only | "Which roles does client reports-service define in realm acme?" |
-| `getRole` | read-only | "Who holds the viewer role in acme, and which roles does default-roles-acme contain?" |
+| `getRole` | read-only | "Who holds the viewer role in acme, and which roles does default-roles-acme contain?" "What attributes does the auditor role have?" |
 | `createRealmRole` | additive | "Create a realm role auditor in acme." |
 | `assignRealmRole` | additive | "Give jdoe the editor role in realm acme." |
 | `assignRealmRole`† (admin rights) | additive | "Give jdoe the helpdesk role in realm acme." |
 | `unassignRealmRole` | destructive | "Remove the editor role from jdoe in realm acme." |
 | `deleteRealmRole`† | destructive | "Delete the realm role auditor from acme." |
-| `updateRealmRole` | destructive | "Rename the realm role auditor to reviewer in acme." |
+| `updateRealmRole` | destructive | "Rename the realm role auditor to reviewer in acme." "Set the attribute cost-center to FIN-01 on auditor." |
 | `addCompositeRole` | additive | "Make the auditor role include viewer in realm acme." |
 | `addCompositeRole`† (admin rights) | additive | "Make the helpdesk role include manage-users of realm-management in acme." |
 | `removeCompositeRole` | destructive | "Take viewer out of the auditor role in realm acme." |
+
+`listRealmRoles` and `listClientRoles` take `search` (part of a name or description, any case; `%` and `_` are
+wildcards). `getRole` shows a role's attributes, and `updateRealmRole` and `updateClientRole` set them: supplied keys
+replace those keys, an empty list removes a key, and names and values take at most 255 characters.
 
 `updateRealmRole` changes only what you give; holders keep the role under its new name. It refuses renaming the roles
 Keycloak creates in every realm: `default-roles-<realm>`, `offline_access` and `uma_authorization`. The composite tools
@@ -444,6 +450,12 @@ on; their roles can still be granted.
 
 ## Groups
 
+`getUserEffectiveRoles` and `getGroupEffectiveRoles` list every realm and client role that a user holds, or that a
+group gives its members, through parent groups and composite roles too. Each role says whether it is mapped directly
+(`direct`), which groups map it (`groups`) and which roles contain it (`containedIn`). They need `view-realm` and
+`view-clients` of `realm-management`. Without `view-clients`, client roles can be missing with no error; when realm
+roles are hidden, the call fails. A token can carry fewer roles (client scopes) or more (mappers).
+
 `addUserToGroup` asks you to [confirm](configuration.md#confirmations) when the group or one of its parent groups
 maps admin rights, since members inherit those roles. The check and the dialog are the same as for `assignRealmRole`.
 `moveGroup` asks when the new parent groups map admin rights, and `assignGroupRole` when the role carries them: every
@@ -453,6 +465,7 @@ member, of the group and of its subgroups, gains them at once.
 |---|---|---|
 | `listGroups` | read-only | "Show the group tree of realm acme." |
 | `getGroup` | read-only | "Which roles does group /finance grant in realm acme?" |
+| `getGroupEffectiveRoles` | read-only | "Which roles does a member of /finance/payables get, and from where?" |
 | `getGroupMembers` | read-only | "Who is in /finance/payables in realm acme?" |
 | `createGroup` | additive | "Create a group audit under /finance in realm acme." |
 | `addUserToGroup` | additive | "Add user jdoe to group finance in realm acme." |
