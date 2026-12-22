@@ -27,6 +27,7 @@ import org.keycloak.representations.idm.IdentityProviderRepresentation;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.github.strengthened.keycloakmcp.FakeKeys;
 import io.github.strengthened.keycloakmcp.McpClients;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
 import io.quarkus.test.junit.QuarkusTest;
@@ -196,6 +197,10 @@ class IdentityProviderConfigToolsTest {
         return Map.of("realm", "acme", "alias", alias);
     }
 
+    static Map<String, Object> confirmed(String alias) {
+        return Map.of("realm", "acme", "alias", alias, "confirm", true);
+    }
+
     @Test
     void exportOfASamlProviderReturnsItsServiceProviderDescriptor() {
         String alias = createProvider("saml", SAML_CONFIG, true);
@@ -220,9 +225,9 @@ class IdentityProviderConfigToolsTest {
         String oidc = createProvider("oidc", oidcConfig(ACME + "/protocol/openid-connect/certs"), true);
         String saml = createProvider("saml", SAML_CONFIG, true);
 
-        answers("reloadIdentityProviderKeys", provider(oidc),
+        answers("reloadIdentityProviderKeys", confirmed(oidc),
                 message -> assertEquals("Reloaded the keys of identity provider " + oidc + " in realm acme", message));
-        answers("reloadIdentityProviderKeys", provider(saml), message -> assertEquals("No keys reloaded for identity"
+        answers("reloadIdentityProviderKeys", confirmed(saml), message -> assertEquals("No keys reloaded for identity"
                 + " provider " + saml + " in realm acme: it needs useMetadataDescriptorUrl=true and"
                 + " metadataDescriptorUrl in its config.", message));
     }
@@ -232,13 +237,36 @@ class IdentityProviderConfigToolsTest {
         String disabled = createProvider("oidc", oidcConfig(ACME + "/protocol/openid-connect/certs"), false);
         String unreachable = createProvider("oidc", oidcConfig("http://localhost:1/certs"), true);
 
-        fails("reloadIdentityProviderKeys", provider(disabled), "Identity provider " + disabled
+        fails("reloadIdentityProviderKeys", confirmed(disabled), "Identity provider " + disabled
                 + " is disabled, so Keycloak cannot reload its keys.");
-        fails("reloadIdentityProviderKeys", provider(unreachable), "Keycloak could not reload the keys of identity"
+        fails("reloadIdentityProviderKeys", confirmed(unreachable), "Keycloak could not reload the keys of identity"
                 + " provider " + unreachable + ": its keys URL could not be read.");
-        fails("reloadIdentityProviderKeys", provider("nope"), "Identity provider nope not found in realm acme");
-        fails("reloadIdentityProviderKeys", Map.of("realm", "master", "alias", "any"),
+        fails("reloadIdentityProviderKeys", confirmed("nope"), "Identity provider nope not found in realm acme");
+        fails("reloadIdentityProviderKeys", Map.of("realm", "master", "alias", "any", "confirm", true),
                 "reloadIdentityProviderKeys is refused for the master realm");
+    }
+
+    @Test
+    void reloadOfKeysWithoutConfirmFetchesNothing() throws Exception {
+        try (FakeKeys keys = new FakeKeys()) {
+            String alias = createProvider("oidc", oidcConfig(keys.url()), true);
+
+            fails("reloadIdentityProviderKeys", provider(alias),
+                    "reloadIdentityProviderKeys is destructive and runs only with confirm=true.");
+            assertEquals(0, keys.requests());
+
+            answers("reloadIdentityProviderKeys", confirmed(alias), message -> assertEquals(
+                    "Reloaded the keys of identity provider " + alias + " in realm acme", message));
+            assertTrue(keys.requests() > 0);
+        }
+    }
+
+    @Test
+    void reloadOfKeysRefusesAStoredUrlTheImportWouldRefuse() {
+        String alias = createProvider("oidc", oidcConfig("http://admin:pw@localhost:8080/certs"), true);
+
+        fails("reloadIdentityProviderKeys", confirmed(alias),
+                "The URL must be an absolute http or https URL with a host and without user info.");
     }
 
     static String pem(String type, byte[] der) {

@@ -38,6 +38,7 @@ import org.keycloak.representations.idm.UserRepresentation;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import io.github.strengthened.keycloakmcp.FakeKeys;
 import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -593,6 +594,24 @@ class ConfirmElicitationToolsTest {
 
         declines("importIdentityProviderConfig", args, url, "acme");
         accepts("importIdentityProviderConfig", args);
+    }
+
+    @Test
+    void reloadIdentityProviderKeysFetchesNothingUntilAccepted() throws Exception {
+        try (FakeKeys keys = new FakeKeys()) {
+            String alias = createProvider();
+            IdentityProviderRepresentation provider = acme().identityProviders().get(alias).toRepresentation();
+            provider.getConfig().put("useJwksUrl", "true");
+            provider.getConfig().put("jwksUrl", keys.url());
+            acme().identityProviders().get(alias).update(provider);
+            Map<String, Object> args = Map.of("realm", "acme", "alias", alias);
+
+            declines("reloadIdentityProviderKeys", args, keys.url(), alias, "acme");
+            assertEquals(0, keys.requests());
+
+            accepts("reloadIdentityProviderKeys", args);
+            assertTrue(keys.requests() > 0);
+        }
     }
 
     @Test
