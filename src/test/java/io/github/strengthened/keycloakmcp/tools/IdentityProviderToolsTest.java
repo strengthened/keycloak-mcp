@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -15,9 +17,13 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.keycloak.admin.client.CreatedResponseUtil;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.representations.idm.IdentityProviderRepresentation;
+import org.keycloak.representations.idm.OrganizationDomainRepresentation;
+import org.keycloak.representations.idm.OrganizationRepresentation;
+import org.keycloak.representations.idm.RealmRepresentation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -425,5 +431,91 @@ class IdentityProviderToolsTest {
                 .thenAssertResults();
 
         client.disconnect();
+    }
+
+    String createProvider(String realm, String providerId, String displayName) {
+        IdentityProviderRepresentation provider = new IdentityProviderRepresentation();
+        provider.setAlias(throwawayAlias());
+        provider.setDisplayName(displayName);
+        provider.setProviderId(providerId);
+        provider.setConfig(new HashMap<>(OIDC_CONFIG));
+        keycloak.realm(realm).identityProviders().create(provider).close();
+        return provider.getAlias();
+    }
+
+    static List<String> aliases(McpStreamableTestClient client, Map<String, Object> arguments) {
+        List<String> aliases = new ArrayList<>();
+        client.when()
+                .toolsCall("listIdentityProviders", arguments, response -> {
+                    assertFalse(response.isError(), text(response));
+                    readTree(text(response)).forEach(provider -> aliases.add(provider.get("alias").asText()));
+                })
+                .thenAssertResults();
+        return aliases;
+    }
+
+    @Test
+    void listIdentityProvidersFiltersBySearchTypeAndCapabilityAndPages() {
+        String oidc = createProvider("acme", "oidc", "Partner Sign-in");
+        String google = createProvider("acme", "google", "Staff");
+        McpStreamableTestClient client = McpClients.connected();
+
+        assertEquals(List.of(oidc), aliases(client, Map.of("realm", "acme", "search", "Partner")));
+        assertEquals(List.of(google), aliases(client, Map.of("realm", "acme", "search", "\"" + google + "\"")));
+        List<String> assertions = aliases(client, Map.of("realm", "acme", "type", "CLIENT_ASSERTION"));
+        assertTrue(assertions.contains(oidc), assertions.toString());
+        assertFalse(assertions.contains(google), assertions.toString());
+        assertTrue(aliases(client, Map.of("realm", "acme", "capability", "USER_LINKING")).contains(google));
+
+        List<String> all = aliases(client, Map.of("realm", "acme"));
+        assertEquals(all.subList(1, 2), aliases(client, Map.of("realm", "acme", "first", 1, "max", 1)));
+        client.disconnect();
+    }
+
+    @Test
+    void listIdentityProvidersRefusesTypeWithCapabilityAndBadPages() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("listIdentityProviders",
+                        Map.of("realm", "acme", "type", "ANY", "capability", "USER_LINKING"), response -> {
+                            assertTrue(response.isError());
+                            assertEquals("Give type or capability, not both: Keycloak would ignore capability.",
+                                    text(response));
+                        })
+                .toolsCall("listIdentityProviders", Map.of("realm", "acme", "first", -1),
+                        response -> assertTrue(response.isError()))
+                .toolsCall("listIdentityProviders", Map.of("realm", "acme", "max", 0),
+                        response -> assertTrue(response.isError()))
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void listIdentityProvidersWithRealmOnlyLeavesOutOrganizationProviders() {
+        String realm = throwawayAlias();
+        RealmRepresentation representation = new RealmRepresentation();
+        representation.setRealm(realm);
+        representation.setEnabled(true);
+        representation.setOrganizationsEnabled(true);
+        keycloak.realms().create(representation);
+        try {
+            String own = createProvider(realm, "oidc", "Own");
+            String linked = createProvider(realm, "oidc", "Linked");
+            OrganizationRepresentation organization = new OrganizationRepresentation();
+            organization.setName("Corp");
+            organization.addDomain(new OrganizationDomainRepresentation("corp.example"));
+            String id = CreatedResponseUtil
+                    .getCreatedId(keycloak.realm(realm).organizations().create(organization));
+            keycloak.realm(realm).organizations().get(id).identityProviders().addIdentityProvider(linked).close();
+            McpStreamableTestClient client = McpClients.connected();
+
+            assertTrue(aliases(client, Map.of("realm", realm)).contains(linked));
+            assertEquals(List.of(own), aliases(client, Map.of("realm", realm, "realmOnly", true)));
+            client.disconnect();
+        } finally {
+            keycloak.realm(realm).remove();
+        }
     }
 }
