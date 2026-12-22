@@ -49,17 +49,14 @@ Each check carries the kcwarden monitor name.
 
 ## GroupWithSensitiveRole
 
-- **Read:** the groups with `listGroups`, and each group's realm and client
-  roles with `getGroup`. To match client roles, `listClientRoles` shows the
-  roles of a client; `listRealmRoles` shows which realm roles are
-  composite.
+- **Read:** the groups with `listGroups`, and what each group grants, through
+  its parent groups and composite roles too, with `getGroupEffectiveRoles`.
+  To match client roles, `listClientRoles` shows the roles of a client.
 - **Allowlist entry:** a role (realm role, or client role with its
   clientId) and the group paths allowed to hold it.
 - **Finding when:** a group outside the list has the role.
 - **Why it matters:** every member of the group gets the role, including
   members added later.
-  A group that holds a composite role gets the roles it contains; read
-  them with `getRole`.
 
 ## ProtocolMapperWithConfig
 
@@ -109,11 +106,9 @@ Each check carries the kcwarden monitor name.
 
 ## ServiceAccountWithSensitiveRole
 
-- **Read:** each service account with `getServiceAccount`: its direct
-  realm and client roles, its effective realm roles (through groups and
-  composites) and its groups. For a client role, also check the client
-  roles of its groups with `getGroup`, and expand composites with
-  `getRole`.
+- **Read:** each service account with `getServiceAccount`, then everything it
+  holds, with the source of each role, with `getUserEffectiveRoles` on its
+  user id.
 - **Allowlist entry:** a role and the service accounts allowed to hold it.
 - **Finding when:** a service account outside the list holds the role,
   directly, through a group, or through a composite role.

@@ -52,8 +52,10 @@ Load the reference file of each area and follow it check by check:
 
 Each check names the setting to read, when it is a finding, the default
 severity, why it matters and the recommended setting. Role holders,
-composite roles and service accounts are read with `getRole` and
-`getServiceAccount`. When a tool call a check needs fails, for example
+composite roles and service accounts are read with `getRole`,
+`getServiceAccount`, `getUserEffectiveRoles` and `getGroupEffectiveRoles`.
+The last two leave out client roles, with no error, when the identity lacks
+`view-clients` of `realm-management`. When a tool call a check needs fails, for example
 because the signed-in user or the server's admin identity lacks a
 permission, skip the check and list it at the end with the error.
 

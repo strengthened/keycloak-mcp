@@ -30,6 +30,10 @@ All notable changes to keycloak-mcp are listed here. The format follows
   identity provider link and creation date.
 - `updateUser` changes the username, the email verification flag and the required actions; `createUser` takes the
   last two.
+- `getUserEffectiveRoles` and `getGroupEffectiveRoles`: every realm and client role through groups, parent groups and
+  composite roles, with where each comes from. Without `view-clients`, client roles can be missing.
+- `search`, `first` and `max` on `listRealmRoles` and `listClientRoles`.
+- Role attributes: `getRole` shows them, and `updateRealmRole` and `updateClientRole` set them.
 
 ### Changed
 
