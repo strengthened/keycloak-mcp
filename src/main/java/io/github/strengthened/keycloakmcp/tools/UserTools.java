@@ -15,7 +15,9 @@ import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.GroupSummary;
+import io.github.strengthened.keycloakmcp.model.UserCount;
 import io.github.strengthened.keycloakmcp.model.UserDetail;
+import io.github.strengthened.keycloakmcp.model.UserFilter;
 import io.github.strengthened.keycloakmcp.model.UserInput;
 import io.github.strengthened.keycloakmcp.model.RoleMappings;
 import io.github.strengthened.keycloakmcp.model.UserSummary;
@@ -34,13 +36,52 @@ public class UserTools {
     @Inject
     Confirmation confirmation;
 
-    @Tool(title = "Search users", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Search users in a realm. Returns at most `max` users starting at `first`. An empty search lists users.")
+    @Tool(title = "Search users", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Search users in a realm by a search string or by fields. Returns at most `max` users starting at `first`. No filter lists users. With a field, attribute or identity provider filter the result can include service accounts.")
     List<UserSummary> searchUsers(
             @ToolArg(description = "Realm name") @NotBlank String realm,
-            @ToolArg(description = "Substring matched against username, email, first and last name. Use `j*` for prefix or `\"jdoe\"` for exact match", defaultValue = "") String search,
+            @ToolArg(description = "Substring matched against username, email, first and last name. Use `j*` for prefix or `\"jdoe\"` for exact match. Cannot be combined with the field, attribute or identity provider filters", defaultValue = "") String search,
+            @ToolArg(description = "Substring of the username") Optional<String> username,
+            @ToolArg(description = "Substring of the email address") Optional<String> email,
+            @ToolArg(description = "Substring of the first name") Optional<String> firstName,
+            @ToolArg(description = "Substring of the last name") Optional<String> lastName,
+            @ToolArg(description = "Whether username, email, first and last name (substring by default) and attributes (exact by default) must match the whole value") Optional<Boolean> exact,
+            @ToolArg(description = "Only enabled (true) or disabled (false) users") Optional<Boolean> enabled,
+            @ToolArg(description = "Only users whose email is verified (true) or not (false)") Optional<Boolean> emailVerified,
+            @ToolArg(description = "Attribute values that must all match, e.g. {\"department\": \"finance\"}") Optional<Map<String, String>> attributes,
+            @ToolArg(description = "Alias of an identity provider the user is linked to") Optional<String> idpAlias,
+            @ToolArg(description = "The user's id at that identity provider") Optional<String> idpUserId,
+            @ToolArg(description = "Created on or after this day, yyyy-MM-dd") Optional<String> createdAfter,
+            @ToolArg(description = "Created on or before this day, yyyy-MM-dd") Optional<String> createdBefore,
             @ToolArg(description = "Number of results to skip, for paging", defaultValue = "0") @Min(0) int first,
             @ToolArg(description = "Max results (1-500)", defaultValue = "50") @Min(1) @Max(500) int max) {
-        return users.search(realm, search, first, max);
+        UserFilter filter = new UserFilter(search, username.orElse(null), email.orElse(null), firstName.orElse(null),
+                lastName.orElse(null), exact.orElse(null), enabled.orElse(null), emailVerified.orElse(null),
+                attributes.orElse(null), idpAlias.orElse(null), idpUserId.orElse(null), createdAfter.orElse(null),
+                createdBefore.orElse(null));
+        return users.search(realm, filter, first, max);
+    }
+
+    @Tool(title = "Count users", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Count the users of a realm that match the searchUsers filters; no filter counts all users. With a field, attribute or identity provider filter the count can include service accounts.")
+    UserCount countUsers(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Substring matched against username, email, first and last name. Use `j*` for prefix or `\"jdoe\"` for exact match. Cannot be combined with the field, attribute or identity provider filters", defaultValue = "") String search,
+            @ToolArg(description = "Substring of the username") Optional<String> username,
+            @ToolArg(description = "Substring of the email address") Optional<String> email,
+            @ToolArg(description = "Substring of the first name") Optional<String> firstName,
+            @ToolArg(description = "Substring of the last name") Optional<String> lastName,
+            @ToolArg(description = "Whether username, email, first and last name (substring by default) and attributes (exact by default) must match the whole value") Optional<Boolean> exact,
+            @ToolArg(description = "Only enabled (true) or disabled (false) users") Optional<Boolean> enabled,
+            @ToolArg(description = "Only users whose email is verified (true) or not (false)") Optional<Boolean> emailVerified,
+            @ToolArg(description = "Attribute values that must all match, e.g. {\"department\": \"finance\"}") Optional<Map<String, String>> attributes,
+            @ToolArg(description = "Alias of an identity provider the user is linked to") Optional<String> idpAlias,
+            @ToolArg(description = "The user's id at that identity provider") Optional<String> idpUserId,
+            @ToolArg(description = "Created on or after this day, yyyy-MM-dd") Optional<String> createdAfter,
+            @ToolArg(description = "Created on or before this day, yyyy-MM-dd") Optional<String> createdBefore) {
+        UserFilter filter = new UserFilter(search, username.orElse(null), email.orElse(null), firstName.orElse(null),
+                lastName.orElse(null), exact.orElse(null), enabled.orElse(null), emailVerified.orElse(null),
+                attributes.orElse(null), idpAlias.orElse(null), idpUserId.orElse(null), createdAfter.orElse(null),
+                createdBefore.orElse(null));
+        return users.count(realm, filter);
     }
 
     @Tool(title = "Get user", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a user's details, including attributes, enabled flag and required actions.")

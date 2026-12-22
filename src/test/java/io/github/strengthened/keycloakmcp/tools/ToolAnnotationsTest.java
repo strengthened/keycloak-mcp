@@ -207,6 +207,7 @@ class ToolAnnotationsTest {
             entry("logoutRealm", STEP),
             // UserTools
             entry("searchUsers", READ),
+            entry("countUsers", READ),
             entry("getUser", READ),
             entry("getUserGroups", READ),
             entry("getUserRoles", READ),
