@@ -56,7 +56,7 @@ class UserServiceTest {
     void applyChangesOnlySuppliedFields() {
         UserRepresentation user = jdoe();
 
-        UserService.apply(user, new UserInput(null, "Johnny", null, false, null));
+        UserService.apply(user, new UserInput(null, null, "Johnny", null, false, null, null, null));
 
         assertEquals("jdoe@corp.com", user.getEmail());
         assertEquals("Johnny", user.getFirstName());
@@ -69,7 +69,7 @@ class UserServiceTest {
     void applyMergesSuppliedAttributes() {
         UserRepresentation user = jdoe();
 
-        UserService.apply(user, new UserInput(null, null, null, null, Map.of("site", List.of("rome"))));
+        UserService.apply(user, new UserInput(null, null, null, null, null, null, null, Map.of("site", List.of("rome"))));
 
         assertEquals(Map.of("department", List.of("finance"), "site", List.of("rome")), user.getAttributes());
         assertTrue(user.isEnabled());
@@ -79,7 +79,7 @@ class UserServiceTest {
     void applyCreatesAttributesWhenAbsent() {
         UserRepresentation user = new UserRepresentation();
 
-        UserService.apply(user, new UserInput("a@b.c", null, null, null, Map.of("site", List.of("rome"))));
+        UserService.apply(user, new UserInput(null, "a@b.c", null, null, null, null, null, Map.of("site", List.of("rome"))));
 
         assertEquals("a@b.c", user.getEmail());
         assertEquals(Map.of("site", List.of("rome")), user.getAttributes());
