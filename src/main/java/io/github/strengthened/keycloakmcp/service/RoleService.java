@@ -38,13 +38,22 @@ public class RoleService {
     @Inject
     ClientService clients;
 
-    public List<RoleSummary> listRealmRoles(String realm) {
-        return KeycloakErrors.call(() -> summaries(keycloak.realm(realm).roles().list()));
+    public List<RoleSummary> listRealmRoles(String realm, String search, int first, Integer max) {
+        return KeycloakErrors.call(() -> summaries(page(keycloak.realm(realm).roles(), search, first, max)));
     }
 
-    public List<RoleSummary> listClientRoles(String realm, String clientId) {
+    public List<RoleSummary> listClientRoles(String realm, String clientId, String search, int first, Integer max) {
         String id = clients.find(realm, clientId).getId();
-        return KeycloakErrors.call(() -> summaries(keycloak.realm(realm).clients().get(id).roles().list()));
+        return KeycloakErrors.call(
+                () -> summaries(page(keycloak.realm(realm).clients().get(id).roles(), search, first, max)));
+    }
+
+    /** Every role when nothing narrows the list; Keycloak ignores {@code first} or {@code max} sent alone. */
+    private static List<RoleRepresentation> page(RolesResource roles, String search, int first, Integer max) {
+        if (search == null && first == 0 && max == null) {
+            return roles.list();
+        }
+        return roles.list(search == null ? "" : search, first, max == null ? Integer.MAX_VALUE : max);
     }
 
     /** {@code clientId} null means a realm role. Users and groups that hold the role directly, one page of each. */

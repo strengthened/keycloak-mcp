@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -67,6 +68,52 @@ class RoleToolsTest {
                 .thenAssertResults();
 
         client.disconnect();
+    }
+
+    @Test
+    void listRealmRolesSearchesNamesAndDescriptions() {
+        assertEquals(List.of("viewer"), listed("listRealmRoles", Map.of("realm", "acme", "search", "VIEW")));
+        assertEquals(List.of("viewer"),
+                listed("listRealmRoles", Map.of("realm", "acme", "search", "read-only access to acme")));
+    }
+
+    @Test
+    void listRealmRolesPages() {
+        List<String> all = listed("listRealmRoles", Map.of("realm", "acme")).stream().sorted().toList();
+
+        assertEquals(all.subList(1, all.size()), listed("listRealmRoles", Map.of("realm", "acme", "first", 1)));
+        assertEquals(all.subList(0, 2), listed("listRealmRoles", Map.of("realm", "acme", "max", 2)));
+        assertEquals(all.subList(1, 3), listed("listRealmRoles", Map.of("realm", "acme", "first", 1, "max", 2)));
+    }
+
+    @Test
+    void listClientRolesSearchesAndPages() {
+        Map<String, Object> account = Map.of("realm", "acme", "clientId", "account");
+        List<String> all = listed("listClientRoles", account).stream().sorted().toList();
+
+        assertEquals(all.subList(0, 2), listed("listClientRoles", with(account, "max", 2)));
+        assertEquals(all.subList(1, all.size()), listed("listClientRoles", with(account, "first", 1)));
+        assertEquals(List.of("manage-account", "manage-account-links"),
+                listed("listClientRoles", with(account, "search", "manage-account")));
+    }
+
+    static Map<String, Object> with(Map<String, Object> args, String name, Object value) {
+        Map<String, Object> more = new HashMap<>(args);
+        more.put(name, value);
+        return more;
+    }
+
+    static List<String> listed(String tool, Map<String, Object> args) {
+        List<String> names = new ArrayList<>();
+        McpStreamableTestClient client = McpClients.connected();
+        client.when()
+                .toolsCall(tool, args, response -> {
+                    assertFalse(response.isError(), text(response));
+                    RealmToolsTest.items(response).forEach(role -> names.add(role.get("name").asText()));
+                })
+                .thenAssertResults();
+        client.disconnect();
+        return names;
     }
 
     @Test
