@@ -26,6 +26,8 @@
         <!-- A Quarkus LTS stream only: see docs/development.md#quarkus-version -->
         <quarkus.platform.version>3.40.2.1</quarkus.platform.version>
         <quarkus-mcp-server.version>2.1.1</quarkus-mcp-server.version>
+        <!-- Ahead of the Quarkus BOM (26.0.12) for the Keycloak 26.8 organization fields; drop once the BOM catches up -->
+        <keycloak-admin-client.version>26.0.13</keycloak-admin-client.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.7.0</surefire-plugin.version>
         <formatter-plugin.version>2.29.0</formatter-plugin.version>
@@ -35,6 +37,16 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.keycloak</groupId>
+                <artifactId>keycloak-admin-client</artifactId>
+                <version>${keycloak-admin-client.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.keycloak</groupId>
+                <artifactId>keycloak-client-common-synced</artifactId>
+                <version>${keycloak-admin-client.version}</version>
+            </dependency>
             <!-- CVE-2026-102554 in the BOM's 33.6.0-jre (via quarkus-opentelemetry, vertx-grpc); exclusions copied
                  from the BOM. Drop once the Quarkus LTS BOM manages 33.7.2 or later. -->
             <dependency>

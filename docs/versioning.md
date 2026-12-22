@@ -69,7 +69,7 @@ names the server release it deploys. A server release that changes a value's mea
 
 The tests run against Keycloak 26.8.4: the integration tests start it through Quarkus Dev Services, and
 [`docker/compose.yaml`](../docker/compose.yaml) starts the same version for manual runs. The server calls Keycloak
-through the admin client 26.0.12. This is the version the tests cover, not a promise that other versions work or that
+through the admin client 26.0.13. This is the version the tests cover, not a promise that other versions work or that
 a fix will follow for them.
 
 The server makes no check of the Keycloak version, so a call can fail on a Keycloak that lacks an endpoint or a field
