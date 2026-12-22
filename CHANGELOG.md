@@ -22,6 +22,14 @@ All notable changes to keycloak-mcp are listed here. The format follows
   `createOrganizationGroup`, `updateOrganizationGroup`, `moveOrganizationGroup`, `deleteOrganizationGroup`,
   `addOrganizationGroupMember` and `removeOrganizationGroupMember`. They name groups by a path inside the
   organization; moving and deleting a group ask for confirmation.
+- User identity tools: `listUserFederatedIdentities`, `linkUserFederatedIdentity`, `unlinkUserFederatedIdentity`,
+  `listUserConsents` and `revokeUserConsent`. Linking, unlinking and revoking ask for confirmation. A link to a
+  provider the realm does not have, or to an account another user holds, is refused.
+- `countUsers`, `setUserCredentialLabel` and `moveUserCredential`.
+- `searchUsers` filters by username, email, first and last name, exact match, enabled, email verified, attributes,
+  identity provider link and creation date.
+- `updateUser` changes the username, the email verification flag and the required actions; `createUser` takes the
+  last two.
 
 ### Changed
 

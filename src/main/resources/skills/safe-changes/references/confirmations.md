@@ -34,6 +34,9 @@ what the call removes or resets before you make it.
 | `updateSmtpSettings` | Always asks, listing each change as old → new; the password shows only as (none), (set) or (new). Wrong settings stop every email of the realm (password resets, verification) | Set the old values from the question again; a changed password must be given again |
 | `clearSmtpSettings` | The realm's SMTP settings and stored password; Keycloak sends no email for the realm | Set them again with `updateSmtpSettings`, password included |
 | `deleteUserCredential` | One credential of a user, such as a lost OTP device or passkey; a deleted password or only OTP device blocks that way of logging in | The user sets it up again |
+| `linkUserFederatedIdentity` | Nothing; whoever signs in with the external account can sign in as the user | `unlinkUserFederatedIdentity` |
+| `unlinkUserFederatedIdentity` | The user's link to an identity provider account; a user without a password or another link may be unable to sign in | Link the account again with `linkUserFederatedIdentity` |
+| `revokeUserConsent` | A client's consent and offline tokens for one user; its refresh tokens stop working | The user signs in to the client and consents again |
 | `clearAllLockouts` | Every brute-force lockout of the realm; during an attack the attacker can try again | None; lockouts build up again on failed logins |
 | `updateOrganization` | Asks when disabling an organization: Keycloak skips it at sign-in, leaves it out of tokens and makes its managed members read-only | Enable it again |
 | `removeOrganizationMember` | The membership; for a `MANAGED` member, Keycloak deletes the user account | Add an `UNMANAGED` member again with `addOrganizationMember`; a deleted account is gone |

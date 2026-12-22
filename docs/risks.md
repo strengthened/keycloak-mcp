@@ -39,6 +39,12 @@ The risks to know about:
   `deleteUserCredential` on a password or the only OTP device leaves the user unable to log in that way until it is
   set up again. `getUserLockout` returns the IP address of the last failed login, which is personal data. Clearing
   lockouts during an attack lets the attacker try again. See [Users](tools.md#users).
+- **Identity links, renames and consents change who can sign in as whom.** `linkUserFederatedIdentity` lets whoever
+  holds the external account sign in as the user, and `unlinkUserFederatedIdentity` can leave a user without a way to
+  sign in. A rename, a changed `emailVerified` or changed required actions take effect without a confirmation
+  question, and apps that key on the username see a renamed user as someone else. `revokeUserConsent` ends the
+  client's offline access, which stops background jobs that rely on it. Field searches return personal data of every
+  user that matches. See [Users](tools.md#users).
 - **Client mappers and scope mappings change what apps receive.** A client mapper can put any value into that
   client's tokens, and the apps that trust them act on it. Removing a scope mapping or a mapper takes a role or a claim
   out of the next tokens, which can lock users out of the app. `getExampleToken` returns the user's claims, which can
