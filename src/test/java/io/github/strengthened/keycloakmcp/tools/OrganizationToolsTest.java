@@ -713,6 +713,33 @@ class OrganizationToolsTest {
     }
 
     @Test
+    void updateIdentityProviderKeepsTheProvidersOrganizationLink() {
+        String id = createOrganization("Acme", Map.of());
+        createProvider("acme-oidc");
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("linkOrganizationIdentityProvider", args("organization", id, "alias", "acme-oidc",
+                        "autoMembership", false), response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+        client.when()
+                .toolsCall("updateIdentityProvider", args("alias", "acme-oidc", "displayName", "Renamed"),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+        client.when()
+                .toolsCall("getOrganization", args("organization", id), response -> {
+                    JsonNode link = withField(readTree(text(response)).get("identityProviders"), "alias",
+                            "acme-oidc");
+                    assertNotNull(link, text(response));
+                    assertFalse(link.get("autoMembership").asBoolean(), text(response));
+                    assertEquals("UNMANAGED", link.get("membershipType").asText());
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
     void linkWritesRefuseMaster() {
         McpStreamableTestClient client = McpClients.connected();
 
