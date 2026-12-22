@@ -9,13 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
+import org.keycloak.representations.idm.IdentityProviderRepresentation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -152,5 +155,85 @@ class IdentityProviderConfigToolsTest {
                 "importIdentityProviderConfig is refused for the master realm");
         fails("importIdentityProviderConfig", Map.of("realm", "acme", "providerId", "oidc", "url", DISCOVERY),
                 "importIdentityProviderConfig is destructive and runs only with confirm=true.");
+    }
+
+    static Map<String, String> oidcConfig(String jwksUrl) {
+        return Map.of("clientId", "acme-broker", "clientSecret", "s3cret-value", "authorizationUrl",
+                "https://idp.example/auth", "tokenUrl", "https://idp.example/token", "useJwksUrl", "true", "jwksUrl",
+                jwksUrl);
+    }
+
+    static final Map<String, String> SAML_CONFIG = Map.of("singleSignOnServiceUrl", "https://idp.example/sso");
+
+    String createProvider(String providerId, Map<String, String> config, boolean enabled) {
+        IdentityProviderRepresentation provider = new IdentityProviderRepresentation();
+        provider.setAlias(throwawayAlias());
+        provider.setProviderId(providerId);
+        provider.setEnabled(enabled);
+        provider.setConfig(new HashMap<>(config));
+        try (Response response = acme().identityProviders().create(provider)) {
+            assertEquals(201, response.getStatus(), response.readEntity(String.class));
+        }
+        return provider.getAlias();
+    }
+
+    static void answers(String tool, Map<String, Object> arguments, Consumer<String> check) {
+        McpStreamableTestClient client = McpClients.connected();
+        client.when()
+                .toolsCall(tool, arguments, response -> {
+                    assertFalse(response.isError(), text(response));
+                    check.accept(text(response));
+                })
+                .thenAssertResults();
+        client.disconnect();
+    }
+
+    static Map<String, Object> provider(String alias) {
+        return Map.of("realm", "acme", "alias", alias);
+    }
+
+    @Test
+    void exportOfASamlProviderReturnsItsServiceProviderDescriptor() {
+        String alias = createProvider("saml", SAML_CONFIG, true);
+
+        answers("exportIdentityProvider", provider(alias), xml -> {
+            assertTrue(xml.contains("SPSSODescriptor"), xml);
+            assertTrue(xml.contains("/broker/" + alias + "/endpoint"), xml);
+        });
+    }
+
+    @Test
+    void exportRefusesAProviderWithoutADescriptorAndAnUnknownAlias() {
+        String alias = createProvider("oidc", oidcConfig(ACME + "/protocol/openid-connect/certs"), true);
+
+        fails("exportIdentityProvider", provider(alias),
+                "Only a saml provider has a descriptor to export; " + alias + " is of type oidc.");
+        fails("exportIdentityProvider", provider("nope"), "Identity provider nope not found in realm acme");
+    }
+
+    @Test
+    void reloadOfKeysSaysWhetherKeycloakReloadedThem() {
+        String oidc = createProvider("oidc", oidcConfig(ACME + "/protocol/openid-connect/certs"), true);
+        String saml = createProvider("saml", SAML_CONFIG, true);
+
+        answers("reloadIdentityProviderKeys", provider(oidc),
+                message -> assertEquals("Reloaded the keys of identity provider " + oidc + " in realm acme", message));
+        answers("reloadIdentityProviderKeys", provider(saml), message -> assertEquals("No keys reloaded for identity"
+                + " provider " + saml + " in realm acme: it needs useMetadataDescriptorUrl=true and"
+                + " metadataDescriptorUrl in its config.", message));
+    }
+
+    @Test
+    void reloadOfKeysNamesWhyItCannotReload() {
+        String disabled = createProvider("oidc", oidcConfig(ACME + "/protocol/openid-connect/certs"), false);
+        String unreachable = createProvider("oidc", oidcConfig("http://localhost:1/certs"), true);
+
+        fails("reloadIdentityProviderKeys", provider(disabled), "Identity provider " + disabled
+                + " is disabled, so Keycloak cannot reload its keys.");
+        fails("reloadIdentityProviderKeys", provider(unreachable), "Keycloak could not reload the keys of identity"
+                + " provider " + unreachable + ": its keys URL could not be read.");
+        fails("reloadIdentityProviderKeys", provider("nope"), "Identity provider nope not found in realm acme");
+        fails("reloadIdentityProviderKeys", Map.of("realm", "master", "alias", "any"),
+                "reloadIdentityProviderKeys is refused for the master realm");
     }
 }

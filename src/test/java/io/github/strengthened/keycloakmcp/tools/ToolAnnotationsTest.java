@@ -126,6 +126,8 @@ class ToolAnnotationsTest {
             entry("unassignGroupRole", CHANGE),
             // IdentityProviderConfigTools
             entry("importIdentityProviderConfig", FETCH),
+            entry("exportIdentityProvider", READ),
+            entry("reloadIdentityProviderKeys", FETCH),
             // IdentityProviderMapperTools
             entry("listIdentityProviderMapperTypes", READ),
             entry("addIdentityProviderMapper", CREATE),

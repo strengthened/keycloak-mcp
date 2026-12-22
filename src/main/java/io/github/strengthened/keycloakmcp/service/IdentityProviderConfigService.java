@@ -10,14 +10,18 @@ import java.util.function.Consumer;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 
 import org.keycloak.admin.client.Keycloak;
+import org.keycloak.representations.idm.IdentityProviderRepresentation;
 
 import io.quarkiverse.mcp.server.ToolCallException;
 
 /** Sets up identity providers from the other party's documents and keys. */
 @Singleton
 public class IdentityProviderConfigService {
+
+    private static final String SAML = "saml";
 
     /**
      * A provider type Keycloak reads a metadata document for, the document's name, and the config keys every such
@@ -29,11 +33,14 @@ public class IdentityProviderConfigService {
     private static final Metadata DISCOVERY = new Metadata("an OpenID Connect discovery document",
             List.of("authorizationUrl", "tokenUrl"));
     private static final Map<String, Metadata> IMPORTABLE = Map.of("oidc", DISCOVERY, "keycloak-oidc", DISCOVERY,
-            "oauth2", DISCOVERY, "saml", new Metadata("SAML metadata", List.of("singleSignOnServiceUrl")));
+            "oauth2", DISCOVERY, SAML, new Metadata("SAML metadata", List.of("singleSignOnServiceUrl")));
 
     @Inject
     @Caller
     Keycloak keycloak;
+
+    @Inject
+    IdentityProviderService providers;
 
     /**
      * Has Keycloak fetch {@code url} and returns the config it reads from the document; creates nothing.
@@ -67,6 +74,51 @@ public class IdentityProviderConfigService {
                     + String.join(" and ", metadata.keys()) + ".");
         }
         return new TreeMap<>(config);
+    }
+
+    /** The SAML service provider descriptor of a provider; no other type has one. */
+    public String export(String realm, String alias) {
+        String providerId = providers.find(realm, alias).getProviderId();
+        if (!SAML.equals(providerId)) {
+            throw new ToolCallException("Only a saml provider has a descriptor to export; " + alias + " is of type "
+                    + providerId + ".");
+        }
+        try (Response response = KeycloakErrors
+                .call(() -> keycloak.realm(realm).identityProviders().get(alias).export(null))) {
+            if (response.getStatusInfo().getFamily() != Response.Status.Family.SUCCESSFUL) {
+                throw new ToolCallException("Keycloak could not export identity provider " + alias + ": it returned "
+                        + response.getStatus() + ". The Keycloak server log has the cause.");
+            }
+            return response.readEntity(String.class);
+        }
+    }
+
+    /** Has Keycloak fetch the provider's signing keys again and says whether it did. */
+    public String reloadKeys(String realm, String alias) {
+        IdentityProviderRepresentation provider = providers.find(realm, alias);
+        if (!provider.isEnabled()) {
+            throw new ToolCallException(
+                    "Identity provider " + alias + " is disabled, so Keycloak cannot reload its keys.");
+        }
+        boolean reloaded = KeycloakErrors.call(() -> {
+            try {
+                return keycloak.realm(realm).identityProviders().get(alias).reloadKeys();
+            } catch (WebApplicationException e) {
+                if (e.getResponse().getStatus() != 500) {
+                    throw e;
+                }
+                throw new ToolCallException("Keycloak could not reload the keys of identity provider " + alias
+                        + ": its keys URL could not be read. The Keycloak server log has the cause.");
+            }
+        });
+        if (reloaded) {
+            return "Reloaded the keys of identity provider " + alias + " in realm " + realm;
+        }
+        return "No keys reloaded for identity provider " + alias + " in realm " + realm + ": it needs "
+                + (SAML.equals(provider.getProviderId())
+                        ? "useMetadataDescriptorUrl=true and metadataDescriptorUrl"
+                        : "useJwksUrl=true and jwksUrl")
+                + " in its config.";
     }
 
     /** The URL in ASCII form, so the confirmation question shows no invisible or look-alike characters. */
