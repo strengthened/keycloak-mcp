@@ -38,7 +38,8 @@ The risks to know about:
   `reloadIdentityProviderKeys` have Keycloak request a URL from its own network, so it can reach internal hosts that
   you cannot; success or failure alone tells whether something answers there. Both ask for confirmation and show the
   URL; read it. `updateIdentityProvider` stores `jwksUrl` or `metadataDescriptorUrl` without asking, and Keycloak then
-  fetches the stored URL on its own during sign-ins. The keys and certificates of a provider decide whose sign-ins the
+  fetches the stored URL on its own during sign-ins. The reload reads the provider again after you confirm, but
+  someone who changes its URL in the moment between that read and Keycloak's fetch changes what is fetched. The keys and certificates of a provider decide whose sign-ins the
   realm accepts, so a wrong one can let the wrong party sign users in. `addReadTokenRoleOnCreate` lets new users of a
   provider read their stored external token. The exported SAML descriptor can carry internal Keycloak URLs. See
   [Identity providers](tools.md#identity-providers).

@@ -250,17 +250,20 @@ supply `clientSecret` again. A config key given as an empty string is removed.
 `importIdentityProviderConfig` has Keycloak fetch an OpenID Connect discovery document (`oidc`, `keycloak-oidc`,
 `oauth2`) or SAML metadata (`saml`) and returns the config it reads from it. It creates nothing: pass the config, with
 `clientId` and `clientSecret`, to `createIdentityProvider`, or the changed keys to `updateIdentityProvider`.
-`reloadIdentityProviderKeys` has Keycloak fetch the signing keys again, from `jwksUrl` when `useJwksUrl` is `true`, or
-for `saml` from `metadataDescriptorUrl` when `useMetadataDescriptorUrl` is `true`; a SAML import does not set the
-latter. Both tools ask you to [confirm](configuration.md#confirmations) and show the URL, because Keycloak requests it
+`reloadIdentityProviderKeys` has Keycloak fetch the signing keys again: for `oidc`, `keycloak-oidc` and `gitlab` from
+`jwksUrl` when `useJwksUrl` is `true`, for `default-trust` from `jwksUrl` unless `useJwksUrl` is `false`, for `saml` from
+`metadataDescriptorUrl` when `useMetadataDescriptorUrl` is `true` (a SAML import does not set it), and for `google` and
+`linkedin-openid-connect` from their own URLs. Other types are refused. It reads the provider again after you confirm
+and refuses if it changed meanwhile. Both tools ask you to [confirm](configuration.md#confirmations) and show the URL, because Keycloak requests it
 from its own network. The URL must be `http` or `https` without user info; Keycloak follows no redirect.
 
 `exportIdentityProvider` returns the SAML service provider descriptor to hand to the other party; no other type has
 one. Without a fixed Keycloak hostname, the URLs in it follow the URL the server uses to reach Keycloak, so check them
 before you send it. `parseIdentityProviderCertificate` turns a certificate, public key or JWKS into `publicKey`,
 `certificate` and `kid` and stores nothing. To use the result, set `signingCertificate` on a `saml` provider, or
-`publicKeySignatureVerifier`, `publicKeySignatureVerifierKeyId` and `useJwksUrl` `false` on an OIDC one. It refuses
-content that holds a private key.
+`publicKeySignatureVerifier`, `publicKeySignatureVerifierKeyId` and `useJwksUrl` `false` on an OIDC one. The content
+must be one certificate, one public key or a JWKS, as declared; a private key is refused, and only what was read, with
+the public members of a JWKS, is sent to Keycloak.
 
 `listIdentityProviders` also filters by `search` (alias and display name), `type` or `capability`, and `realmOnly`, and
 pages with `first` and `max`. Without `max`, Keycloak returns at most 100 providers.
