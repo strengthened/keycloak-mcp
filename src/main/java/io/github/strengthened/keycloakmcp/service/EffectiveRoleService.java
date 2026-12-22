@@ -55,6 +55,21 @@ public class EffectiveRoleService {
         });
     }
 
+    /** The group's own mappings count as direct; its parents' carry their path. */
+    public EffectiveRoles ofGroup(String realm, String path) {
+        RealmResource resource = keycloak.realm(realm);
+        return KeycloakErrors.call(() -> {
+            GroupRepresentation group = resource.getGroupByPath(path);
+            var roles = resource.groups().group(group.getId()).roles();
+            Walk walk = new Walk(resource);
+            walk.seed(roles.getAll(), null);
+            for (GroupRepresentation up = parent(resource, group); up != null; up = parent(resource, up)) {
+                walk.seed(resource.groups().group(up.getId()).roles().getAll(), up.getPath());
+            }
+            return walk.result(roles.realmLevel().listEffective());
+        });
+    }
+
     private static GroupRepresentation parent(RealmResource realm, GroupRepresentation group) {
         return group.getParentId() == null ? null : realm.groups().group(group.getParentId()).toRepresentation();
     }
