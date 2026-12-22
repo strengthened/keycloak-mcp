@@ -27,6 +27,10 @@ import io.quarkiverse.mcp.server.ToolGuardrails;
 @Singleton
 public class RoleTools {
 
+    private static final String SEARCH_ARG = "Part of a role name or description, any case; `%` and `_` are wildcards";
+    private static final String FIRST_ARG = "Number of roles to skip, for paging";
+    private static final String MAX_ARG = "Max roles (1-500); omit for all";
+
     @Inject
     Confirmation confirmation;
 
@@ -39,16 +43,24 @@ public class RoleTools {
     @Inject
     UserService users;
 
-    @Tool(title = "List realm roles", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the realm roles of a realm, including built-in ones such as offline_access.")
-    List<RoleSummary> listRealmRoles(@ToolArg(description = "Realm name") @NotBlank String realm) {
-        return roles.listRealmRoles(realm);
+    @Tool(title = "List realm roles", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the realm roles of a realm, including built-in ones such as offline_access. Every role unless `search`, `first` or `max` narrows the list.")
+    List<RoleSummary> listRealmRoles(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = SEARCH_ARG) Optional<String> search,
+            @ToolArg(description = FIRST_ARG, defaultValue = "0") @Min(0) int first,
+            @ToolArg(description = MAX_ARG) Optional<@Min(1) @Max(500) Integer> max) {
+        return roles.listRealmRoles(realm, search.filter(s -> !s.isBlank()).orElse(null), first, max.orElse(null));
     }
 
-    @Tool(title = "List client roles", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the roles defined by one client.")
+    @Tool(title = "List client roles", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the roles defined by one client. Every role unless `search`, `first` or `max` narrows the list.")
     List<RoleSummary> listClientRoles(
             @ToolArg(description = "Realm name") @NotBlank String realm,
-            @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId) {
-        return roles.listClientRoles(realm, clientId);
+            @ToolArg(description = "Client id as shown in the admin console (not the internal UUID)") @NotBlank String clientId,
+            @ToolArg(description = SEARCH_ARG) Optional<String> search,
+            @ToolArg(description = FIRST_ARG, defaultValue = "0") @Min(0) int first,
+            @ToolArg(description = MAX_ARG) Optional<@Min(1) @Max(500) Integer> max) {
+        return roles.listClientRoles(realm, clientId, search.filter(s -> !s.isBlank()).orElse(null), first,
+                max.orElse(null));
     }
 
     @Tool(title = "Get role", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a realm role, or a client role when clientId is given: the roles it contains if composite"
