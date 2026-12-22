@@ -37,7 +37,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 - Identity provider tools: `importIdentityProviderConfig` (from an OpenID Connect discovery or SAML metadata URL),
   `exportIdentityProvider` (the SAML service provider descriptor), `reloadIdentityProviderKeys` and
   `parseIdentityProviderCertificate`. The import and the key reload have Keycloak fetch a URL, so both ask for
-  confirmation that shows it.
+  confirmation that shows it. The reload takes the provider types whose keys URL is known, and the certificate tool
+  sends Keycloak only a public certificate, key or JWKS that it has read itself.
 - `listIdentityProviders` takes `search`, `type`, `capability`, `realmOnly`, `first` and `max`, and states that
   Keycloak returns at most 100 providers without `max`. `createIdentityProvider` and `updateIdentityProvider` take
   `addReadTokenRoleOnCreate`, and `getIdentityProvider` shows it.
