@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.ProtectMaster;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
+import io.github.strengthened.keycloakmcp.model.UserConsent;
 import io.github.strengthened.keycloakmcp.model.UserFederatedIdentity;
 import io.github.strengthened.keycloakmcp.service.UserLinkService;
 import io.github.strengthened.keycloakmcp.service.UserService;
@@ -82,4 +83,39 @@ public class UserLinkTools {
         links.unlink(realm, userId, provider);
         return links.identities(realm, userId);
     }
+
+    @Tool(title = "List user consents", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the clients a user granted access to: the granted client scopes, when, and whether the client holds offline tokens.")
+    List<UserConsent> listUserConsents(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId) {
+        return links.consents(realm, userId);
+    }
+
+    @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
+    @Tool(title = "Revoke user consent", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Revoke a user's consent for a client and end the client's offline tokens for that user; a client with only offline tokens loses those. Revoking a consent also stops the client's refresh tokens. The user's login sessions stay. "
+            + Confirmation.ASKS + " Refused for the master realm.")
+    String revokeUserConsent(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
+            @ToolArg(description = "clientId of the client, as listed by listUserConsents") @NotBlank String clientId,
+            @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
+            Elicitation elicitation) {
+        String username = users.expect(realm, userId, expectedUsername);
+        UserConsent consent = links.consent(realm, userId, username, clientId);
+        confirmation.require("revokeUserConsent", elicitation, confirm,
+                revokeQuestion(realm, userId, username, consent));
+        links.revokeConsent(realm, userId, clientId);
+        return "Revoked the access of client " + clientId + " to user " + username + " in realm " + realm;
+    }
+
+    static String revokeQuestion(String realm, String userId, String username, UserConsent consent) {
+        String scopes = consent.grantedClientScopes().isEmpty()
+                ? ""
+                : " Granted scopes: " + String.join(", ", consent.grantedClientScopes()) + ".";
+        String offline = consent.offlineAccess() ? " Its offline tokens for the user stop working." : "";
+        return "Revoke the access of client " + consent.clientId() + " to " + UserService.label(username, userId)
+                + " in realm " + realm + "?" + scopes + offline;
+    }
+
 }

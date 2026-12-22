@@ -1,6 +1,8 @@
 package io.github.strengthened.keycloakmcp.service;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -10,12 +12,13 @@ import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.UserResource;
 import org.keycloak.representations.idm.FederatedIdentityRepresentation;
 
+import io.github.strengthened.keycloakmcp.model.UserConsent;
 import io.github.strengthened.keycloakmcp.model.UserFederatedIdentity;
 import io.github.strengthened.keycloakmcp.model.UserFilter;
 import io.github.strengthened.keycloakmcp.model.UserSummary;
 import io.quarkiverse.mcp.server.ToolCallException;
 
-/** A user's ties to the outside: identity provider links. */
+/** A user's ties to the outside: identity provider links and the consents given to clients. */
 @Singleton
 public class UserLinkService {
 
@@ -86,6 +89,39 @@ public class UserLinkService {
 
     public void unlink(String realm, String userId, String provider) {
         KeycloakErrors.run(() -> user(realm, userId).removeFederatedIdentity(provider));
+    }
+
+    public List<UserConsent> consents(String realm, String userId) {
+        return KeycloakErrors.call(() -> user(realm, userId).getConsents().stream()
+                .map(UserLinkService::consent)
+                .toList());
+    }
+
+    /** The consent or offline access this client has from the user, or a refusal that names the user. */
+    public UserConsent consent(String realm, String userId, String username, String clientId) {
+        return consents(realm, userId).stream()
+                .filter(consent -> consent.clientId().equals(clientId))
+                .findFirst()
+                .orElseThrow(() -> new ToolCallException(
+                        "User " + username + " has no consent or offline token for client " + clientId));
+    }
+
+    public void revokeConsent(String realm, String userId, String clientId) {
+        KeycloakErrors.run(() -> user(realm, userId).revokeConsent(clientId));
+    }
+
+    static UserConsent consent(Map<String, Object> consent) {
+        List<String> scopes = consent.get("grantedClientScopes") instanceof List<?> granted
+                ? granted.stream().map(String::valueOf).sorted().toList()
+                : List.of();
+        boolean offline = consent.get("additionalGrants") instanceof List<?> grants && grants.stream()
+                .anyMatch(grant -> grant instanceof Map<?, ?> map && "Offline Token".equals(map.get("key")));
+        return new UserConsent((String) consent.get("clientId"), scopes, instant(consent.get("createdDate")),
+                instant(consent.get("lastUpdatedDate")), offline);
+    }
+
+    private static Instant instant(Object millis) {
+        return millis instanceof Number number ? Instant.ofEpochMilli(number.longValue()) : null;
     }
 
     private UserResource user(String realm, String userId) {

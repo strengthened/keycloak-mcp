@@ -457,6 +457,26 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void revokeUserConsentDialogNamesTheClient() {
+        String realm = createRealm();
+        RealmResource kc = keycloak.realm(realm);
+        ClientRepresentation app = new ClientRepresentation();
+        app.setClientId("app");
+        app.setPublicClient(true);
+        app.setDirectAccessGrantsEnabled(true);
+        kc.clients().create(app).close();
+        kc.users().create(UserHelpdeskToolsTest.user("alice", "alice@example.org", "alice")).close();
+        String alice = kc.users().search("alice", true).getFirst().getId();
+        SessionToolsTest.tokenRequest(realm, Map.of("grant_type", "password", "client_id", "app", "username", "alice",
+                "password", "alice", "scope", "openid offline_access"));
+
+        declines("revokeUserConsent",
+                Map.of("realm", realm, "userId", alice, "expectedUsername", "alice", "clientId", "app"), "alice",
+                alice, "app", realm, "offline tokens");
+        assertEquals(1, kc.users().get(alice).getConsents().size());
+    }
+
+    @Test
     void deleteClientMapperDeclined() {
         ClientRepresentation client = new ClientRepresentation();
         client.setClientId(tmp());

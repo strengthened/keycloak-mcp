@@ -211,6 +211,8 @@ class ToolAnnotationsTest {
             entry("listUserFederatedIdentities", READ),
             entry("linkUserFederatedIdentity", CREATE),
             entry("unlinkUserFederatedIdentity", CHANGE),
+            entry("listUserConsents", READ),
+            entry("revokeUserConsent", CHANGE),
             entry("getUser", READ),
             entry("getUserGroups", READ),
             entry("getUserRoles", READ),
