@@ -34,6 +34,7 @@ class AdminRoutesTest {
             /admin/realms/acme/events?type=LOGIN&user=0b2c                                   | /admin/realms/{realm}/events
             /admin/realms/acme/admin-events                                                  | /admin/realms/{realm}/admin-events
             /admin/realms/acme/client-session-stats                                          | /admin/realms/{realm}/client-session-stats
+            /admin/realms/acme/organizations/6a1e/members/0b2c/membership-type               | /admin/realms/{realm}/organizations/{id}/members/{id}/membership-type
             /realms/master/protocol/openid-connect/token                                     | /realms/{realm}/protocol/openid-connect/token
             /auth/admin/realms/acme/users/0b2c                                               | /admin/realms/{realm}/users/{id}
             """)

@@ -14,7 +14,7 @@ public final class AdminRoutes {
     /** Returned for anything outside {@code /admin} and {@code /realms}. */
     public static final String OTHER = "other";
 
-    // Every literal segment of the @Path values in org.keycloak.admin.client.resource (admin client 26.0.12), plus
+    // Every literal segment of the @Path values in org.keycloak.admin.client.resource (admin client 26.0.13), plus
     // the token endpoint's segments
     private static final Set<String> FIXED = Set.of("activate", "add-models", "admin", "admin-events", "aggregate",
             "associatedPolicies", "attack-detection", "authentication", "authenticator-providers", "authz",
@@ -33,7 +33,8 @@ public final class AdminRoutes {
             "identity-providers", "impersonation", "import", "import-config", "installation", "instances",
             "invitations", "invite-existing-user", "invite-user", "issued-credentials", "js", "keys",
             "ldap-server-capabilities", "localization", "logout", "logout-all", "lower-priority", "management",
-            "mapper-types", "mappers", "members", "metadata", "migrate", "models", "moveAfter", "moveToFirst", "nodes",
+            "mapper-types", "mappers", "members", "membership-type", "metadata", "migrate", "models", "moveAfter",
+            "moveToFirst", "nodes",
             "offline-session-count", "offline-sessions", "optional-client-scopes", "organizations", "partial-export",
             "partialImport", "per-client-config-description", "permission", "permissions", "policies", "policy",
             "profile", "profiles", "protocol", "protocol-mappers", "providers", "push-revocation", "raise-priority",
