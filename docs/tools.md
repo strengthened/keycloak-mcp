@@ -251,11 +251,12 @@ supply `clientSecret` again. A config key given as an empty string is removed.
 `oauth2`) or SAML metadata (`saml`) and returns the config it reads from it. It creates nothing: pass the config, with
 `clientId` and `clientSecret`, to `createIdentityProvider`, or the changed keys to `updateIdentityProvider`.
 `reloadIdentityProviderKeys` has Keycloak fetch the signing keys again: for `oidc`, `keycloak-oidc` and `gitlab` from
-`jwksUrl` when `useJwksUrl` is `true`, for `default-trust` from `jwksUrl` unless `useJwksUrl` is `false`, for `saml` from
-`metadataDescriptorUrl` when `useMetadataDescriptorUrl` is `true` (a SAML import does not set it), and for `google` and
-`linkedin-openid-connect` from their own URLs. Other types are refused. It reads the provider again after you confirm
-and refuses if it changed meanwhile. Both tools ask you to [confirm](configuration.md#confirmations) and show the URL, because Keycloak requests it
-from its own network. The URL must be `http` or `https` without user info; Keycloak follows no redirect.
+`jwksUrl` when `useJwksUrl` is `true`, for `default-trust` from `jwksUrl` unless `useJwksUrl` is `false`, for `saml`
+from `metadataDescriptorUrl` when `useMetadataDescriptorUrl` is `true` (a SAML import does not set it), and for `google`
+and `linkedin-openid-connect` from their own URLs. Other types are refused. It reads the provider again after you
+confirm and refuses if it changed meanwhile. Both tools ask you to [confirm](configuration.md#confirmations) and show
+the URL, because Keycloak requests it from its own network. The URL must be `http` or `https` without user info;
+Keycloak follows no redirect.
 
 `exportIdentityProvider` returns the SAML service provider descriptor to hand to the other party; no other type has
 one. Without a fixed Keycloak hostname, the URLs in it follow the URL the server uses to reach Keycloak, so check them
