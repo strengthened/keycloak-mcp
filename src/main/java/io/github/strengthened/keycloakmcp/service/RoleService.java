@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import jakarta.inject.Inject;
@@ -20,6 +21,7 @@ import org.keycloak.representations.idm.RoleRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.RoleDetail;
 import io.github.strengthened.keycloakmcp.model.RoleSummary;
+import io.github.strengthened.keycloakmcp.model.UpdatedRole;
 import io.quarkiverse.mcp.server.ToolCallException;
 
 @Singleton
@@ -30,6 +32,13 @@ public class RoleService {
 
     /** Realm roles Keycloak creates in every realm, besides {@code default-roles-<realm>}. */
     static final Set<String> BUILT_IN_ROLES = Set.of("offline_access", "uma_authorization");
+
+    /** Description of the {@code attributes} argument of the role update tools. */
+    public static final String ATTRIBUTES_ARG = "Attributes to set, each a list of values, e.g."
+            + " {\"cost-center\": [\"FIN-01\"]}. Supplied keys replace those keys and keep the others; an empty list"
+            + " removes a key";
+
+    private static final int MAX_ATTRIBUTE_LENGTH = 255;
 
     @Inject
     @Caller
@@ -84,6 +93,7 @@ public class RoleService {
                     Boolean.TRUE.equals(representation.isComposite()),
                     Boolean.TRUE.equals(representation.getClientRole()),
                     clientId,
+                    attributes(representation),
                     composites,
                     role.getUserMembers(true, first, max).stream().map(UserService::summary).toList(),
                     role.getRoleGroupMembers(first, max).stream().map(GroupService::summary).toList());
@@ -129,10 +139,15 @@ public class RoleService {
     }
 
     /**
-     * Renames the role or sets its description, sending the stored role back, since Keycloak replaces a left-out
-     * description with null. Renaming a built-in realm role is refused.
+     * Renames the role, sets its description or sets attributes, sending the stored role back, since Keycloak replaces
+     * a left-out description with null and a given attribute map replaces all attributes. Supplied keys replace those
+     * keys, and an empty list removes its key, which Keycloak does not store. Renaming a built-in realm role is refused.
      */
-    public RoleSummary update(String realm, String name, String roleClientId, String newName, String description) {
+    public UpdatedRole update(String realm, String name, String roleClientId, String newName, String description,
+            Map<String, List<String>> attributes) {
+        if (attributes != null) {
+            checkAttributes(attributes);
+        }
         RoleRepresentation found = find(realm, name, roleClientId);
         if (newName != null && !newName.equals(name) && roleClientId == null && isBuiltIn(realm, name)) {
             throw new ToolCallException("Role " + name + " is built into Keycloak and cannot be renamed. Nothing was"
@@ -147,9 +162,39 @@ public class RoleService {
             if (description != null) {
                 role.setDescription(description);
             }
+            if (attributes != null) {
+                Map<String, List<String>> merged = new HashMap<>(attributes(role));
+                merged.putAll(attributes);
+                role.setAttributes(merged);
+            }
             byId.updateRole(role.getId(), role);
-            return summary(byId.getRole(role.getId()));
+            RoleRepresentation updated = byId.getRole(role.getId());
+            return new UpdatedRole(updated.getId(), updated.getName(), updated.getDescription(),
+                    Boolean.TRUE.equals(updated.isComposite()), Boolean.TRUE.equals(updated.getClientRole()),
+                    attributes(updated));
         });
+    }
+
+    /** Keycloak stores keys and values of at most 255 characters and answers a longer one with a bare 500. */
+    private static void checkAttributes(Map<String, List<String>> attributes) {
+        attributes.forEach((key, values) -> {
+            if (key.isBlank()) {
+                throw new ToolCallException("An attribute name cannot be blank. Nothing was changed.");
+            }
+            if (values == null || values.stream().anyMatch(Objects::isNull)) {
+                throw new ToolCallException("Attribute " + key + " and its values cannot be null; send an empty list"
+                        + " to remove it. Nothing was changed.");
+            }
+            if (key.length() > MAX_ATTRIBUTE_LENGTH
+                    || values.stream().anyMatch(value -> value.length() > MAX_ATTRIBUTE_LENGTH)) {
+                throw new ToolCallException("Attribute names and values take at most " + MAX_ATTRIBUTE_LENGTH
+                        + " characters. Nothing was changed.");
+            }
+        });
+    }
+
+    private static Map<String, List<String>> attributes(RoleRepresentation role) {
+        return role.getAttributes() == null ? Map.of() : role.getAttributes();
     }
 
     private static boolean isBuiltIn(String realm, String name) {

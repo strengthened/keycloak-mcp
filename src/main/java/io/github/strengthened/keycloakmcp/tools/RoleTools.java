@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.tools;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import jakarta.inject.Inject;
@@ -16,6 +17,7 @@ import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.RoleDetail;
 import io.github.strengthened.keycloakmcp.model.RoleSummary;
+import io.github.strengthened.keycloakmcp.model.UpdatedRole;
 import io.github.strengthened.keycloakmcp.service.AdminGrants;
 import io.github.strengthened.keycloakmcp.service.UserService;
 import io.github.strengthened.keycloakmcp.service.RoleService;
@@ -63,7 +65,7 @@ public class RoleTools {
                 max.orElse(null));
     }
 
-    @Tool(title = "Get role", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a realm role, or a client role when clientId is given: the roles it contains if composite"
+    @Tool(title = "Get role", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Get a realm role, or a client role when clientId is given: its attributes, the roles it contains if composite"
             + " (client roles with their clientId), and the users and groups that hold it directly, at most `max` of each"
             + " starting at `first`. Holders through groups or composite roles are not listed.")
     RoleDetail getRole(
@@ -120,13 +122,15 @@ public class RoleTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Update realm role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Rename a realm role or change its description; what is not supplied stays. Holders keep the role under its new name, but apps that check the old name stop matching. Renaming the built-in roles (default-roles-<realm>, offline_access, uma_authorization) is refused. Refused for the master realm.")
-    RoleSummary updateRealmRole(
+    @Tool(title = "Update realm role", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Rename a realm role, change its description or set attributes; what is not supplied stays. Holders keep the role under its new name, but apps that check the old name stop matching. Renaming the built-in roles (default-roles-<realm>, offline_access, uma_authorization) is refused. Refused for the master realm.")
+    UpdatedRole updateRealmRole(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Realm role name") @NotBlank String name,
             @ToolArg(description = "New name, unique in the realm") Optional<String> newName,
-            @ToolArg(description = "What the role grants") Optional<String> description) {
-        return roles.update(realm, name, null, newName.filter(n -> !n.isBlank()).orElse(null), description.orElse(null));
+            @ToolArg(description = "What the role grants") Optional<String> description,
+            @ToolArg(description = RoleService.ATTRIBUTES_ARG) Optional<Map<String, List<String>>> attributes) {
+        return roles.update(realm, name, null, newName.filter(n -> !n.isBlank()).orElse(null), description.orElse(null),
+                attributes.orElse(null));
     }
 
     @ToolGuardrails(input = ProtectMaster.class)

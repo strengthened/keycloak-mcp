@@ -1,6 +1,7 @@
 package io.github.strengthened.keycloakmcp.model;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * A realm role, or a client role when {@code clientId} is set. {@code users} and {@code groups} hold the role directly,
@@ -13,6 +14,7 @@ public record RoleDetail(
         boolean composite,
         boolean clientRole,
         String clientId,
+        Map<String, List<String>> attributes,
         List<Composite> composites,
         List<UserSummary> users,
         List<GroupSummary> groups) {

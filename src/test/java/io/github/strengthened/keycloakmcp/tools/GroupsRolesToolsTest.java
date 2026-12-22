@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -237,6 +238,62 @@ class GroupsRolesToolsTest {
 
     List<String> composites(String role) {
         return kc().roles().get(role).getRoleComposites().stream().map(RoleRepresentation::getName).sorted().toList();
+    }
+
+    @Test
+    void roleAttributesAreSetReplacedAndRemovedKeyByKey() {
+        RoleRepresentation r1 = realmRole("r1");
+        r1.setDescription("one");
+        r1.setAttributes(Map.of("keep", List.of("k"), "cost", List.of("1"), "drop", List.of("d")));
+        kc().roles().get("r1").update(r1);
+
+        call("updateRealmRole",
+                args("name", "r1", "attributes", Map.of("cost", List.of("2", "3"), "new", List.of("n"), "drop", List.of())),
+                ok(role -> {
+                    assertEquals("r1", role.get("name").asText());
+                    assertEquals("one", role.get("description").asText());
+                    assertEquals("3", role.at("/attributes/cost/1").asText(), role.toString());
+                }));
+
+        assertEquals(Map.of("keep", List.of("k"), "cost", List.of("2", "3"), "new", List.of("n")),
+                realmRole("r1").getAttributes());
+        assertEquals("one", realmRole("r1").getDescription());
+        call("getRole", args("name", "r1"), ok(role -> {
+            assertEquals("k", role.at("/attributes/keep/0").asText(), role.toString());
+            assertEquals(3, role.get("attributes").size(), role.toString());
+        }));
+    }
+
+    @Test
+    void clientRolesTakeAttributes() {
+        call("updateClientRole", args("clientId", "api", "name", "read", "attributes", Map.of("tier", List.of("gold"))),
+                ok(role -> assertEquals("gold", role.at("/attributes/tier/0").asText(), role.toString())));
+        call("getRole", args("clientId", "api", "name", "read"),
+                ok(role -> assertEquals("gold", role.at("/attributes/tier/0").asText(), role.toString())));
+    }
+
+    @Test
+    void refusesAttributesKeycloakCannotStore() {
+        String longest = "x".repeat(255);
+        String tooLong = "x".repeat(256);
+
+        assertAll(
+                () -> call("updateRealmRole", args("name", "r1", "attributes", Map.of("k", List.of(tooLong))),
+                        error("at most 255 characters", "Nothing was changed.")),
+                () -> call("updateRealmRole", args("name", "r1", "attributes", Map.of(tooLong, List.of("v"))),
+                        error("at most 255 characters", "Nothing was changed.")),
+                () -> call("updateRealmRole", args("name", "r1", "attributes", Map.of(" ", List.of("v"))),
+                        error("cannot be blank", "Nothing was changed.")),
+                () -> call("updateRealmRole",
+                        args("name", "r1", "attributes", Map.of("k", Collections.singletonList(null))),
+                        error("cannot be null", "Nothing was changed.")),
+                () -> call("updateClientRole",
+                        args("clientId", "api", "name", "read", "attributes", Map.of("k", List.of(tooLong))),
+                        error("at most 255 characters")));
+        assertEquals(null, realmRole("r1").getDescription());
+        call("getRole", args("name", "r1"), ok(role -> assertEquals(0, role.get("attributes").size(), role.toString())));
+        call("updateRealmRole", args("name", "r1", "attributes", Map.of(longest, List.of(longest))),
+                ok(role -> assertEquals(longest, role.get("attributes").get(longest).get(0).asText())));
     }
 
     @Test
