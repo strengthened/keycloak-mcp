@@ -228,6 +228,25 @@ class UserLinkToolsTest {
     }
 
     @Test
+    void linksAndConsentsAreRefusedForMaster() {
+        McpStreamableTestClient client = McpClients.connected();
+        Map<String, Object> target = Map.of("realm", "master", "userId", alice, "expectedUsername", "alice",
+                "provider", "corp", "externalUserId", "e", "externalUsername", "n", "clientId", "app", "confirm",
+                true);
+
+        for (String tool : List.of("linkUserFederatedIdentity", "unlinkUserFederatedIdentity", "revokeUserConsent")) {
+            client.when()
+                    .toolsCall(tool, target, response -> {
+                        assertTrue(response.isError());
+                        assertTrue(text(response).startsWith(tool + " is refused for the master"), text(response));
+                    })
+                    .thenAssertResults();
+        }
+
+        client.disconnect();
+    }
+
+    @Test
     void listAndRevokeConsentsAfterConfirmation() throws Exception {
         String offline = offlineToken("bob");
         String consented = consent("bob");
