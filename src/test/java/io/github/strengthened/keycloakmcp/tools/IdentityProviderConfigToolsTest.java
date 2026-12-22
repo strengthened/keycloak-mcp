@@ -320,27 +320,51 @@ class IdentityProviderConfigToolsTest {
         });
     }
 
-    @Test
-    void parsingRefusesAPrivateKeyInAnyForm() throws Exception {
-        byte[] der = keyPair().getPrivate().getEncoded();
-        String message = "The content holds a private key, which is never sent to Keycloak. Give the certificate or"
-                + " the public key only.";
+    static final String PRIVATE = "The content holds a private key, which is never sent to Keycloak. Give the"
+            + " certificate or the public key only.";
+    static final String NOT_A_CERTIFICATE = "The content is not one X.509 certificate in PEM form. Nothing was sent to Keycloak.";
+    static final String NOT_A_PUBLIC_KEY = "The content is not one public key in PEM form. Nothing was sent to Keycloak.";
+    static final String NOT_A_JWKS = "The content is not a JSON Web Key Set. Nothing was sent to Keycloak.";
 
-        fails("parseIdentityProviderCertificate", certificateArgs("CERTIFICATE_PEM", pem("PRIVATE KEY", der)), message);
-        fails("parseIdentityProviderCertificate",
-                certificateArgs("PUBLIC_KEY_PEM", Base64.getEncoder().encodeToString(der)), message);
-        fails("parseIdentityProviderCertificate",
-                certificateArgs("JWKS", "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"AQAB\",\"e\":\"AQAB\",\"d\":\"AQAB\"}]}"),
-                message);
-        fails("parseIdentityProviderCertificate",
-                certificateArgs("CERTIFICATE_PEM", "{\"kty\":\"oct\",\"k\":\"c2VjcmV0\"}"), message);
+    static void parsingFails(String format, String content, String message) {
+        fails("parseIdentityProviderCertificate", certificateArgs(format, content), message);
     }
 
     @Test
-    void parsingNamesTheFormatKeycloakCouldNotRead() {
-        fails("parseIdentityProviderCertificate", certificateArgs("CERTIFICATE_PEM", "not a certificate"),
-                "Keycloak could not read the content as CERTIFICATE_PEM.");
-        fails("parseIdentityProviderCertificate", certificateArgs("JWKS", "not json"),
-                "Keycloak could not read the content as JWKS.");
+    void parsingRefusesAPrivateKeyInAnyForm() throws Exception {
+        byte[] der = keyPair().getPrivate().getEncoded();
+        String bare = Base64.getEncoder().encodeToString(der);
+
+        parsingFails("CERTIFICATE_PEM", pem("PRIVATE KEY", der), PRIVATE);
+        parsingFails("CERTIFICATE_PEM", pem("CERTIFICATE", der), NOT_A_CERTIFICATE);
+        parsingFails("PUBLIC_KEY_PEM", bare, NOT_A_PUBLIC_KEY);
+        parsingFails("PUBLIC_KEY_PEM", pem("PUBLIC KEY", der), NOT_A_PUBLIC_KEY);
+        parsingFails("JWKS", "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"AQAB\",\"e\":\"AQAB\",\"d\":\"AQAB\"}]}", PRIVATE);
+        parsingFails("JWKS", "{\"keys\":[{\"kty\":\"oct\",\"k\":\"c2VjcmV0\"}]}", PRIVATE);
+    }
+
+    @Test
+    void parsingRefusesContentThatIsNotWhollyTheDeclaredFormat() {
+        String secret = "{\"kty\":\"RSA\",\"d\":\"AQAB\"}";
+
+        parsingFails("JWKS", "{\"keys\":[]} " + secret, NOT_A_JWKS);
+        parsingFails("JWKS", "{\"keys\":[{\"kty\":\"RSA\",\"d\":\"AQAB\",}]}", NOT_A_JWKS);
+        parsingFails("JWKS", secret, NOT_A_JWKS);
+        parsingFails("CERTIFICATE_PEM", secret, NOT_A_CERTIFICATE);
+        parsingFails("CERTIFICATE_PEM", pem("CERTIFICATE", Base64.getDecoder().decode(realmCertificate())) + secret,
+                NOT_A_CERTIFICATE);
+        parsingFails("PUBLIC_KEY_PEM", "not a key", NOT_A_PUBLIC_KEY);
+    }
+
+    @Test
+    void parsingNamesTheFormatKeycloakCouldNotRead() throws Exception {
+        RSAPublicKey key = (RSAPublicKey) keyPair().getPublic();
+        Base64.Encoder url = Base64.getUrlEncoder().withoutPadding();
+        // Keycloak takes the set's signing key, and this set has only an encryption key
+        String jwks = "{\"keys\":[{\"kty\":\"RSA\",\"use\":\"enc\",\"kid\":\"enc-1\",\"n\":\""
+                + url.encodeToString(key.getModulus().toByteArray()) + "\",\"e\":\""
+                + url.encodeToString(key.getPublicExponent().toByteArray()) + "\"}]}";
+
+        parsingFails("JWKS", jwks, "Keycloak could not read the content as JWKS.");
     }
 }

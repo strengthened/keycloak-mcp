@@ -2,7 +2,6 @@ package io.github.strengthened.keycloakmcp.service;
 
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -136,14 +135,11 @@ public class IdentityProviderConfigService {
      * Has Keycloak read a certificate, public key or JWKS into the values a provider config takes; stores nothing.
      */
     public IdentityProviderCertificate parseCertificate(String realm, CertificateFormat format, String content) {
-        if (PrivateKeys.in(content)) {
-            throw new ToolCallException("The content holds a private key, which is never sent to Keycloak. Give the"
-                    + " certificate or the public key only.");
-        }
+        byte[] upload = KeyMaterial.publicOnly(format, content);
         CertificateRepresentation read = KeycloakErrors.call(() -> {
             try {
                 return keycloak.proxy(IdentityProvidersProxy.class).uploadCertificate(realm, format.keycloakName(),
-                        content.getBytes(StandardCharsets.UTF_8));
+                        upload);
             } catch (WebApplicationException e) {
                 // Keycloak answers unreadable content with a 400 or a bare 500
                 int status = e.getResponse().getStatus();
