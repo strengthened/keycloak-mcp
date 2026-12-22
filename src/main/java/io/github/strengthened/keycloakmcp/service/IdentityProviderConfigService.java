@@ -100,16 +100,19 @@ public class IdentityProviderConfigService {
     /**
      * Has Keycloak fetch the provider's signing keys again and says whether it did.
      *
-     * @param confirm runs before the request with the keys URL stored in the provider, or empty when the config names
-     *        none; it throws to refuse
+     * @param confirm runs before the request with the URL Keycloak will fetch, or empty when it fetches none; it
+     *        throws to refuse. The provider is read again afterwards, so a change made meanwhile refuses the reload.
      */
     public String reloadKeys(String realm, String alias, Consumer<Optional<String>> confirm) {
-        IdentityProviderRepresentation provider = providers.find(realm, alias);
-        if (!provider.isEnabled()) {
-            throw new ToolCallException(
-                    "Identity provider " + alias + " is disabled, so Keycloak cannot reload its keys.");
+        IdentityProviderRepresentation provider = reloadable(realm, alias);
+        Optional<String> url = keysUrl(provider).map(IdentityProviderConfigService::httpUrl);
+        confirm.accept(url);
+        IdentityProviderRepresentation now = reloadable(realm, alias);
+        if (!now.getProviderId().equals(provider.getProviderId())
+                || !keysUrl(now).map(IdentityProviderConfigService::httpUrl).equals(url)) {
+            throw new ToolCallException("Identity provider " + alias
+                    + " changed while you were asked to confirm. Nothing was reloaded.");
         }
-        confirm.accept(keysUrl(provider).map(IdentityProviderConfigService::httpUrl));
         boolean reloaded = KeycloakErrors.call(() -> {
             try {
                 return keycloak.realm(realm).identityProviders().get(alias).reloadKeys();
@@ -152,15 +155,39 @@ public class IdentityProviderConfigService {
         return new IdentityProviderCertificate(read.getPublicKey(), read.getCertificate(), read.getKid());
     }
 
-    /** The URL Keycloak reads the provider's keys from, as far as its config names one. */
-    private static Optional<String> keysUrl(IdentityProviderRepresentation provider) {
-        Map<String, String> config = provider.getConfig() == null ? Map.of() : provider.getConfig();
-        boolean saml = SAML.equals(provider.getProviderId());
-        if (!Boolean.parseBoolean(config.get(saml ? "useMetadataDescriptorUrl" : "useJwksUrl"))) {
-            return Optional.empty();
+    private IdentityProviderRepresentation reloadable(String realm, String alias) {
+        IdentityProviderRepresentation provider = providers.find(realm, alias);
+        if (!provider.isEnabled()) {
+            throw new ToolCallException(
+                    "Identity provider " + alias + " is disabled, so Keycloak cannot reload its keys.");
         }
-        return Optional.ofNullable(config.get(saml ? "metadataDescriptorUrl" : "jwksUrl"))
-                .filter(url -> !url.isBlank());
+        return provider;
+    }
+
+    /**
+     * The URL a key reload makes Keycloak 26.8.4 fetch, per provider type; empty when it fetches none. A type not
+     * listed here is refused, because this server cannot say what its reload would request.
+     */
+    static Optional<String> keysUrl(IdentityProviderRepresentation provider) {
+        Map<String, String> config = provider.getConfig() == null ? Map.of() : provider.getConfig();
+        return switch (provider.getProviderId()) {
+            case "oidc", "keycloak-oidc", "gitlab" -> url(config, config.get("useJwksUrl"), "jwksUrl");
+            // Without useJwksUrl, a trust provider that has a JWKS URL uses it
+            case "default-trust" -> url(config, config.getOrDefault("useJwksUrl", "true"), "jwksUrl");
+            case SAML -> url(config, config.get("useMetadataDescriptorUrl"), "metadataDescriptorUrl");
+            // These two overwrite the stored URL with their own
+            case "google" -> Optional.of("https://www.googleapis.com/oauth2/v3/certs");
+            case "linkedin-openid-connect" ->
+                Optional.of("https://www.linkedin.com/oauth/.well-known/openid-configuration");
+            default -> throw new ToolCallException("Keycloak cannot reload keys for a " + provider.getProviderId()
+                    + " provider; reloadIdentityProviderKeys takes default-trust, gitlab, google, keycloak-oidc,"
+                    + " linkedin-openid-connect, oidc, saml.");
+        };
+    }
+
+    private static Optional<String> url(Map<String, String> config, String used, String key) {
+        return Boolean.parseBoolean(used) ? Optional.ofNullable(config.get(key)).filter(value -> !value.isBlank())
+                : Optional.empty();
     }
 
     /** The URL in ASCII form, so the confirmation question shows no invisible or look-alike characters. */

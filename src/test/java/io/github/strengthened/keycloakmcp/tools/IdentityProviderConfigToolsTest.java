@@ -367,4 +367,13 @@ class IdentityProviderConfigToolsTest {
 
         parsingFails("JWKS", jwks, "Keycloak could not read the content as JWKS.");
     }
+
+    @Test
+    void reloadOfKeysRefusesATypeKeycloakDoesNotReload() {
+        String alias = createProvider("oauth2", Map.of("clientId", "c", "clientSecret", "s", "authorizationUrl",
+                "https://idp.example/auth", "tokenUrl", "https://idp.example/token", "userInfoUrl",
+                "https://idp.example/userinfo"), true);
+
+        fails("reloadIdentityProviderKeys", confirmed(alias), "Keycloak cannot reload keys for a oauth2 provider;");
+    }
 }
