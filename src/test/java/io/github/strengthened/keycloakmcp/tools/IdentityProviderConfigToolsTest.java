@@ -1,0 +1,156 @@
+package io.github.strengthened.keycloakmcp.tools;
+
+import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.readTree;
+import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.keycloak.admin.client.Keycloak;
+import org.keycloak.admin.client.resource.RealmResource;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.github.strengthened.keycloakmcp.McpClients;
+import io.quarkiverse.mcp.server.test.McpAssured.McpStreamableTestClient;
+import io.quarkus.test.junit.QuarkusTest;
+
+/** Keycloak fetches from itself here: inside its container it listens on port 8080, so no test leaves the machine. */
+@QuarkusTest
+class IdentityProviderConfigToolsTest {
+
+    static final String ACME = "http://localhost:8080/realms/acme";
+    static final String DISCOVERY = ACME + "/.well-known/openid-configuration";
+    static final String SAML_METADATA = ACME + "/protocol/saml/descriptor";
+
+    @Inject
+    Keycloak keycloak;
+
+    RealmResource acme() {
+        return keycloak.realm("acme");
+    }
+
+    static String throwawayAlias() {
+        return "tmp-idp-config-" + UUID.randomUUID();
+    }
+
+    @AfterEach
+    void deleteThrowaways() {
+        acme().identityProviders().findAll().stream()
+                .filter(provider -> provider.getAlias().startsWith("tmp-idp-config-"))
+                .forEach(provider -> acme().identityProviders().get(provider.getAlias()).remove());
+    }
+
+    static Map<String, Object> importArgs(String providerId, String url) {
+        return Map.of("realm", "acme", "providerId", providerId, "url", url, "confirm", true);
+    }
+
+    static Map<String, String> config(String json) throws Exception {
+        return new ObjectMapper().readerForMapOf(String.class).readValue(json);
+    }
+
+    /** Calls the tool and expects a failure whose message starts with {@code message}. */
+    static void fails(String tool, Map<String, Object> arguments, String message) {
+        McpStreamableTestClient client = McpClients.connected();
+        client.when()
+                .toolsCall(tool, arguments, response -> {
+                    assertTrue(response.isError(), text(response));
+                    assertTrue(text(response).startsWith(message), text(response));
+                })
+                .thenAssertResults();
+        client.disconnect();
+    }
+
+    @Test
+    void importOfADiscoveryDocumentGivesAConfigThatCreatesAProvider() {
+        String alias = throwawayAlias();
+        Map<String, String> imported = new HashMap<>();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("importIdentityProviderConfig", importArgs("oidc", DISCOVERY), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode config = readTree(text(response));
+                    assertEquals(ACME, config.get("issuer").asText());
+                    assertEquals(ACME + "/protocol/openid-connect/auth", config.get("authorizationUrl").asText());
+                    assertEquals(ACME + "/protocol/openid-connect/token", config.get("tokenUrl").asText());
+                    assertEquals(ACME + "/protocol/openid-connect/certs", config.get("jwksUrl").asText());
+                    config.fields().forEachRemaining(e -> imported.put(e.getKey(), e.getValue().asText()));
+                })
+                .thenAssertResults();
+        imported.put("clientId", "acme-broker");
+        imported.put("clientSecret", "s3cret-value");
+        client.when()
+                .toolsCall("createIdentityProvider",
+                        Map.of("realm", "acme", "alias", alias, "providerId", "oidc", "config", imported),
+                        response -> assertFalse(response.isError(), text(response)))
+                .thenAssertResults();
+
+        client.disconnect();
+        assertEquals(ACME, acme().identityProviders().get(alias).toRepresentation().getConfig().get("issuer"));
+    }
+
+    @Test
+    void importOfSamlMetadataGivesTheSignOnUrlAndCertificate() {
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("importIdentityProviderConfig", importArgs("saml", SAML_METADATA), response -> {
+                    assertFalse(response.isError(), text(response));
+                    JsonNode config = readTree(text(response));
+                    assertEquals(ACME + "/protocol/saml", config.get("singleSignOnServiceUrl").asText());
+                    assertFalse(config.get("signingCertificate").asText().isBlank());
+                })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void importRefusesATypeWithNoMetadataDocument() {
+        fails("importIdentityProviderConfig", importArgs("google", DISCOVERY),
+                "Keycloak imports a config only for oidc, keycloak-oidc, oauth2, saml, not for google.");
+    }
+
+    @Test
+    void importRefusesAUrlThatIsNotPlainHttpOrHttps() {
+        String message = "The URL must be an absolute http or https URL with a host and without user info.";
+        fails("importIdentityProviderConfig", importArgs("oidc", "file:///etc/passwd"), message);
+        fails("importIdentityProviderConfig", importArgs("oidc", "http://admin:pw@localhost:8080/x"), message);
+        fails("importIdentityProviderConfig", importArgs("oidc", "not a url"), message);
+        fails("importIdentityProviderConfig", importArgs("oidc", "/realms/acme"), message);
+    }
+
+    @Test
+    void importRefusesADocumentThatIsNotMetadataOfThatType() {
+        fails("importIdentityProviderConfig", importArgs("oidc", ACME), ACME
+                + " is not an OpenID Connect discovery document: it gives no authorizationUrl and tokenUrl.");
+    }
+
+    @Test
+    void importNamesTheUrlWhenKeycloakCannotReadIt() {
+        String url = "http://localhost:1/metadata";
+        fails("importIdentityProviderConfig", importArgs("oidc", url), "Keycloak could not import from " + url
+                + ": it must answer with an OpenID Connect discovery document, without a redirect.");
+        fails("importIdentityProviderConfig", importArgs("saml", DISCOVERY), "Keycloak could not import from "
+                + DISCOVERY + ": it must answer with SAML metadata, without a redirect.");
+    }
+
+    @Test
+    void importIsRefusedForMasterAndWithoutConfirm() {
+        fails("importIdentityProviderConfig",
+                Map.of("realm", "master", "providerId", "oidc", "url", DISCOVERY, "confirm", true),
+                "importIdentityProviderConfig is refused for the master realm");
+        fails("importIdentityProviderConfig", Map.of("realm", "acme", "providerId", "oidc", "url", DISCOVERY),
+                "importIdentityProviderConfig is destructive and runs only with confirm=true.");
+    }
+}

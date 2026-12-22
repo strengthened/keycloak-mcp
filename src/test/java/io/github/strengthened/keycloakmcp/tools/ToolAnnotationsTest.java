@@ -42,6 +42,9 @@ class ToolAnnotationsTest {
     /** Changes existing state again on each call. */
     static final Hints STEP = new Hints(false, true, false, false);
 
+    /** Has Keycloak fetch a URL and changes no configuration. */
+    static final Hints FETCH = new Hints(false, false, true, true);
+
     static final Map<String, Hints> EXPECTED = Map.ofEntries(
             // AuthenticationFlowTools
             entry("listAuthenticationFlows", READ),
@@ -121,6 +124,8 @@ class ToolAnnotationsTest {
             entry("moveGroup", CHANGE),
             entry("assignGroupRole", ADD),
             entry("unassignGroupRole", CHANGE),
+            // IdentityProviderConfigTools
+            entry("importIdentityProviderConfig", FETCH),
             // IdentityProviderMapperTools
             entry("listIdentityProviderMapperTypes", READ),
             entry("addIdentityProviderMapper", CREATE),

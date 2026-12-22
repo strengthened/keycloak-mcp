@@ -587,6 +587,15 @@ class ConfirmElicitationToolsTest {
     }
 
     @Test
+    void importIdentityProviderConfigDeclinedThenAccepted() {
+        String url = "http://localhost:8080/realms/acme/.well-known/openid-configuration";
+        Map<String, Object> args = Map.of("realm", "acme", "providerId", "oidc", "url", url);
+
+        declines("importIdentityProviderConfig", args, url, "acme");
+        accepts("importIdentityProviderConfig", args);
+    }
+
+    @Test
     void deleteIdentityProviderMapperDeclinedThenAccepted() {
         String alias = createProvider();
         String name = addProviderMapper(alias);
