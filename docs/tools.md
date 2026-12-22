@@ -17,8 +17,9 @@ except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `add
 `moveFlowExecution`, `moveRequiredAction`, `resetPassword`,
 `regenerateClientSecret`, `sendActionsEmail`, `testSmtpSettings`, `inviteOrganizationMember`,
 `resendOrganizationInvitation`, `logoutUser` and `logoutRealm`. Only the
-[documentation tools](#keycloak-documentation) reach outside Keycloak, and `sendActionsEmail`, `testSmtpSettings`,
-`inviteOrganizationMember` and `resendOrganizationInvitation`, which have Keycloak send an email.
+[documentation tools](#keycloak-documentation) reach outside Keycloak, `sendActionsEmail`, `testSmtpSettings`,
+`inviteOrganizationMember` and `resendOrganizationInvitation`, which have Keycloak send an email, and
+`importIdentityProviderConfig` and `reloadIdentityProviderKeys`, which have Keycloak fetch a URL.
 
 With `MCP_READ_ONLY=true` the server lists and runs only the read-only tools; see
 [Read-only mode](configuration.md#read-only-mode).
@@ -244,7 +245,25 @@ A `clientSecret` in the config is write-only. The create and update tools accept
 `MCP_CLIENT_SECRETS_ENABLED`, and no tool returns it: results show `**********`. An update that leaves the secret out
 keeps the stored one, unless it changes where the secret is sent (`tokenUrl`, `tokenIntrospectionUrl`, `clientId`,
 `baseUrl` or `clientAuthMethod`). Keycloak then refuses with "Client secret must be re-entered ...", and the update must
-supply `clientSecret` again.
+supply `clientSecret` again. A config key given as an empty string is removed.
+
+`importIdentityProviderConfig` has Keycloak fetch an OpenID Connect discovery document (`oidc`, `keycloak-oidc`,
+`oauth2`) or SAML metadata (`saml`) and returns the config it reads from it. It creates nothing: pass the config, with
+`clientId` and `clientSecret`, to `createIdentityProvider`, or the changed keys to `updateIdentityProvider`.
+`reloadIdentityProviderKeys` has Keycloak fetch the signing keys again, from `jwksUrl` when `useJwksUrl` is `true`, or
+for `saml` from `metadataDescriptorUrl` when `useMetadataDescriptorUrl` is `true`; a SAML import does not set the
+latter. Both tools ask you to [confirm](configuration.md#confirmations) and show the URL, because Keycloak requests it
+from its own network. The URL must be `http` or `https` without user info; Keycloak follows no redirect.
+
+`exportIdentityProvider` returns the SAML service provider descriptor to hand to the other party; no other type has
+one. Without a fixed Keycloak hostname, the URLs in it follow the URL the server uses to reach Keycloak, so check them
+before you send it. `parseIdentityProviderCertificate` turns a certificate, public key or JWKS into `publicKey`,
+`certificate` and `kid` and stores nothing. To use the result, set `signingCertificate` on a `saml` provider, or
+`publicKeySignatureVerifier`, `publicKeySignatureVerifierKeyId` and `useJwksUrl` `false` on an OIDC one. It refuses
+content that holds a private key.
+
+`listIdentityProviders` also filters by `search` (alias and display name), `type` or `capability`, and `realmOnly`, and
+pages with `first` and `max`. Without `max`, Keycloak returns at most 100 providers.
 
 | Tool | Effect | Example prompt |
 |---|---|---|
@@ -255,6 +274,10 @@ supply `clientSecret` again.
 | `updateIdentityProvider` | destructive | "Point corporate-oidc in acme at the authorization URL `https://idp.corp/v2/auth`." |
 | `updateIdentityProvider`† (disable) | destructive | "Turn off the github provider in realm acme." |
 | `deleteIdentityProvider`† | destructive | "Remove the old-saml provider from realm acme." |
+| `importIdentityProviderConfig`† | additive | "Set up an OIDC provider in acme for `https://idp.corp/realms/staff` from its discovery document." |
+| `exportIdentityProvider` | read-only | "Give me the SAML metadata of partner-saml in acme so I can send it to the partner." |
+| `reloadIdentityProviderKeys`† | additive | "The partner rotated their keys; make corporate-oidc in acme fetch them again." |
+| `parseIdentityProviderCertificate` | read-only | "Here is the partner's new certificate. Use it for partner-saml in acme." |
 
 `getIdentityProvider` also lists the provider's mappers, described next.
 

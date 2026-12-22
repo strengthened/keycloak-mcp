@@ -34,6 +34,14 @@ The risks to know about:
   read-only. Inviting or resending an invitation has Keycloak email a real person at once; the email cannot be taken
   back, and revoking the invitation only stops its link. Making a member `MANAGED` arms the deletion of the account
   on a later removal. See [Organizations](tools.md#organizations).
+- **Identity provider tools make Keycloak fetch URLs and change what it trusts.** `importIdentityProviderConfig` and
+  `reloadIdentityProviderKeys` have Keycloak request a URL from its own network, so it can reach internal hosts that
+  you cannot; success or failure alone tells whether something answers there. Both ask for confirmation and show the
+  URL; read it. `updateIdentityProvider` stores `jwksUrl` or `metadataDescriptorUrl` without asking, and Keycloak then
+  fetches the stored URL on its own during sign-ins. The keys and certificates of a provider decide whose sign-ins the
+  realm accepts, so a wrong one can let the wrong party sign users in. `addReadTokenRoleOnCreate` lets new users of a
+  provider read their stored external token. The exported SAML descriptor can carry internal Keycloak URLs. See
+  [Identity providers](tools.md#identity-providers).
 - **Helpdesk tools reach people and lock them out.** `sendActionsEmail` has Keycloak email a real person, and each
   call sends another email with links that work for their lifespan; the email cannot be taken back.
   `deleteUserCredential` on a password or the only OTP device leaves the user unable to log in that way until it is
