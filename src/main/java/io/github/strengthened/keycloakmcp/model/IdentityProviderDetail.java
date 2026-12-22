@@ -17,6 +17,7 @@ public record IdentityProviderDetail(
         boolean storeToken,
         boolean linkOnly,
         boolean hideOnLogin,
+        boolean addReadTokenRoleOnCreate,
         String firstBrokerLoginFlowAlias,
         boolean firstBrokerLoginFlowFromRealm,
         String postBrokerLoginFlowAlias,
