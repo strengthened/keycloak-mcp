@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -14,6 +15,9 @@ import io.github.strengthened.keycloakmcp.guard.Confirmation;
 import io.github.strengthened.keycloakmcp.guard.RequireConfirmFlag;
 import io.github.strengthened.keycloakmcp.model.IdentityProviderDetail;
 import io.github.strengthened.keycloakmcp.model.IdentityProviderInput;
+import io.github.strengthened.keycloakmcp.model.IdentityProviderQuery;
+import io.github.strengthened.keycloakmcp.model.ProviderCapability;
+import io.github.strengthened.keycloakmcp.model.ProviderTypeFilter;
 import io.github.strengthened.keycloakmcp.model.IdentityProviderSummary;
 import io.github.strengthened.keycloakmcp.model.IdentityProviderType;
 import io.github.strengthened.keycloakmcp.service.IdentityProviderService;
@@ -36,10 +40,17 @@ public class IdentityProviderTools {
         return providers.types();
     }
 
-    @Tool(title = "List identity providers", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the identity providers of a realm: alias, display name, type id and whether it is enabled.")
+    @Tool(title = "List identity providers", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "List the identity providers of a realm: alias, display name, type id and whether it is enabled. Keycloak returns at most 100 unless max says otherwise; page with first and max. Give type or capability, not both.")
     List<IdentityProviderSummary> listIdentityProviders(
-            @ToolArg(description = "Realm name") @NotBlank String realm) {
-        return providers.list(realm);
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "Matched against alias and display name: a prefix, *text* for contains, or \"text\" for exact") Optional<String> search,
+            @ToolArg(description = "Only providers that can be used this way") Optional<ProviderTypeFilter> type,
+            @ToolArg(description = "Only providers with this capability; USER_LINKING: users can link an account to it") Optional<ProviderCapability> capability,
+            @ToolArg(description = "true to leave out providers linked to an organization") Optional<Boolean> realmOnly,
+            @ToolArg(description = "Number of providers to skip") Optional<@Min(0) Integer> first,
+            @ToolArg(description = "Max providers to return; default 100") Optional<@Min(1) Integer> max) {
+        return providers.list(realm, new IdentityProviderQuery(search.orElse(null), type.orElse(null),
+                capability.orElse(null), realmOnly.orElse(null), first.orElse(null), max.orElse(null)));
     }
 
     @Tool(title = "Get identity provider", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show an identity provider by alias: display name, type id, enabled, trustEmail, storeToken, linkOnly, hideOnLogin, first and post broker login flows, its config map, and its mappers with name, type, sync mode and config. A clientSecret in the config is always masked. When the provider sets no first broker login flow, firstBrokerLoginFlowAlias shows the realm's flow, which Keycloak runs then, and firstBrokerLoginFlowFromRealm is true. A mapper without a stored sync mode shows LEGACY, which Keycloak runs then.")

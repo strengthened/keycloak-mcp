@@ -21,6 +21,7 @@ import org.keycloak.representations.info.ServerInfoRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.IdentityProviderDetail;
 import io.github.strengthened.keycloakmcp.model.IdentityProviderInput;
+import io.github.strengthened.keycloakmcp.model.IdentityProviderQuery;
 import io.github.strengthened.keycloakmcp.model.IdentityProviderSummary;
 import io.github.strengthened.keycloakmcp.model.IdentityProviderType;
 import io.github.strengthened.keycloakmcp.model.SyncMode;
@@ -48,11 +49,19 @@ public class IdentityProviderService {
         return types == null ? Set.of() : types.stream().map(type -> type.get("id")).collect(Collectors.toSet());
     }
 
-    public List<IdentityProviderSummary> list(String realm) {
-        return KeycloakErrors.call(() -> keycloak.realm(realm).identityProviders().findAll()).stream()
+    public List<IdentityProviderSummary> list(String realm, IdentityProviderQuery query) {
+        if (query.type() != null && query.capability() != null) {
+            throw new ToolCallException("Give type or capability, not both: Keycloak would ignore capability.");
+        }
+        return KeycloakErrors.call(() -> keycloak.proxy(IdentityProvidersProxy.class).list(realm, query.search(),
+                name(query.type()), name(query.capability()), query.realmOnly(), query.first(), query.max())).stream()
                 .map(p -> new IdentityProviderSummary(p.getAlias(), p.getDisplayName(), p.getProviderId(),
                         p.isEnabled()))
                 .toList();
+    }
+
+    private static String name(Enum<?> value) {
+        return value == null ? null : value.name();
     }
 
     public IdentityProviderDetail get(String realm, String alias) {
