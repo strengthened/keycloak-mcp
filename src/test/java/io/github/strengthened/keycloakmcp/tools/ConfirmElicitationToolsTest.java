@@ -1,6 +1,8 @@
 package io.github.strengthened.keycloakmcp.tools;
 
 import static io.github.strengthened.keycloakmcp.tools.ConfirmElicitationTest.accepts;
+import static io.github.strengthened.keycloakmcp.tools.ConfirmElicitationTest.answer;
+import static io.github.strengthened.keycloakmcp.tools.ConfirmElicitationTest.awaitElicitation;
 import static io.github.strengthened.keycloakmcp.tools.ConfirmElicitationTest.declines;
 import static io.github.strengthened.keycloakmcp.tools.ConfirmElicitationTest.elicitingClient;
 import static io.github.strengthened.keycloakmcp.tools.RealmToolsTest.text;
@@ -612,6 +614,36 @@ class ConfirmElicitationToolsTest {
             accepts("reloadIdentityProviderKeys", args);
             assertTrue(keys.requests() > 0);
         }
+    }
+
+    @Test
+    void reloadIdentityProviderKeysRefusesAProviderChangedWhileAsking() throws Exception {
+        try (FakeKeys confirmed = new FakeKeys(); FakeKeys swapped = new FakeKeys()) {
+            String alias = createProvider();
+            useKeysUrl(alias, confirmed.url());
+            McpStreamableTestClient client = elicitingClient();
+            var pending = client.when()
+                    .toolsCall("reloadIdentityProviderKeys", Map.of("realm", "acme", "alias", alias), response -> {
+                        assertTrue(response.isError(), text(response));
+                        assertEquals("Identity provider " + alias
+                                + " changed while you were asked to confirm. Nothing was reloaded.", text(response));
+                    });
+            var request = awaitElicitation(client);
+
+            useKeysUrl(alias, swapped.url());
+            answer(client, request, "accept", true);
+
+            pending.thenAssertResults();
+            client.disconnect();
+            assertEquals(0, confirmed.requests() + swapped.requests());
+        }
+    }
+
+    void useKeysUrl(String alias, String url) {
+        IdentityProviderRepresentation provider = acme().identityProviders().get(alias).toRepresentation();
+        provider.getConfig().put("useJwksUrl", "true");
+        provider.getConfig().put("jwksUrl", url);
+        acme().identityProviders().get(alias).update(provider);
     }
 
     @Test

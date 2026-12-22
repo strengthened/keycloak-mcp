@@ -51,7 +51,7 @@ public class IdentityProviderConfigTools {
     }
 
     @ToolGuardrails(input = { ProtectMaster.class, RequireConfirmFlag.class })
-    @Tool(title = "Reload identity provider keys", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = true), description = "Have Keycloak fetch an identity provider's signing keys again, for example after the other party rotated them. It needs an enabled provider with useJwksUrl and jwksUrl, or for saml useMetadataDescriptorUrl and metadataDescriptorUrl. Keycloak requests the stored URL from its own network. Says whether keys were reloaded. "
+    @Tool(title = "Reload identity provider keys", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = true), description = "Have Keycloak fetch an identity provider's signing keys again, for example after the other party rotated them. It takes an enabled oidc, keycloak-oidc, gitlab, default-trust or saml provider (with useJwksUrl and jwksUrl, or for saml useMetadataDescriptorUrl and metadataDescriptorUrl), google or linkedin-openid-connect (their own URLs); other types are refused. Keycloak requests the URL from its own network. Says whether keys were reloaded. "
             + Confirmation.ASKS + " Refused for the master realm.")
     String reloadIdentityProviderKeys(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -61,7 +61,7 @@ public class IdentityProviderConfigTools {
         return configs.reloadKeys(realm, alias, url -> confirmation.require("reloadIdentityProviderKeys", elicitation,
                 confirm, "Reload the keys of identity provider " + alias + " in realm " + realm + "? "
                         + url.map(target -> "Keycloak fetches " + target + " from its own network.")
-                                .orElse("Its config names no keys URL; a provider type with a built-in one fetches that.")));
+                                .orElse("Its config names no keys URL, so Keycloak fetches none.")));
     }
 
     @Tool(title = "Parse identity provider certificate", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Have Keycloak read a certificate, public key or JWKS and return publicKey, certificate and kid. Stores nothing: write the values with updateIdentityProvider. For saml the config key is signingCertificate; for OIDC types set publicKeySignatureVerifier, publicKeySignatureVerifierKeyId and useJwksUrl=false. Content holding a private key is refused.")
