@@ -8,6 +8,7 @@ public record IdentityProviderInput(
         Boolean storeToken,
         Boolean linkOnly,
         Boolean hideOnLogin,
+        Boolean addReadTokenRoleOnCreate,
         String firstBrokerLoginFlowAlias,
         String postBrokerLoginFlowAlias) {
 }

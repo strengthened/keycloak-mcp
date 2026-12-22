@@ -518,4 +518,54 @@ class IdentityProviderToolsTest {
             keycloak.realm(realm).remove();
         }
     }
+
+    @Test
+    void addReadTokenRoleOnCreateIsSetOnCreateChangedOnUpdateAndShown() {
+        String alias = throwawayAlias();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("createIdentityProvider", Map.of("realm", "acme", "alias", alias, "providerId", "oidc",
+                        "config", OIDC_CONFIG, "storeToken", true, "addReadTokenRoleOnCreate", true), response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertTrue(readTree(text(response)).get("addReadTokenRoleOnCreate").asBoolean());
+                        })
+                .thenAssertResults();
+        client.when()
+                .toolsCall("updateIdentityProvider", Map.of("realm", "acme", "alias", alias, "displayName", "Kept"),
+                        response -> assertTrue(readTree(text(response)).get("addReadTokenRoleOnCreate").asBoolean(),
+                                text(response)))
+                .thenAssertResults();
+        client.when()
+                .toolsCall("updateIdentityProvider",
+                        Map.of("realm", "acme", "alias", alias, "addReadTokenRoleOnCreate", false), response -> {
+                            assertFalse(response.isError(), text(response));
+                            assertFalse(readTree(text(response)).get("addReadTokenRoleOnCreate").asBoolean(),
+                                    text(response));
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
+
+    @Test
+    void updateIdentityProviderRemovesAConfigKeyGivenAsAnEmptyString() {
+        String alias = createThrowawayProvider();
+        McpStreamableTestClient client = McpClients.connected();
+
+        client.when()
+                .toolsCall("updateIdentityProvider",
+                        Map.of("realm", "acme", "alias", alias, "config", Map.of("clientAuthMethod", "",
+                                "clientSecret", SECRET)),
+                        response -> {
+                            assertFalse(response.isError(), text(response));
+                            JsonNode config = readTree(text(response)).get("config");
+                            assertFalse(config.has("clientAuthMethod"), text(response));
+                            assertEquals("acme-broker", config.get("clientId").asText());
+                            assertEquals("https://idp.example/auth", config.get("authorizationUrl").asText());
+                        })
+                .thenAssertResults();
+
+        client.disconnect();
+    }
 }

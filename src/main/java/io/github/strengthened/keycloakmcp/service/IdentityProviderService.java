@@ -140,6 +140,9 @@ public class IdentityProviderService {
         if (input.hideOnLogin() != null) {
             provider.setHideOnLogin(input.hideOnLogin());
         }
+        if (input.addReadTokenRoleOnCreate() != null) {
+            provider.setAddReadTokenRoleOnCreate(input.addReadTokenRoleOnCreate());
+        }
         if (input.firstBrokerLoginFlowAlias() != null) {
             provider.setFirstBrokerLoginFlowAlias(input.firstBrokerLoginFlowAlias());
         }
@@ -167,6 +170,7 @@ public class IdentityProviderService {
         return new IdentityProviderDetail(p.getAlias(), p.getDisplayName(), p.getProviderId(), p.isEnabled(),
                 Boolean.TRUE.equals(p.isTrustEmail()), Boolean.TRUE.equals(p.isStoreToken()),
                 Boolean.TRUE.equals(p.isLinkOnly()), Boolean.TRUE.equals(p.isHideOnLogin()),
+                Boolean.TRUE.equals(p.isAddReadTokenRoleOnCreate()),
                 fromRealm ? realmFlow : p.getFirstBrokerLoginFlowAlias(), fromRealm, p.getPostBrokerLoginFlowAlias(),
                 mask(p.getConfig()),
                 (mappers == null ? List.<IdentityProviderMapperRepresentation> of() : mappers).stream()

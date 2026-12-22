@@ -53,7 +53,7 @@ public class IdentityProviderTools {
                 capability.orElse(null), realmOnly.orElse(null), first.orElse(null), max.orElse(null)));
     }
 
-    @Tool(title = "Get identity provider", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show an identity provider by alias: display name, type id, enabled, trustEmail, storeToken, linkOnly, hideOnLogin, first and post broker login flows, its config map, and its mappers with name, type, sync mode and config. A clientSecret in the config is always masked. When the provider sets no first broker login flow, firstBrokerLoginFlowAlias shows the realm's flow, which Keycloak runs then, and firstBrokerLoginFlowFromRealm is true. A mapper without a stored sync mode shows LEGACY, which Keycloak runs then.")
+    @Tool(title = "Get identity provider", annotations = @Tool.Annotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false), description = "Show an identity provider by alias: display name, type id, enabled, trustEmail, storeToken, linkOnly, hideOnLogin, addReadTokenRoleOnCreate, first and post broker login flows, its config map, and its mappers with name, type, sync mode and config. A clientSecret in the config is always masked. When the provider sets no first broker login flow, firstBrokerLoginFlowAlias shows the realm's flow, which Keycloak runs then, and firstBrokerLoginFlowFromRealm is true. A mapper without a stored sync mode shows LEGACY, which Keycloak runs then.")
     IdentityProviderDetail getIdentityProvider(
             @ToolArg(description = "Realm name") @NotBlank String realm,
             @ToolArg(description = "Identity provider alias, for example google") @NotBlank String alias) {
@@ -73,14 +73,15 @@ public class IdentityProviderTools {
             @ToolArg(description = "true to store the provider's tokens for the user") Optional<Boolean> storeToken,
             @ToolArg(description = "true to allow only linking existing accounts, not signing in") Optional<Boolean> linkOnly,
             @ToolArg(description = "true to hide the provider on the login page") Optional<Boolean> hideOnLogin,
+            @ToolArg(description = "true to give users created through the provider the role that reads their stored external token") Optional<Boolean> addReadTokenRoleOnCreate,
             @ToolArg(description = "Flow run after a user's first sign-in through the provider, for example first broker login; unset, the realm's first broker login flow runs") Optional<String> firstBrokerLoginFlowAlias,
             @ToolArg(description = "Flow run after every sign-in through the provider") Optional<String> postBrokerLoginFlowAlias) {
         return providers.create(realm, alias, providerId, config, input(displayName, enabled, trustEmail, storeToken,
-                linkOnly, hideOnLogin, firstBrokerLoginFlowAlias, postBrokerLoginFlowAlias));
+                linkOnly, hideOnLogin, addReadTokenRoleOnCreate, firstBrokerLoginFlowAlias, postBrokerLoginFlowAlias));
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
-    @Tool(title = "Update identity provider", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update an identity provider by alias. Supplied fields and config keys change; every other field and key keeps its value, including a stored clientSecret. The alias and type cannot change. Disabling an enabled provider stops every sign-in through it, so it "
+    @Tool(title = "Update identity provider", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Update an identity provider by alias. Supplied fields and config keys change; every other field and key keeps its value, including a stored clientSecret. A config key given as an empty string is removed. The alias and type cannot change. Disabling an enabled provider stops every sign-in through it, so it "
             + Confirmation.ASKS_LOWER + " Returns the provider as getIdentityProvider does. Refused for the master realm.")
     IdentityProviderDetail updateIdentityProvider(
             @ToolArg(description = "Realm name") @NotBlank String realm,
@@ -92,12 +93,14 @@ public class IdentityProviderTools {
             @ToolArg(description = "true to store the provider's tokens for the user") Optional<Boolean> storeToken,
             @ToolArg(description = "true to allow only linking existing accounts, not signing in") Optional<Boolean> linkOnly,
             @ToolArg(description = "true to hide the provider on the login page") Optional<Boolean> hideOnLogin,
+            @ToolArg(description = "true to give users created through the provider the role that reads their stored external token") Optional<Boolean> addReadTokenRoleOnCreate,
             @ToolArg(description = "Flow run after a user's first sign-in through the provider") Optional<String> firstBrokerLoginFlowAlias,
             @ToolArg(description = "Flow run after every sign-in through the provider") Optional<String> postBrokerLoginFlowAlias,
             @ToolArg(description = Confirmation.FLAG_ARG, defaultValue = "false") boolean confirm,
             Elicitation elicitation) {
         return providers.update(realm, alias, config == null ? Map.of() : config, input(displayName, enabled,
-                trustEmail, storeToken, linkOnly, hideOnLogin, firstBrokerLoginFlowAlias, postBrokerLoginFlowAlias),
+                trustEmail, storeToken, linkOnly, hideOnLogin, addReadTokenRoleOnCreate, firstBrokerLoginFlowAlias,
+                postBrokerLoginFlowAlias),
                 () -> confirmation.require("updateIdentityProvider", elicitation, confirm, "Disable identity provider "
                         + alias + " in realm " + realm + "? Every sign-in through it stops.",
                         "Disabling identity provider " + alias + " stops every sign-in through it in realm " + realm
@@ -120,10 +123,11 @@ public class IdentityProviderTools {
 
     private static IdentityProviderInput input(Optional<String> displayName, Optional<Boolean> enabled,
             Optional<Boolean> trustEmail, Optional<Boolean> storeToken, Optional<Boolean> linkOnly,
-            Optional<Boolean> hideOnLogin, Optional<String> firstBrokerLoginFlowAlias,
-            Optional<String> postBrokerLoginFlowAlias) {
+            Optional<Boolean> hideOnLogin, Optional<Boolean> addReadTokenRoleOnCreate,
+            Optional<String> firstBrokerLoginFlowAlias, Optional<String> postBrokerLoginFlowAlias) {
         return new IdentityProviderInput(displayName.orElse(null), enabled.orElse(null), trustEmail.orElse(null),
                 storeToken.orElse(null), linkOnly.orElse(null), hideOnLogin.orElse(null),
+                addReadTokenRoleOnCreate.orElse(null),
                 firstBrokerLoginFlowAlias.orElse(null), postBrokerLoginFlowAlias.orElse(null));
     }
 }
