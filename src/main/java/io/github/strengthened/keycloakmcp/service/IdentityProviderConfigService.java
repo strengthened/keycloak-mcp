@@ -5,6 +5,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
@@ -97,13 +98,19 @@ public class IdentityProviderConfigService {
         }
     }
 
-    /** Has Keycloak fetch the provider's signing keys again and says whether it did. */
-    public String reloadKeys(String realm, String alias) {
+    /**
+     * Has Keycloak fetch the provider's signing keys again and says whether it did.
+     *
+     * @param confirm runs before the request with the keys URL stored in the provider, or empty when the config names
+     *        none; it throws to refuse
+     */
+    public String reloadKeys(String realm, String alias, Consumer<Optional<String>> confirm) {
         IdentityProviderRepresentation provider = providers.find(realm, alias);
         if (!provider.isEnabled()) {
             throw new ToolCallException(
                     "Identity provider " + alias + " is disabled, so Keycloak cannot reload its keys.");
         }
+        confirm.accept(keysUrl(provider).map(IdentityProviderConfigService::httpUrl));
         boolean reloaded = KeycloakErrors.call(() -> {
             try {
                 return keycloak.realm(realm).identityProviders().get(alias).reloadKeys();
@@ -147,6 +154,17 @@ public class IdentityProviderConfigService {
             }
         });
         return new IdentityProviderCertificate(read.getPublicKey(), read.getCertificate(), read.getKid());
+    }
+
+    /** The URL Keycloak reads the provider's keys from, as far as its config names one. */
+    private static Optional<String> keysUrl(IdentityProviderRepresentation provider) {
+        Map<String, String> config = provider.getConfig() == null ? Map.of() : provider.getConfig();
+        boolean saml = SAML.equals(provider.getProviderId());
+        if (!Boolean.parseBoolean(config.get(saml ? "useMetadataDescriptorUrl" : "useJwksUrl"))) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(config.get(saml ? "metadataDescriptorUrl" : "jwksUrl"))
+                .filter(url -> !url.isBlank());
     }
 
     /** The URL in ASCII form, so the confirmation question shows no invisible or look-alike characters. */
