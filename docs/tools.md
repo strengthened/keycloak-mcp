@@ -12,7 +12,7 @@ Every tool has a title and MCP behavior hints, which a client can use to decide 
 column shows them: read-only tools change nothing, additive tools only add (a new user, a group membership), and
 destructive tools change or remove what exists. Calling a tool again with the same arguments changes nothing more,
 except for the create and copy tools, `addFlowExecution`, `addFlowSubFlow`, `addClientScopeMapper`, `addClientMapper`,
-`addIdentityProviderMapper`, `addOrganizationMember`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`,
+`addIdentityProviderMapper`, `addOrganizationMember`, `linkUserFederatedIdentity`, `moveFlowExecution`, `moveRequiredAction`, `resetPassword`,
 `regenerateClientSecret`, `sendActionsEmail`, `testSmtpSettings`, `inviteOrganizationMember`,
 `resendOrganizationInvitation`, `logoutUser` and `logoutRealm`. Only the
 [documentation tools](#keycloak-documentation) reach outside Keycloak, and `sendActionsEmail`, `testSmtpSettings`,
@@ -90,14 +90,16 @@ the one that happened.
 
 Every tool that changes a user picked by id takes the username too, as `expectedUsername`: `updateUser`,
 `resetPassword`, `deleteUser`, `deleteUserCredential`, `sendActionsEmail`, `clearUserLockout`, `logoutUser`,
-`assignRealmRole`, `unassignRealmRole`, `assignClientRole`, `unassignClientRole`, `addUserToGroup` and
-`removeUserFromGroup`. The server reads the user first
+`assignRealmRole`, `unassignRealmRole`, `assignClientRole`, `unassignClientRole`, `addUserToGroup`,
+`removeUserFromGroup`, `linkUserFederatedIdentity`, `unlinkUserFederatedIdentity`, `revokeUserConsent`,
+`setUserCredentialLabel` and `moveUserCredential`. The server reads the user first
 and refuses the call, changing nothing, when the id names someone else; the comparison ignores case. Dialogs name
 the user as `user jdoe (<id>)`.
 
 | Tool | Effect | Example prompt |
 |---|---|---|
-| `searchUsers` | read-only | "List users in realm acme whose email ends with @corp.com." |
+| `searchUsers` | read-only | "List users in realm acme whose email ends with @corp.com." "Which disabled users of acme have an unverified email?" |
+| `countUsers` | read-only | "How many users were created in realm acme since 1 January?" |
 | `getUser` | read-only | "Show the attributes of user jdoe in realm acme." |
 | `getUserGroups` | read-only | "Which groups is asmith in, in realm acme?" |
 | `getUserRoles` | read-only | "Which roles does jdoe have in realm acme?" |
@@ -107,10 +109,34 @@ the user as `user jdoe (<id>)`.
 | `deleteUser`† | destructive | "Delete user cgreen from realm acme." |
 | `listUserCredentials` | read-only | "Which credentials does asmith have in realm acme?" |
 | `deleteUserCredential`† | destructive | "asmith lost her phone: remove her OTP device in realm acme." |
+| `setUserCredentialLabel` | destructive | "Call asmith's OTP device in realm acme \"work phone\"." |
+| `moveUserCredential` | destructive | "Make asmith's tablet the first OTP device in realm acme." |
+| `listUserFederatedIdentities` | read-only | "Which external accounts is jdoe in realm acme linked to?" |
+| `linkUserFederatedIdentity`† | additive | "Link jdoe in realm acme to user 4711 (j.doe) at the corp provider." |
+| `unlinkUserFederatedIdentity`† | destructive | "Unlink jdoe in realm acme from the corp provider." |
+| `listUserConsents` | read-only | "What did bwhite consent to in realm acme?" |
+| `revokeUserConsent`† | destructive | "Revoke bwhite's consent for the mobile app in realm acme." |
 | `sendActionsEmail` | additive, sends an email | "Email jdoe in realm acme a link to reset the password, valid for one hour." |
 | `getUserLockout` | read-only | "Why can't bwhite log in to realm acme? Is he locked out?" |
 | `clearUserLockout` | destructive | "Unlock bwhite in realm acme." |
 | `clearAllLockouts`† | destructive | "The attack is over: clear every lockout in realm acme." |
+
+`searchUsers` and `countUsers` take either `search` or field filters: `username`, `email`, `firstName`, `lastName`,
+`exact`, `attributes` (all must match), `idpAlias` and `idpUserId`. `enabled`, `emailVerified`, `createdAfter` and
+`createdBefore` (`yyyy-MM-dd`) combine with both. Keycloak includes service accounts in the results of the field
+filters; a search by the other filters alone leaves them out. An attribute key cannot contain a colon or a backslash,
+and a value cannot contain a backslash.
+
+`createUser` and `updateUser` set `emailVerified` and `requiredActions`, which replaces the user's list; each new
+action must be enabled in the realm, because Keycloak drops an unknown one silently. `updateUser` also renames a user,
+when the realm allows editing usernames and does not use the email address as the username. An attribute given an
+empty list is removed.
+
+A link to an identity provider account lets whoever signs in with that account sign in as the user. The server refuses
+a provider the realm does not have and an account that another user holds, both of which Keycloak accepts.
+`revokeUserConsent` removes the consent and the client's offline tokens for the user, and the client's refresh tokens
+stop working; the user's login sessions stay. `moveUserCredential` puts a credential after `afterCredentialId`, or
+first when that is omitted.
 
 `listUserCredentials` shows each credential's id, type, label and creation time, never its data.
 `deleteUserCredential` names the credential in its dialog; deleting the password means the user cannot log in with
