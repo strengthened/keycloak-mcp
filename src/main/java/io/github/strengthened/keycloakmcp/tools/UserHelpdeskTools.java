@@ -60,6 +60,30 @@ public class UserHelpdeskTools {
     }
 
     @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Set user credential label", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Set the label of one of a user's credentials, the name the user sees for a device. OTP devices of one user need different labels. Refused for the master realm.")
+    UserCredential setUserCredentialLabel(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
+            @ToolArg(description = "Credential id, as listed by listUserCredentials") @NotBlank String credentialId,
+            @ToolArg(description = "New label") @NotBlank String label) {
+        String username = users.expect(realm, userId, expectedUsername);
+        return helpdesk.setCredentialLabel(realm, userId, username, credentialId, label);
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
+    @Tool(title = "Move user credential", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = true, idempotentHint = true, openWorldHint = false), description = "Change the order in which Keycloak tries a user's credentials, for example to make one OTP device the default. Puts the credential after afterCredentialId, or first when it is omitted. Returns the credentials in their new order. Refused for the master realm.")
+    List<UserCredential> moveUserCredential(
+            @ToolArg(description = "Realm name") @NotBlank String realm,
+            @ToolArg(description = "User id (UUID)") @NotBlank String userId,
+            @ToolArg(description = UserService.EXPECTED_ARG) @NotBlank String expectedUsername,
+            @ToolArg(description = "Id of the credential to move, as listed by listUserCredentials") @NotBlank String credentialId,
+            @ToolArg(description = "Id of the credential it should follow; omit to move it first") Optional<String> afterCredentialId) {
+        String username = users.expect(realm, userId, expectedUsername);
+        return helpdesk.moveCredential(realm, userId, username, credentialId, afterCredentialId.orElse(null));
+    }
+
+    @ToolGuardrails(input = ProtectMaster.class)
     @Tool(title = "Send actions email", annotations = @Tool.Annotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true), description = "Email a user a link to carry out required actions, such as UPDATE_PASSWORD, CONFIGURE_TOTP or VERIFY_EMAIL (a verification email). Each action must be enabled in the realm (listRequiredActions). The realm needs working SMTP settings. Each call sends a new email. Refused for the master realm.")
     String sendActionsEmail(
             @ToolArg(description = "Realm name") @NotBlank String realm,

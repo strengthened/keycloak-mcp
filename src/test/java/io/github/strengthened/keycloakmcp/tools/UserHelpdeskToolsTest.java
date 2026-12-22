@@ -168,6 +168,100 @@ class UserHelpdeskToolsTest {
         }));
     }
 
+    /** A user with a password and the OTP devices phone and tablet, in that order; returns the user id. */
+    String userWithOtpDevices() {
+        UserRepresentation user = user("carl", "carl@example.org", "carl");
+        user.setCredentials(List.of(user.getCredentials().getFirst(), otp("phone", "abcdefghijklmnopqrst"),
+                otp("tablet", "abcdefghijklmnopqrsu")));
+        kc().users().create(user).close();
+        return id("carl");
+    }
+
+    static CredentialRepresentation otp(String label, String secret) {
+        CredentialRepresentation otp = new CredentialRepresentation();
+        otp.setType("otp");
+        otp.setUserLabel(label);
+        otp.setSecretData("{\"value\":\"" + secret + "\"}");
+        otp.setCredentialData(
+                "{\"subType\":\"totp\",\"digits\":6,\"period\":30,\"algorithm\":\"HmacSHA1\",\"counter\":0}");
+        return otp;
+    }
+
+    List<String> order(String userId) {
+        return credentials(userId).stream()
+                .map(c -> c.getUserLabel() == null ? c.getType() : c.getUserLabel())
+                .toList();
+    }
+
+    String credentialId(String userId, String name) {
+        return credentials(userId).stream()
+                .filter(c -> name.equals(c.getUserLabel() == null ? c.getType() : c.getUserLabel()))
+                .findFirst().orElseThrow().getId();
+    }
+
+    @Test
+    void setsACredentialLabel() {
+        String carl = userWithOtpDevices();
+        String phone = credentialId(carl, "phone");
+
+        call("setUserCredentialLabel",
+                args("userId", carl, "expectedUsername", "carl", "credentialId", phone, "label", "work phone"),
+                ok(credential -> assertEquals("work phone", credential.path("userLabel").asText())));
+        call("setUserCredentialLabel",
+                args("userId", carl, "expectedUsername", "carl", "credentialId", phone, "label", "tablet"),
+                error("User carl already has a device labelled tablet"));
+        call("setUserCredentialLabel",
+                args("userId", carl, "expectedUsername", "carl", "credentialId", "nope", "label", "x"),
+                error("Credential nope not found for user carl"));
+        call("setUserCredentialLabel",
+                args("userId", carl, "expectedUsername", "carl", "credentialId", phone, "label", " "),
+                error("label"));
+
+        assertEquals(List.of("password", "work phone", "tablet"), order(carl));
+    }
+
+    @Test
+    void movesACredentialFirstAndAfterAnother() {
+        String carl = userWithOtpDevices();
+        String password = credentialId(carl, "password");
+        String phone = credentialId(carl, "phone");
+        String tablet = credentialId(carl, "tablet");
+
+        call("moveUserCredential", args("userId", carl, "expectedUsername", "carl", "credentialId", tablet),
+                ok(list -> assertEquals(tablet, list.get(0).path("id").asText(), list.toString())));
+        assertEquals(List.of("tablet", "password", "phone"), order(carl));
+
+        call("moveUserCredential", args("userId", carl, "expectedUsername", "carl", "credentialId", password,
+                "afterCredentialId", phone),
+                ok(list -> assertEquals(password, list.get(2).path("id").asText(), list.toString())));
+        assertEquals(List.of("tablet", "phone", "password"), order(carl));
+    }
+
+    /** Keycloak answers 204 and moves nothing for an unknown afterCredentialId. */
+    @Test
+    void moveRefusesIdsTheUserDoesNotHave() {
+        String carl = userWithOtpDevices();
+        String phone = credentialId(carl, "phone");
+        String alices = credentials(alice).getFirst().getId();
+
+        call("moveUserCredential", args("userId", carl, "expectedUsername", "carl", "credentialId", phone,
+                "afterCredentialId", alices), error("Credential " + alices + " not found for user carl"));
+        call("moveUserCredential", args("userId", carl, "expectedUsername", "carl", "credentialId", alices),
+                error("Credential " + alices + " not found for user carl"));
+        call("moveUserCredential", args("userId", carl, "expectedUsername", "carl", "credentialId", phone,
+                "afterCredentialId", phone), error("after itself"));
+
+        assertEquals(List.of("password", "phone", "tablet"), order(carl));
+    }
+
+    @Test
+    void credentialLabelAndOrderAreRefusedForMaster() {
+        call("setUserCredentialLabel", Map.of("realm", "master", "userId", alice, "expectedUsername", "alice",
+                "credentialId", "x", "label", "y"), error("refused for the master realm"));
+        call("moveUserCredential", Map.of("realm", "master", "userId", alice, "expectedUsername", "alice",
+                "credentialId", "x"), error("refused for the master realm"));
+    }
+
     @Test
     void listsNoCredentialsForAUserWithout() {
         call("listUserCredentials", args("userId", bob), ok(list -> assertEquals(0, list.size(), list.toString())));

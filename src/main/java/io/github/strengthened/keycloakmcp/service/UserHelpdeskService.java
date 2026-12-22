@@ -50,6 +50,41 @@ public class UserHelpdeskService {
         KeycloakErrors.run(() -> user(realm, userId).removeCredential(credentialId));
     }
 
+    public UserCredential setCredentialLabel(String realm, String userId, String username, String credentialId,
+            String label) {
+        credential(realm, userId, username, credentialId);
+        try {
+            KeycloakErrors.run(() -> user(realm, userId).setCredentialUserLabel(credentialId, label));
+        } catch (ToolCallException e) {
+            // Keycloak names the reason in error_description, which the message leaves out
+            if (e.getMessage().startsWith("Keycloak returned 409")) {
+                throw new ToolCallException("User " + username + " already has a device labelled " + label
+                        + ". Nothing was changed.");
+            }
+            throw e;
+        }
+        return credential(realm, userId, username, credentialId);
+    }
+
+    /**
+     * Puts a credential after {@code afterId}, or first when null. Both must be the user's: Keycloak answers 204 and
+     * moves nothing for an unknown {@code afterId}.
+     */
+    public List<UserCredential> moveCredential(String realm, String userId, String username, String credentialId,
+            String afterId) {
+        credential(realm, userId, username, credentialId);
+        if (afterId == null) {
+            KeycloakErrors.run(() -> user(realm, userId).moveCredentialToFirst(credentialId));
+        } else {
+            if (afterId.equals(credentialId)) {
+                throw new ToolCallException("A credential cannot move after itself. Nothing was changed.");
+            }
+            credential(realm, userId, username, afterId);
+            KeycloakErrors.run(() -> user(realm, userId).moveCredentialAfter(credentialId, afterId));
+        }
+        return credentials(realm, userId);
+    }
+
     /**
      * Sends the user an email with links for {@code actions}, after the checks Keycloak would fail on, so nothing is
      * sent half-checked. {@code lifespan}, {@code clientId} and {@code redirectUri} may be null. Returns the summary
