@@ -13,7 +13,8 @@ import io.quarkiverse.mcp.server.ToolArg;
 public class EffectiveRoleTools {
 
     private static final String SOURCES = " Each role says whether it is mapped directly, which groups map it and which"
-            + " roles contain it. A token can carry fewer roles (client scopes) or more (mappers).";
+            + " roles contain it. A token can carry fewer roles (client scopes) or more (mappers). Without view-clients of"
+            + " realm-management, client roles can be missing with no error.";
 
     @Inject
     EffectiveRoleService effectiveRoles;

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
@@ -163,25 +164,47 @@ class EffectiveRoleToolsTest {
 
     @Test
     void failsWhenTheCallerDoesNotSeeEveryMapping() {
+        asCallerWith(List.of("view-users"), client -> client.when()
+                .toolsCall("getUserEffectiveRoles", user(), error(
+                        "Cannot list the effective roles: this account does not see every role mapping",
+                        "bundle", "view-realm and view-clients"))
+                .toolsCall("getGroupEffectiveRoles", Map.of("realm", realm, "path", "/p/c"), error(
+                        "does not see every role mapping", "child-realm"))
+                .thenAssertResults());
+    }
+
+    /** The known limit: Keycloak filters client mappings and composites, and offers no unfiltered list of them. */
+    @Test
+    void leavesOutClientRolesWithoutViewClients() {
+        asCallerWith(List.of("view-users", "view-realm"), client -> client.when()
+                .toolsCall("getUserEffectiveRoles", user(), ok(result -> {
+                    assertEquals(List.of("bundle", "child-realm", "direct", "nested-realm", "parent-realm"),
+                            List.copyOf(sources(result.get("realmRoles")).keySet()));
+                    assertEquals(0, result.get("clientRoles").size(), result.toString());
+                }))
+                .toolsCall("getGroupEffectiveRoles", Map.of("realm", realm, "path", "/p/c"), ok(result -> {
+                    assertEquals(List.of("child-realm", "nested-realm", "parent-realm"),
+                            List.copyOf(sources(result.get("realmRoles")).keySet()));
+                    assertEquals(0, result.get("clientRoles").size(), result.toString());
+                }))
+                .thenAssertResults());
+    }
+
+    /** Runs {@code calls} as a new master user who holds only these admin roles on the throwaway realm. */
+    void asCallerWith(List<String> adminRoles, Consumer<McpStreamableTestClient> calls) {
         String username = PREFIX + "viewer-" + UUID.randomUUID();
-        UserRepresentation viewer = UserHelpdeskToolsTest.user(username, username + "@example.org", username);
         RealmResource master = keycloak.realm("master");
-        String id = CreatedResponseUtil.getCreatedId(master.users().create(viewer));
+        String id = CreatedResponseUtil.getCreatedId(
+                master.users().create(UserHelpdeskToolsTest.user(username, username + "@example.org", username)));
         try {
             master.users().get(id).roles().realmLevel()
                     .add(List.of(master.roles().get("mcp-admin").toRepresentation()));
             String management = master.clients().findByClientId(realm + "-realm").getFirst().getId();
-            master.users().get(id).roles().clientLevel(management)
-                    .add(List.of(master.clients().get(management).roles().get("view-users").toRepresentation()));
-
+            master.users().get(id).roles().clientLevel(management).add(adminRoles.stream()
+                    .map(name -> master.clients().get(management).roles().get(name).toRepresentation())
+                    .toList());
             McpStreamableTestClient client = McpClients.connected(username);
-            client.when()
-                    .toolsCall("getUserEffectiveRoles", user(), error(
-                            "Cannot list the effective roles: this account does not see every role mapping",
-                            "bundle", "view-realm and view-clients"))
-                    .toolsCall("getGroupEffectiveRoles", Map.of("realm", realm, "path", "/p/c"), error(
-                            "does not see every role mapping", "child-realm"))
-                    .thenAssertResults();
+            calls.accept(client);
             client.disconnect();
         } finally {
             master.users().get(id).remove();
