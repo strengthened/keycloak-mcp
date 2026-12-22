@@ -4,7 +4,10 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -18,7 +21,9 @@ import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 
 import io.github.strengthened.keycloakmcp.model.GroupSummary;
+import io.github.strengthened.keycloakmcp.model.UserCount;
 import io.github.strengthened.keycloakmcp.model.UserDetail;
+import io.github.strengthened.keycloakmcp.model.UserFilter;
 import io.github.strengthened.keycloakmcp.model.UserInput;
 import io.github.strengthened.keycloakmcp.model.RoleMappings;
 import io.github.strengthened.keycloakmcp.model.UserSummary;
@@ -31,10 +36,67 @@ public class UserService {
     @Caller
     Keycloak keycloak;
 
-    public List<UserSummary> search(String realm, String search, int first, int max) {
-        return KeycloakErrors.call(() -> keycloak.realm(realm).users().search(query(search), first, max, true).stream()
+    public List<UserSummary> search(String realm, UserFilter filter, int first, int max) {
+        String search = searchParam(filter);
+        String q = attributeQuery(filter.attributes());
+        return KeycloakErrors.call(() -> proxy().search(realm, search, filter.username(), filter.email(),
+                filter.firstName(), filter.lastName(), filter.exact(), filter.enabled(), filter.emailVerified(),
+                filter.idpAlias(), filter.idpUserId(), q, filter.createdAfter(), filter.createdBefore(), first, max,
+                true)).stream()
                 .map(UserService::summary)
-                .toList());
+                .toList();
+    }
+
+    public UserCount count(String realm, UserFilter filter) {
+        String search = searchParam(filter);
+        String q = attributeQuery(filter.attributes());
+        return new UserCount(KeycloakErrors.call(() -> proxy().count(realm, search, filter.username(), filter.email(),
+                filter.firstName(), filter.lastName(), filter.exact(), filter.enabled(), filter.emailVerified(),
+                filter.idpAlias(), filter.idpUserId(), q, filter.createdAfter(), filter.createdBefore())));
+    }
+
+    private UsersProxy proxy() {
+        return keycloak.proxy(UsersProxy.class);
+    }
+
+    /**
+     * Keycloak's {@code search} parameter. It ignores the field filters when {@code search} is set, so the two are
+     * refused together. A field filter makes Keycloak include service accounts; {@code enabled},
+     * {@code emailVerified} and the dates on their own would too, so they go with {@code search=*}, which does not.
+     */
+    static String searchParam(UserFilter filter) {
+        String search = query(filter.search());
+        boolean fields = Stream.of(filter.username(), filter.email(), filter.firstName(), filter.lastName(),
+                filter.exact(), filter.attributes(), filter.idpAlias(), filter.idpUserId()).anyMatch(Objects::nonNull);
+        if (fields) {
+            if (search != null) {
+                throw new ToolCallException("search cannot be combined with username, email, firstName, lastName,"
+                        + " exact, attributes, idpAlias or idpUserId: Keycloak would ignore them. Leave search out.");
+            }
+            return null;
+        }
+        boolean others = Stream.of(filter.enabled(), filter.emailVerified(), filter.createdAfter(),
+                filter.createdBefore()).anyMatch(Objects::nonNull);
+        return search == null && others ? "*" : search;
+    }
+
+    /** Keycloak's {@code q} parameter: quoted {@code "key":"value"} pairs joined by spaces, or null. */
+    static String attributeQuery(Map<String, String> attributes) {
+        if (attributes == null || attributes.isEmpty()) {
+            return null;
+        }
+        return new TreeMap<>(attributes).entrySet().stream()
+                .map(entry -> quoted(entry.getKey(), ':') + ":" + quoted(entry.getValue(), null))
+                .collect(Collectors.joining(" "));
+    }
+
+    /** Keycloak's parser drops backslashes and ends a key at its first colon, quoted or not. */
+    private static String quoted(String term, Character forbidden) {
+        if (term.indexOf('\\') >= 0 || (forbidden != null && term.indexOf(forbidden) >= 0)) {
+            throw new ToolCallException("Keycloak cannot search for the attribute " + term
+                    + ": a key or value cannot contain a backslash, and a key cannot contain a colon.");
+        }
+        return "\"" + term.replace("\"", "\\\"") + "\"";
     }
 
     public UserDetail get(String realm, String userId) {
