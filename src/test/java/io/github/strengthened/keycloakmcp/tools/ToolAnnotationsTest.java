@@ -111,6 +111,7 @@ class ToolAnnotationsTest {
             // GroupTools
             entry("listGroups", READ),
             entry("getGroup", READ),
+            entry("getGroupEffectiveRoles", READ),
             entry("getGroupMembers", READ),
             entry("createGroup", CREATE),
             entry("addUserToGroup", ADD),

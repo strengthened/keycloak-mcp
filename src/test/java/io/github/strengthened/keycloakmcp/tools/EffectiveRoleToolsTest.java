@@ -179,11 +179,31 @@ class EffectiveRoleToolsTest {
                     .toolsCall("getUserEffectiveRoles", user(), error(
                             "Cannot list the effective roles: this account does not see every role mapping",
                             "bundle", "view-realm and view-clients"))
+                    .toolsCall("getGroupEffectiveRoles", Map.of("realm", realm, "path", "/p/c"), error(
+                            "does not see every role mapping", "child-realm"))
                     .thenAssertResults();
             client.disconnect();
         } finally {
             master.users().get(id).remove();
         }
+    }
+
+    @Test
+    void aSubgroupInheritsItsParentsRealmAndClientRoles() {
+        kc().roles().get("parent-realm").addComposites(List.of(clientRole("other", "deep")));
+
+        call("getGroupEffectiveRoles", Map.of("realm", realm, "path", "/p/c"), ok(result -> {
+            assertEquals(Map.of("child-realm", "true||", "nested-realm", "false|/p|", "parent-realm", "false|/p|"),
+                    sources(result.get("realmRoles")));
+            assertEquals(Map.of("child-client", "true||", "parent-client", "false|/p|"),
+                    sources(result.at("/clientRoles/api")));
+            assertEquals(Map.of("deep", "false||parent-realm"), sources(result.at("/clientRoles/other")));
+        }));
+    }
+
+    @Test
+    void unknownGroupFails() {
+        call("getGroupEffectiveRoles", Map.of("realm", realm, "path", "/nope"), error("404"));
     }
 
     @Test
