@@ -19,10 +19,8 @@ Which clients a check covers:
   "-realm" at the end (for example acme-realm); they hold that realm's admin
   roles and have no sign-in of their own.
 - "Signs users in" means at least one of standardFlowEnabled,
-  directAccessGrantsEnabled, or the attribute
-  oauth2.device.authorization.grant.enabled set to true. The implicit flow
-  also counts, but this server does not show it; mention that in the report
-  when it could change a result.
+  directAccessGrantsEnabled, implicitFlowEnabled, or the attribute
+  oauth2.device.authorization.grant.enabled set to true.
 
 Redirect URI checks look at each entry of redirectUris. Keycloak treats a
 `*` as a wildcard only as the last character. An entry that starts with `/`
