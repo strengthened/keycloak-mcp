@@ -221,10 +221,10 @@ answers. Keycloak's own [admin events](tools.md#events) remain the record of wha
 
 ## Confirmations
 
-The tools marked † below ask you to confirm before they change anything, and so do `updateIdentityProvider` when it
-disables an enabled provider, `updateRequiredAction` when it disables an enabled action or turns on a default
-action, `updateEventSettings` when it stops recording events, and `assignRealmRole` and `addUserToGroup` when the
-grant carries roles of the realm's `realm-management` client (see [Roles](tools.md#roles)).
+The tools marked † in [Tools](tools.md) ask you to confirm before they change anything, and so do
+`updateIdentityProvider` when it disables an enabled provider, `updateRequiredAction` when it disables an enabled action
+or turns on a default action, `updateEventSettings` when it stops recording events, and `assignRealmRole` and
+`addUserToGroup` when the grant carries roles of the realm's `realm-management` client (see [Roles](tools.md#roles)).
 
 ```mermaid
 flowchart TD

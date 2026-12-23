@@ -447,6 +447,12 @@ it asks for every role that reaches a client role. The same check guards `addCom
 | `addCompositeRole`† (admin rights) | additive | "Make the helpdesk role include manage-users of realm-management in acme." |
 | `removeCompositeRole` | destructive | "Take viewer out of the auditor role in realm acme." |
 
+`getUserEffectiveRoles` and `getGroupEffectiveRoles` list every realm and client role that a user holds, or that a
+group gives its members, through parent groups and composite roles too. Each role says whether it is mapped directly
+(`direct`), which groups map it (`groups`) and which roles contain it (`containedIn`). They need `view-realm` and
+`view-clients` of `realm-management`. Without `view-clients`, client roles can be missing with no error; when realm
+roles are hidden, the call fails. A token can carry fewer roles (client scopes) or more (mappers).
+
 `listRealmRoles` and `listClientRoles` take `search` (part of a name or description, any case; `%` and `_` are
 wildcards). `getRole` shows a role's attributes, and `updateRealmRole` and `updateClientRole` set them: supplied keys
 replace those keys, an empty list removes a key, and names and values take at most 255 characters.
@@ -476,12 +482,6 @@ on; their roles can still be granted.
 `unassignClientRole` refuses a role the user does not hold directly; roles inherited through groups or composites stay.
 
 ## Groups
-
-`getUserEffectiveRoles` and `getGroupEffectiveRoles` list every realm and client role that a user holds, or that a
-group gives its members, through parent groups and composite roles too. Each role says whether it is mapped directly
-(`direct`), which groups map it (`groups`) and which roles contain it (`containedIn`). They need `view-realm` and
-`view-clients` of `realm-management`. Without `view-clients`, client roles can be missing with no error; when realm
-roles are hidden, the call fails. A token can carry fewer roles (client scopes) or more (mappers).
 
 `addUserToGroup` asks you to [confirm](configuration.md#confirmations) when the group or one of its parent groups
 maps admin rights, since members inherit those roles. The check and the dialog are the same as for `assignRealmRole`.
