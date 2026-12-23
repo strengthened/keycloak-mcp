@@ -30,7 +30,7 @@ public class OrganizationService {
     static final String NOT_ENABLED = "Organizations not enabled for this realm.";
     static final String SEND_FAILED = "Failed to send invite email";
     static final String SMTP_HINT = ". Check the realm's SMTP settings with testSmtpSettings.";
-    static final String ENABLE_HINT = " Turn it on with updateRealmGeneralSettings (organizationsEnabled=true).";
+    static final String ENABLE_HINT = " Turn it on with updateRealmGeneral (organizationsEnabled=true).";
     private static final Pattern UUID = Pattern
             .compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 

@@ -514,7 +514,7 @@ group itself. `assignGroupRole` and `unassignGroupRole` take a realm role, or a 
 ## Organizations
 
 Organizations group the users of a customer or partner under a name, email domains and the identity providers they
-sign in with. The realm must have them turned on: `updateRealmGeneralSettings` with `organizationsEnabled=true`. The
+sign in with. The realm must have them turned on: `updateRealmGeneral` with `organizationsEnabled=true`. The
 tools take an organization's id or its exact name; Keycloak finds no organization by its alias. `listOrganizations`,
 `listOrganizationMembers`, `listOrganizationInvitations` and `getOrganizationGroupMembers` page with `first` and
 `max`.

@@ -53,6 +53,7 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ### Fixed
 
+- The error for a realm with organizations off names `updateRealmGeneral`; it named a tool that does not exist.
 - On Keycloak 26.8.4, `logoutUser` reported 0 offline sessions ended. Since 26.8.4, Keycloak's user logout ends the
   offline sessions itself, so the delete that follows found none; the reply now counts them.
 - A cancelled confirmation no longer says "the user dismissed the dialog". A client also cancels a question it could

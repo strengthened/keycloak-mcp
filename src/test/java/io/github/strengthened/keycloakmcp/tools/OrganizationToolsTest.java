@@ -223,7 +223,7 @@ class OrganizationToolsTest {
                 .toolsCall("listOrganizations", args(), response -> {
                     assertTrue(response.isError());
                     assertEquals("Keycloak returned 404 Not Found: Organizations not enabled for this realm."
-                            + " Turn it on with updateRealmGeneralSettings (organizationsEnabled=true).",
+                            + " Turn it on with updateRealmGeneral (organizationsEnabled=true).",
                             text(response));
                 })
                 .toolsCall("getOrganization", args("organization", "Acme"), response -> {
