@@ -14,6 +14,9 @@ what the call removes or resets before you make it.
 | `deleteRealmRole` | The role, from every user and group that held it | None |
 | `deleteClientRole` | The client role, from every user and group that held it | None |
 | `addCompositeRole`, `assignClientRole`, `assignGroupRole`, `moveGroup` | Asks when the grant carries admin roles of `realm-management`; every holder or member gains them at once | Remove the composite, role or mapping, or move the group back |
+| `getClientSecret` | Nothing; returns the client's live secret into the conversation | None; rotate it with `regenerateClientSecret` if it should not have been shown |
+| `regenerateClientSecret` | The client's secret; apps using the old one fail to authenticate at once | None; give the apps the new secret |
+| `assignRealmRole`, `addUserToGroup` | Asks when the grant carries admin roles of `realm-management`; the user gains them at once | `unassignRealmRole` or `removeUserFromGroup` |
 | `deleteClientScope` | The scope, from every client that had it; its claims leave their tokens | None |
 | `deleteClientScopeMapper` | The mapper; its claim leaves the tokens of every client using the scope | Add it again with `addClientScopeMapper` |
 | `deleteClientMapper` | One client's own mapper; its claim leaves that client's tokens | Add it again with `addClientMapper` |
@@ -21,6 +24,8 @@ what the call removes or resets before you make it.
 | `setRealmDefaultClientScope` | Which scopes new clients get; existing clients keep theirs | Set it back |
 | `deleteIdentityProvider` | The provider and the users' links to it; it leaves the login page | None |
 | `updateIdentityProvider` | Asks when the change disables an enabled provider, which stops every sign-in through it | Enable it again |
+| `importIdentityProviderConfig` | Nothing; Keycloak fetches the URL from its own network | None needed |
+| `reloadIdentityProviderKeys` | The cached signing keys; Keycloak fetches them again from the URL it shows | Fix the URL or the keys at the provider, then reload |
 | `deleteIdentityProviderMapper` | The mapper; data it already wrote to users stays | Add it again with `addIdentityProviderMapper` |
 | `deleteAuthenticationFlow` | The flow with its sub-flows and configs | Rebuild it, or copy it first with `copyAuthenticationFlow` |
 | `deleteFlowExecution` | A step or sub-flow, with its steps and configs | Add it again |
