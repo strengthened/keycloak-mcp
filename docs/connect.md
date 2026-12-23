@@ -243,7 +243,7 @@ The HTTP server needs no admin identity, so the `KEYCLOAK_GRANT_TYPE`, `KEYCLOAK
 and clients such as Claude Code check that it matches the URL they connected to.
 
 From 0.3.0 the server also listens on port 9000, the management port, with the health endpoints `/q/health/live`,
-`/q/health/ready` and `/q/health/started`, and from the next release with Prometheus metrics at `/q/metrics`. They
+`/q/health/ready` and `/q/health/started`, and from 0.4.0 with Prometheus metrics at `/q/metrics`. They
 answer without a token, so keep port 9000 away from the proxy and publish it only where a health checker or your
 Prometheus needs it. Readiness is down while the issuer realm is unreachable. See [Health](configuration.md#health)
 and [Observability](configuration.md#observability): traces stay off until you set an OTLP endpoint, and
