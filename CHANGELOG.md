@@ -6,6 +6,8 @@ All notable changes to keycloak-mcp are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-24
+
 ### Added
 
 - Organization tools: `listOrganizations`, `getOrganization`, `listOrganizationMembers`, `getUserOrganizations`,
